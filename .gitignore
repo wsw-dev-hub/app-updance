@@ -1,0 +1,43 @@
+# Dependências
+node_modules/
+
+# ReadMe
+readme
+readme.md
+readme.txt
+
+# Build
+dist/
+
+# Ambiente
+.env
+.env.local
+.env.production
+
+# Certificados mkcert
+*.pem
+*.key
+
+# Cloudflare
+.wrangler/
+
+# VS Code
+.vscode/launch.json
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# ── TON Node / Tunnel — NUNCA commitar ──────────────────────
+config.json
+config.*.json
+payments-db/
+*.pem
+*.key
+
+# ── Cloudflare Tunnel ────────────────────────────────────────
+.dev.vars
+
+# ── Logs ────────────────────────────────────────────────────
+*.log
+npm-debug.log*

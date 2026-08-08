@@ -1,0 +1,1496 @@
+/* ================================================================
+   ADICIONAR AO FINAL DE /css/blog.css
+   ----------------------------------------------------------------
+   Componentes das PÁGINAS DE SEGMENTO (Trilhas, Apps, Clube)
+   + página de TRILHA INDIVIDUAL.
+
+   REFATORAÇÃO:
+   - Tokens específicos (--t-*, --a-*, --c-*) preservados para
+     compatibilidade com o restante do projeto.
+   - Adicionados aliases genéricos (--seg-*) por escopo de página,
+     permitindo aglutinar via uma única regra os componentes que
+     têm a mesma estrutura nas três camadas.
+   - Corrigidos seletores quebrados do bloco Clube original
+     (vírgulas mal posicionadas em descendentes/pseudo-elementos
+     que faziam o estilo de um <b>/__icon/::before vazar para o
+     elemento-pai, e que sobrescreviam .apps-* com tokens de
+     Clube por cascata).
+================================================================ */
+
+
+/* ================================================================
+   1) TOKENS POR PÁGINA  (originais + aliases --seg-*)
+================================================================ */
+
+/* --- Trilhas: vermelho → roxo ---------------------------------- */
+.page-trails{
+    /* originais */
+    --t-grad:        linear-gradient(135deg, #F20505 0%, #5708A6 100%);
+    --t-grad-soft:   linear-gradient(135deg, rgba(242,5,5,.18) 0%, rgba(87,8,166,.22) 100%);
+    --t-red:         #F20505;
+    --t-red-deep:    #BF0449;
+    --t-purple:      #5708A6;
+    --t-purple-soft: #6f42c1;
+    --t-glow:        rgba(242, 5, 5, 0.32);
+    --t-glow-cool:   rgba(87, 8, 166, 0.38);
+
+    /* aliases genéricos usados pelos blocos aglutinados */
+    --seg-grad:      var(--t-grad);
+    --seg-grad-soft: var(--t-grad-soft);
+    --seg-grad-text: var(--t-grad);     /* em Trails, texto usa o mesmo gradiente */
+    --seg-accent:    var(--t-red);
+    --seg-accent-2:  var(--t-purple);
+    --seg-glow:      var(--t-glow);
+
+    /* RGBA bruto para os radial-gradients do hero/CTA (camada Trails) */
+    --seg-hero-rgba-a: rgba(242, 5, 5, 0.22);
+    --seg-hero-rgba-b: rgba(87,  8, 166, 0.30);
+    --seg-cta-rgba-a:  rgba(242, 5, 5, 0.18);
+    --seg-cta-rgba-b:  rgba(87,  8, 166, 0.25);
+    --seg-how-rgba-a:  rgba(242, 5, 5, 0.06);
+    --seg-how-rgba-b:  rgba(87,  8, 166, 0.08);
+    --seg-step-bg:     rgba(17, 2, 115, 0.18);
+}
+
+/* --- Apps: vinho → roxo lavanda ------------------------------- */
+.page-apps{
+    /* originais */
+    --a-grad:        linear-gradient(135deg, #BF0449 0%, #6f42c1 100%);
+    --a-grad-soft:   linear-gradient(135deg, rgba(191,4,73,.18) 0%, rgba(111,66,193,.22) 100%);
+    --a-rose:        #BF0449;
+    --a-pink:        #F434A1;
+    --a-purple:      #6f42c1;
+    --a-purple-deep: #5708A6;
+    --a-glow:        rgba(191, 4, 73, 0.32);
+    --a-glow-cool:   rgba(111, 66, 193, 0.38);
+
+    /* aliases */
+    --seg-grad:      var(--a-grad);
+    --seg-grad-soft: var(--a-grad-soft);
+    --seg-grad-text: var(--a-grad);
+    --seg-accent:    var(--a-rose);
+    --seg-accent-2:  var(--a-purple);
+    --seg-glow:      var(--a-glow);
+
+    --seg-hero-rgba-a: rgba(191, 4, 73, 0.22);
+    --seg-hero-rgba-b: rgba(111, 66, 193, 0.30);
+    --seg-cta-rgba-a:  rgba(191, 4, 73, 0.18);
+    --seg-cta-rgba-b:  rgba(111, 66, 193, 0.25);
+    --seg-how-rgba-a:  rgba(191, 4, 73, 0.06);
+    --seg-how-rgba-b:  rgba(111, 66, 193, 0.08);
+    --seg-step-bg:     rgba(17, 2, 115, 0.18);
+}
+
+/* --- Clube: rosa-pink → navy ---------------------------------- */
+/*  Observação: o navy (#110273) fica praticamente invisível como
+    text-gradient sobre fundo escuro, então o gradiente do TEXTO
+    (--c-grad-text) é deslocado para uma faixa visível.            */
+.page-clube{
+    /* originais */
+    --c-grad:        linear-gradient(135deg, #FA33A1 0%, #110273 100%);
+    --c-grad-soft:   linear-gradient(135deg, rgba(111,66,193,.18) 0%, rgba(17,2,115,.30) 100%);
+    --c-grad-text:   linear-gradient(135deg, #b394e8 0%, #FA33A1 100%);
+    --c-purple:      #FA33A1;
+    --c-purple-soft: #b394e8;
+    --c-purple-deep: #5708A6;
+    --c-navy:        #110273;
+    --c-glow:        rgba(111, 66, 193, 0.38);
+    --c-glow-cool:   rgba(17,  2, 115, 0.45);
+
+    /* aliases */
+    --seg-grad:      var(--c-grad);
+    --seg-grad-soft: var(--c-grad-soft);
+    --seg-grad-text: var(--c-grad-text);   /* única camada com grad-text distinto */
+    --seg-accent:    var(--c-purple-soft);
+    --seg-accent-2:  var(--c-navy);
+    --seg-glow:      var(--c-glow);
+
+    --seg-hero-rgba-a: rgba(111, 66, 193, 0.28);
+    --seg-hero-rgba-b: rgba(17,  2, 115, 0.55);
+    --seg-cta-rgba-a:  rgba(111, 66, 193, 0.22);
+    --seg-cta-rgba-b:  rgba(17,  2, 115, 0.40);
+    --seg-how-rgba-a:  rgba(111, 66, 193, 0.08);
+    --seg-how-rgba-b:  rgba(17,  2, 115, 0.18);
+    --seg-step-bg:     rgba(17, 2, 115, 0.22);
+}
+
+
+/* ================================================================
+   2) HERO DOS SEGMENTOS  (Trilhas / Apps / Clube)
+================================================================ */
+
+.trails-hero,
+.apps-hero,
+.clube-hero{
+    position: relative;
+    padding: clamp(70px, 9vw, 120px) 0 clamp(40px, 6vw, 70px);
+    overflow: hidden;
+    background:
+        radial-gradient(55% 65% at 12% 20%, var(--seg-hero-rgba-a), transparent 60%),
+        radial-gradient(55% 65% at 88% 80%, var(--seg-hero-rgba-b), transparent 60%),
+        linear-gradient(180deg, #02021a 0%, #0a0436 100%);
+    border-bottom: 1px solid var(--udx-border);
+}
+.trails-hero::before,
+.apps-hero::before,
+.clube-hero::before{
+    content: "";
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(120deg,
+        rgba(255,255,255,0.025) 0 1px,
+        transparent 1px 80px);
+    pointer-events: none;
+}
+.trails-hero__inner,
+.apps-hero__inner,
+.clube-hero__inner{
+    position: relative;
+    max-width: 860px;
+}
+
+/* Chip-eyebrow numerado do hero.
+   Trails usa o seletor legado ".eyebrow" escopado em .trails-hero;
+   Apps/Clube usam a classe BEM "__chip". Estrutura idêntica. */
+.trails-hero .eyebrow,
+.apps-hero__chip,
+.clube-hero__chip{
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 14px;
+    padding: 6px 14px 6px 8px;
+    border-radius: 50px;
+    background: var(--seg-grad);
+    box-shadow: 0 8px 22px var(--seg-glow);
+}
+.trails-hero .eyebrow b,
+.apps-hero__chip b,
+.clube-hero__chip b{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.18);
+    font-size: 11px;
+    font-weight: 800;
+}
+/* Clube usa fundo ligeiramente mais opaco no numeral do chip */
+.clube-hero__chip b{ background: rgba(255,255,255,.22); }
+
+/* Título e lead */
+.trails-hero h1,
+.apps-hero h1,
+.clube-hero h1{
+    color: var(--udx-text);
+    font-family: var(--udx-font);
+    font-weight: 700;
+    font-size: clamp(1.9rem, 4.2vw, 3rem);
+    line-height: 1.12;
+    margin: 0 0 16px;
+}
+.trails-hero h1 em,
+.apps-hero h1 em,
+.clube-hero h1 em{
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-weight: 600;
+    background: var(--seg-grad-text);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+.trails-hero p.lead,
+.apps-hero p.lead,
+.clube-hero p.lead{
+    color: var(--udx-text-muted);
+    font-size: 1.02rem;
+    line-height: 1.75;
+    max-width: 660px;
+    margin: 0 0 26px;
+}
+
+/* CTAs do hero */
+.trails-hero__ctas,
+.apps-hero__ctas,
+.clube-hero__ctas{
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 34px;
+}
+/* Variante "solid" pintada com o gradiente do segmento.
+   Trails reaproveita a classe utilitária .home-cta--solid;
+   Apps e Clube têm classe própria __cta-solid. */
+.trails-hero__ctas .home-cta--solid{
+    background: var(--seg-grad);
+    box-shadow: 0 10px 30px var(--seg-glow);
+    border-color: transparent;
+}
+.apps-hero__cta-solid,
+.clube-hero__cta-solid{
+    background: var(--seg-grad) !important;
+    box-shadow: 0 10px 30px var(--seg-glow);
+    border-color: transparent !important;
+}
+
+
+/* ================================================================
+   3) MÉTRICAS DO HERO  (Stats)
+================================================================ */
+
+.trails-stats,
+.apps-stats,
+.clube-stats{
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    max-width: 640px;
+}
+.trails-stats__item,
+.apps-stats__item,
+.clube-stats__item{
+    position: relative;
+    padding: 16px 18px;
+    border: 1px solid var(--udx-border);
+    border-radius: var(--udx-radius-md);
+    background: rgba(2, 2, 26, 0.55);
+    backdrop-filter: blur(6px);
+    overflow: hidden;
+}
+.trails-stats__item::before,
+.apps-stats__item::before,
+.clube-stats__item::before{
+    content: "";
+    position: absolute; left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--seg-grad);
+}
+.trails-stats__item b,
+.apps-stats__item b,
+.clube-stats__item b{
+    display: block;
+    font-size: 1.45rem;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.1;
+    font-family: var(--udx-font);
+}
+.trails-stats__item span,
+.apps-stats__item span,
+.clube-stats__item span{
+    display: block;
+    font-size: 11.5px;
+    color: var(--udx-text-muted);
+    letter-spacing: 0.04em;
+    margin-top: 4px;
+}
+
+
+/* ================================================================
+   4) "COMO FUNCIONA"  (Trilhas: .how-section / Apps: .apps-how /
+   Clube: .clube-how — mesma estrutura, nomes diferentes)
+================================================================ */
+
+.how-section,
+.apps-how,
+.clube-how{
+    position: relative;
+    padding: clamp(50px, 7vw, 80px) 0;
+    background:
+        radial-gradient(50% 60% at 0% 0%,   var(--seg-how-rgba-a), transparent 60%),
+        radial-gradient(50% 60% at 100% 100%, var(--seg-how-rgba-b), transparent 60%);
+}
+.how-head,
+.apps-how-head,
+.clube-how-head{
+    max-width: 760px;
+    margin-bottom: 38px;
+}
+.how-head .eyebrow,
+.apps-how-head .eyebrow,
+.clube-how-head .eyebrow{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--seg-accent);
+    margin-bottom: 12px;
+}
+.how-head h2,
+.apps-how-head h2,
+.clube-how-head h2{
+    color: var(--udx-text);
+    font-family: var(--udx-font);
+    font-weight: 700;
+    font-size: clamp(1.4rem, 2.6vw, 1.95rem);
+    line-height: 1.18;
+    margin: 0 0 10px;
+}
+.how-head h2 em,
+.apps-how-head h2 em,
+.clube-how-head h2 em{
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-weight: 600;
+    background: var(--seg-grad-text);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+.how-head .lead,
+.apps-how-head .lead,
+.clube-how-head .lead{
+    color: var(--udx-text-muted);
+    font-size: 0.96rem;
+    line-height: 1.7;
+    margin: 0;
+    max-width: 620px;
+}
+
+.how-steps,
+.apps-how-steps,
+.clube-how-steps{
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+}
+.how-step,
+.apps-how-step,
+.clube-how-step{
+    position: relative;
+    padding: 22px 20px 20px;
+    border: 1px solid var(--udx-border);
+    border-radius: var(--udx-radius-md);
+    background: var(--seg-step-bg);
+    transition: all 320ms ease;
+}
+.how-step:hover,
+.apps-how-step:hover,
+.clube-how-step:hover{
+    transform: translateY(-3px);
+    border-color: transparent;
+    box-shadow: 0 18px 40px rgba(0,0,0,.45), 0 0 0 1px var(--seg-accent);
+}
+.how-step__num,
+.apps-how-step__num,
+.clube-how-step__num{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px; height: 38px;
+    border-radius: 10px;
+    background: var(--seg-grad);
+    color: #fff;
+    font-weight: 700;
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-size: 1.1rem;
+    margin-bottom: 14px;
+    box-shadow: 0 6px 18px var(--seg-glow);
+}
+.how-step h4,
+.apps-how-step h4,
+.clube-how-step h4{
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--udx-text);
+    margin: 0 0 8px;
+    line-height: 1.3;
+}
+.how-step p,
+.apps-how-step p,
+.clube-how-step p{
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--udx-text-muted);
+    margin: 0;
+}
+
+
+/* ================================================================
+   5) SEÇÃO PRINCIPAL (4 trilhas / 5 apps / 5 caminhos do clube)
+================================================================ */
+
+.trails-section,
+.apps-section,
+.clube-section{
+    position: relative;
+    padding: clamp(50px, 7vw, 80px) 0;
+    background: rgba(255,255,255,0.015);
+    border-block: 1px solid var(--udx-border);
+}
+.trails-section__head,
+.apps-section__head,
+.clube-section__head{
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-bottom: 38px;
+}
+.trails-section__head .eyebrow,
+.apps-section__head .eyebrow,
+.clube-section__head .eyebrow{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--seg-accent);
+    margin-bottom: 12px;
+}
+.trails-section__head h2,
+.apps-section__head h2,
+.clube-section__head h2{
+    color: var(--udx-text);
+    font-family: var(--udx-font);
+    font-weight: 700;
+    font-size: clamp(1.4rem, 2.6vw, 1.95rem);
+    line-height: 1.18;
+    margin: 0 0 10px;
+}
+.trails-section__head h2 em,
+.apps-section__head h2 em,
+.clube-section__head h2 em{
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-weight: 600;
+    background: var(--seg-grad-text);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+.trails-section__head .lead,
+.apps-section__head .lead,
+.clube-section__head .lead{
+    color: var(--udx-text-muted);
+    font-size: 0.96rem;
+    line-height: 1.7;
+    margin: 0;
+    max-width: 620px;
+}
+.trails-section__link,
+.apps-section__link,
+.clube-section__link{
+    color: var(--udx-text);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 18px;
+    border-radius: 50px;
+    border: 1px solid var(--udx-border);
+    transition: all 260ms ease;
+    background: rgba(2,2,26,.45);
+}
+.trails-section__link:hover,
+.apps-section__link:hover,
+.clube-section__link:hover{
+    color: #fff;
+    border-color: transparent;
+    background: var(--seg-grad);
+    box-shadow: 0 8px 24px var(--seg-glow);
+}
+
+
+/* ================================================================
+   6) LISTAS E CARTÕES DAS SEÇÕES
+   Trails: .trail-x  /  Apps: .app-card  /  Clube: .clube-card
+================================================================ */
+
+.trails-list,
+.apps-list,
+.clube-list{
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 18px;
+}
+
+.trail-x,
+.app-card,
+.clube-card{
+    position: relative;
+    background: #0c0b22;
+    border: 1px solid var(--udx-border);
+    border-radius: var(--udx-radius-lg);
+    padding: 26px 24px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    transition: all 320ms ease;
+    overflow: hidden;
+    text-decoration: none;
+    color: var(--udx-text);
+}
+.trail-x::before,
+.app-card::before,
+.clube-card::before{
+    content: "";
+    position: absolute; left: 0; top: 0; bottom: 0;
+    width: 4px;
+    background: var(--seg-grad);
+}
+.trail-x::after,
+.app-card::after,
+.clube-card::after{
+    content: "";
+    position: absolute; right: -30%; top: -30%;
+    width: 320px; height: 320px;
+    border-radius: 50%;
+    background: var(--seg-grad-soft);
+    opacity: 0.4;
+    filter: blur(40px);
+    pointer-events: none;
+    transition: opacity 320ms ease;
+    z-index: 0;
+}
+.trail-x > *,
+.app-card > *,
+.clube-card > *{
+    position: relative;
+    z-index: 1;
+}
+.trail-x:hover,
+.app-card:hover,
+.clube-card:hover{
+    transform: translateY(-4px);
+    border-color: transparent;
+    box-shadow: 0 24px 50px rgba(0,0,0,.5), 0 0 0 1px var(--seg-accent);
+}
+.trail-x:hover::after,
+.app-card:hover::after,
+.clube-card:hover::after{ opacity: 0.7; }
+
+.trail-x__top,
+.app-card__top,
+.clube-card__top{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+.trail-x__icon,
+.app-card__icon,
+.clube-card__icon{
+    width: 54px; height: 54px;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--seg-grad);
+    color: #fff;
+    box-shadow: 0 8px 22px var(--seg-glow);
+    flex-shrink: 0;
+}
+.trail-x__icon .mdi,
+.app-card__icon .mdi,
+.clube-card__icon .mdi{ font-size: 28px; }
+
+.trail-x__num,
+.app-card__num,
+.clube-card__num{
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--udx-text-muted);
+    display: block;
+    margin-bottom: 4px;
+}
+.trail-x h3,
+.app-card h3,
+.clube-card h3{
+    font-size: 1.18rem;
+    font-weight: 700;
+    margin: 0;
+    color: var(--udx-text);
+    line-height: 1.25;
+}
+.trail-x__desc,
+.app-card__desc,
+.clube-card__desc{
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: var(--udx-text-muted);
+}
+
+/* Meta (chips de badges no rodapé do header do card) */
+.trail-x__meta,
+.app-card__meta,
+.clube-card__meta{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+.trail-x__meta li,
+.app-card__meta li,
+.clube-card__meta li{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--udx-text);
+    padding: 5px 11px;
+    border-radius: 50px;
+    background: rgba(2, 2, 26, 0.65);
+    border: 1px solid var(--udx-border);
+}
+.trail-x__meta li .mdi,
+.app-card__meta li .mdi,
+.clube-card__meta li .mdi{
+    font-size: 14px;
+    color: var(--seg-accent);
+}
+
+/* Lista interna (módulos da trilha / categorias do app / etc.) */
+.trail-x__modules,
+.app-card__categories,
+.clube-card__categories{
+    margin: 6px 0 0;
+    padding: 14px 0 0;
+    border-top: 1px dashed var(--udx-border);
+    list-style: none;
+    display: grid;
+    gap: 8px;
+}
+.trail-x__modules li,
+.app-card__categories li,
+.clube-card__categories li{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--udx-text);
+}
+.trail-x__modules li .mdi,
+.app-card__categories li .mdi,
+.clube-card__categories li .mdi{
+    font-size: 16px;
+    color: var(--seg-accent);
+    flex-shrink: 0;
+}
+.trail-x__modules li b,
+.app-card__categories li b,
+.clube-card__categories li b{
+    font-weight: 600;
+    color: var(--udx-text-muted);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    margin-right: 2px;
+}
+
+/* CTA do card */
+.trail-x__cta,
+.app-card__cta,
+.clube-card__cta{
+    margin-top: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    border-radius: 50px;
+    background: var(--seg-grad);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    align-self: flex-start;
+    box-shadow: 0 8px 22px var(--seg-glow);
+    transition: transform 280ms ease, box-shadow 280ms ease;
+}
+.trail-x__cta .mdi,
+.app-card__cta .mdi,
+.clube-card__cta .mdi{
+    font-size: 16px;
+    transition: transform 280ms ease;
+}
+.trail-x:hover .trail-x__cta,
+.app-card:hover .app-card__cta,
+.clube-card:hover .clube-card__cta{
+    box-shadow: 0 12px 30px var(--seg-glow);
+}
+.trail-x:hover .trail-x__cta .mdi,
+.app-card:hover .app-card__cta .mdi,
+.clube-card:hover .clube-card__cta .mdi{
+    transform: translateX(4px);
+}
+
+
+/* ================================================================
+   7) CTA FINAL DA PÁGINA DE SEGMENTO
+================================================================ */
+
+.trails-cta,
+.apps-cta,
+.clube-cta{
+    position: relative;
+    padding: clamp(50px, 7vw, 90px) 0;
+    border-top: 1px solid var(--udx-border);
+    background:
+        radial-gradient(80% 100% at 50% 0%,   var(--seg-cta-rgba-a), transparent 60%),
+        radial-gradient(80% 100% at 50% 100%, var(--seg-cta-rgba-b), transparent 60%),
+        linear-gradient(180deg, #02021a 0%, #0a0436 100%);
+}
+.trails-cta__box,
+.apps-cta__box,
+.clube-cta__box{
+    position: relative;
+    text-align: center;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 38px 28px;
+    border: 1px solid var(--udx-border);
+    border-radius: var(--udx-radius-lg);
+    background: rgba(2, 2, 26, 0.65);
+    backdrop-filter: blur(8px);
+    overflow: hidden;
+}
+.trails-cta__box::before,
+.apps-cta__box::before,
+.clube-cta__box::before{
+    content: "";
+    position: absolute; inset: 0;
+    background: var(--seg-grad-soft);
+    z-index: 0;
+    opacity: .7;
+}
+.trails-cta__box > *,
+.apps-cta__box > *,
+.clube-cta__box > *{ position: relative; z-index: 1; }
+
+.trails-cta h2,
+.apps-cta h2,
+.clube-cta h2{
+    color: var(--udx-text);
+    font-family: var(--udx-font);
+    font-weight: 700;
+    font-size: clamp(1.3rem, 2.4vw, 1.8rem);
+    line-height: 1.2;
+    margin: 0 0 12px;
+}
+.trails-cta h2 em,
+.apps-cta h2 em,
+.clube-cta h2 em{
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-weight: 600;
+    background: var(--seg-grad-text);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+.trails-cta p,
+.apps-cta p,
+.clube-cta p{
+    color: var(--udx-text-muted);
+    font-size: 0.96rem;
+    line-height: 1.7;
+    margin: 0 0 22px;
+}
+.trails-cta__ctas,
+.apps-cta__ctas,
+.clube-cta__ctas{
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+/* Variante solid no CTA final — só Trails usa a utilitária .home-cta--solid aqui */
+.trails-cta__ctas .home-cta--solid{
+    background: var(--seg-grad);
+    box-shadow: 0 10px 30px var(--seg-glow);
+    border-color: transparent;
+}
+
+
+/* ================================================================
+   8) PÁGINA DE TRILHA INDIVIDUAL  (/trilha-tecnica.html etc.)
+   Estes blocos NÃO têm equivalentes em Apps/Clube e ficam isolados.
+================================================================ */
+
+/* Eyebrow utilitário da página individual */
+.page-trails .eyebrow-x{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--t-red);
+    margin-bottom: 12px;
+}
+.page-trails .eyebrow-x .mdi{ font-size: 13px; }
+
+
+/* ---- HERO da trilha individual ------------------------------- */
+.trail-page-hero{
+    position: relative;
+    padding: clamp(60px, 8vw, 100px) 0 clamp(40px, 6vw, 70px);
+    overflow: hidden;
+    background:
+        radial-gradient(55% 65% at 12% 20%, rgba(242, 5, 5, 0.22), transparent 60%),
+        radial-gradient(55% 65% at 88% 80%, rgba(87, 8, 166, 0.30), transparent 60%),
+        linear-gradient(180deg, #02021a 0%, #0a0436 100%);
+    border-bottom: 1px solid var(--udx-border);
+}
+.trail-page-hero::before{
+    content: "";
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(120deg,
+        rgba(255,255,255,0.025) 0 1px,
+        transparent 1px 80px);
+    pointer-events: none;
+}
+.trail-page-hero__inner{
+    position: relative;
+    max-width: 900px;
+}
+
+/* Breadcrumb */
+.breadcrumb-x{
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 22px;
+    font-size: 12px;
+    color: var(--udx-text-muted);
+}
+.breadcrumb-x a{
+    color: var(--udx-text-muted);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: color 220ms ease;
+}
+.breadcrumb-x a:hover{ color: var(--t-red); }
+.breadcrumb-x .mdi{ font-size: 14px; }
+.breadcrumb-x__sep{
+    font-size: 14px;
+    opacity: .5;
+}
+.breadcrumb-x [aria-current="page"]{
+    color: var(--udx-text);
+    font-weight: 600;
+}
+
+/* Chip do hero individual */
+.trail-page-hero__chip{
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 18px;
+    padding: 6px 14px 6px 8px;
+    border-radius: 50px;
+    background: var(--t-grad);
+    box-shadow: 0 8px 22px var(--t-glow);
+}
+.trail-page-hero__chip b{
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.18);
+    font-size: 11px;
+    font-weight: 800;
+}
+
+/* Título e lead */
+.trail-page-hero h1{
+    color: var(--udx-text);
+    font-family: var(--udx-font);
+    font-weight: 700;
+    font-size: clamp(2rem, 5vw, 3.4rem);
+    line-height: 1.1;
+    margin: 0 0 16px;
+}
+.trail-page-hero h1 em{
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-weight: 600;
+    background: var(--t-grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+.trail-page-hero p.lead{
+    color: var(--udx-text-muted);
+    font-size: 1.02rem;
+    line-height: 1.75;
+    max-width: 660px;
+    margin: 0 0 26px;
+}
+
+/* CTAs do hero individual */
+.trail-page-hero__ctas{
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 34px;
+}
+.trail-page-hero__cta-solid{
+    background: var(--t-grad) !important;
+    box-shadow: 0 10px 30px var(--t-glow);
+    border-color: transparent !important;
+}
+
+/* Stats do hero individual (1 coluna, com ícone) */
+.trail-page-stats{
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    max-width: 720px;
+}
+.trail-page-stats__item{
+    position: relative;
+    padding: 16px 18px;
+    border: 1px solid var(--udx-border);
+    border-radius: var(--udx-radius-md);
+    background: rgba(2, 2, 26, 0.55);
+    backdrop-filter: blur(6px);
+    overflow: hidden;
+    display: block;
+    align-items: center;
+    gap: 12px;
+}
+.trail-page-stats__item::before{
+    content:"";
+    position: absolute; left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--t-grad);
+}
+.trail-page-stats__item > .mdi{
+    font-size: 22px;
+    color: var(--t-red);
+    flex-shrink: 0;
+}
+.trail-page-stats__item b{
+    display: block;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.1;
+    font-family: var(--udx-font);
+    margin-right: 12px;
+}
+.trail-page-stats__item span{
+    display: block;
+    font-size: 11.5px;
+    color: var(--udx-text-muted);
+    letter-spacing: 0.04em;
+    margin-top: 2px;
+}
+
+
+/* ---- "O QUE VOCÊ VAI APRENDER" — outcomes -------------------- */
+.outcomes-section{
+    position: relative;
+    padding: clamp(50px, 7vw, 80px) 0;
+    background:
+        radial-gradient(50% 60% at 0% 0%, rgba(242, 5, 5, 0.06), transparent 60%),
+        radial-gradient(50% 60% at 100% 100%, rgba(87, 8, 166, 0.08), transparent 60%);
+}
+.outcomes-head{
+    max-width: 760px;
+    margin-bottom: 38px;
+}
+.outcomes-head h2{
+    color: var(--udx-text);
+    font-family: var(--udx-font);
+    font-weight: 700;
+    font-size: clamp(1.4rem, 2.6vw, 1.95rem);
+    line-height: 1.18;
+    margin: 0 0 10px;
+}
+.outcomes-head h2 em{
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-weight: 600;
+    background: var(--t-grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+.outcomes-head .lead{
+    color: var(--udx-text-muted);
+    font-size: 0.96rem;
+    line-height: 1.7;
+    margin: 0;
+    max-width: 620px;
+}
+
+.outcomes-grid{
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+}
+.outcome-card{
+    position: relative;
+    padding: 22px 20px;
+    border: 1px solid var(--udx-border);
+    border-radius: var(--udx-radius-md);
+    background: rgba(17, 2, 115, 0.18);
+    transition: all 320ms ease;
+    overflow: hidden;
+}
+.outcome-card::before{
+    content:"";
+    position: absolute; left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--t-grad);
+}
+.outcome-card:hover{
+    transform: translateY(-3px);
+    border-color: transparent;
+    box-shadow: 0 18px 40px rgba(0,0,0,.45), 0 0 0 1px var(--t-red);
+}
+.outcome-card__icon{
+    display: inline-flex;
+    align-items: center; justify-content: center;
+    width: 38px; height: 38px;
+    border-radius: 10px;
+    background: var(--t-grad);
+    color: #fff;
+    font-size: 20px;
+    margin-bottom: 12px;
+    box-shadow: 0 6px 18px var(--t-glow);
+}
+.outcome-card h4{
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: var(--udx-text);
+    margin: 0 0 6px;
+    line-height: 1.3;
+}
+.outcome-card p{
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--udx-text-muted);
+    margin: 0;
+}
+
+
+/* ---- "SUA JORNADA" — módulos + artigos ----------------------- */
+.journey-section{
+    position: relative;
+    padding: clamp(50px, 7vw, 80px) 0;
+    background: rgba(255,255,255,0.015);
+    border-block: 1px solid var(--udx-border);
+}
+.journey-head{
+    max-width: 760px;
+    margin-bottom: 38px;
+}
+.journey-head h2{
+    color: var(--udx-text);
+    font-family: var(--udx-font);
+    font-weight: 700;
+    font-size: clamp(1.4rem, 2.6vw, 1.95rem);
+    line-height: 1.18;
+    margin: 0 0 10px;
+}
+.journey-head h2 em{
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-weight: 600;
+    background: var(--t-grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+.journey-head .lead{
+    color: var(--udx-text-muted);
+    font-size: 0.96rem;
+    line-height: 1.7;
+    margin: 0;
+    max-width: 620px;
+}
+
+/* Trilho vertical conectando os módulos */
+.journey-rail{
+    position: relative;
+    display: grid;
+    gap: 26px;
+}
+.journey-rail::before{
+    content: "";
+    position: absolute;
+    left: 27px;
+    top: 30px;
+    bottom: 30px;
+    width: 2px;
+    background: linear-gradient(180deg,
+        var(--t-red) 0%,
+        var(--t-purple) 100%);
+    opacity: .25;
+    z-index: 0;
+}
+
+.module-block{
+    position: relative;
+    background: #0c0b22;
+    border: 1px solid var(--udx-border);
+    border-radius: var(--udx-radius-lg);
+    padding: 24px 24px 8px;
+    overflow: hidden;
+    z-index: 1;
+}
+.module-block::after{
+    content:"";
+    position: absolute; right: -25%; top: -25%;
+    width: 280px; height: 280px;
+    border-radius: 50%;
+    background: var(--t-grad-soft);
+    opacity: 0.35;
+    filter: blur(40px);
+    pointer-events: none;
+    z-index: 0;
+}
+.module-block > *{ position: relative; z-index: 1; }
+
+.module-block__head{
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+.module-block__badge{
+    width: 54px; height: 54px;
+    border-radius: 14px;
+    background: var(--t-grad);
+    color: #fff;
+    display: inline-flex;
+    align-items: center; justify-content: center;
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-weight: 600;
+    font-size: 1.5rem;
+    flex-shrink: 0;
+    box-shadow: 0 8px 22px var(--t-glow);
+}
+.module-block__tag{
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--udx-text-muted);
+    margin-bottom: 4px;
+}
+.module-block__head h3{
+    font-size: 1.18rem;
+    font-weight: 700;
+    color: var(--udx-text);
+    margin: 0 0 6px;
+    line-height: 1.25;
+}
+.module-block__head p{
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: var(--udx-text-muted);
+    margin: 0;
+}
+
+/* Lista de artigos do módulo */
+.article-list{
+    list-style: none;
+    padding: 14px 0 0;
+    margin: 0;
+    border-top: 1px dashed var(--udx-border);
+    display: grid;
+    gap: 6px;
+}
+.article-item{
+    display: grid;
+    grid-template-columns: 36px 1fr auto;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 8px;
+    border-radius: var(--udx-radius-sm);
+    transition: background 220ms ease;
+}
+.article-item:hover{
+    background: rgba(242, 5, 5, 0.06);
+}
+.article-item__num{
+    display: inline-flex;
+    align-items: center; justify-content: center;
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    background: rgba(2, 2, 26, .65);
+    border: 1px solid var(--udx-border);
+    color: var(--t-red);
+    font-size: 12px;
+    font-weight: 700;
+    font-family: var(--udx-font);
+}
+.article-item__body h5{
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--udx-text);
+    margin: 0 0 3px;
+    line-height: 1.35;
+}
+.article-item__meta{
+    font-size: 11.5px;
+    color: var(--udx-text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+.article-item__meta .mdi{ font-size: 13px; }
+.article-item__cta{
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--t-grad);
+    color: #fff;
+    display: inline-flex;
+    align-items: center; justify-content: center;
+    text-decoration: none;
+    box-shadow: 0 6px 18px var(--t-glow);
+    transition: transform 260ms ease, box-shadow 260ms ease;
+}
+.article-item__cta .mdi{ font-size: 16px; }
+.article-item__cta:hover{
+    transform: translateX(3px);
+    box-shadow: 0 10px 24px var(--t-glow);
+}
+
+
+/* ---- "PRÓXIMA TRILHA" — card de recomendação ----------------- */
+.next-trail-section{
+    position: relative;
+    padding: clamp(50px, 7vw, 80px) 0;
+}
+.next-trail-head{
+    max-width: 760px;
+    margin-bottom: 30px;
+}
+.next-trail-head h2{
+    color: var(--udx-text);
+    font-family: var(--udx-font);
+    font-weight: 700;
+    font-size: clamp(1.4rem, 2.6vw, 1.95rem);
+    line-height: 1.18;
+    margin: 0 0 10px;
+}
+.next-trail-head h2 em{
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-weight: 600;
+    background: var(--t-grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+.next-trail-head .lead{
+    color: var(--udx-text-muted);
+    font-size: 0.96rem;
+    line-height: 1.7;
+    margin: 0;
+    max-width: 620px;
+}
+
+.next-trail-card{
+    position: relative;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 20px;
+    padding: 24px 24px;
+    background: #0c0b22;
+    border: 1px solid var(--udx-border);
+    border-radius: var(--udx-radius-lg);
+    text-decoration: none;
+    color: var(--udx-text);
+    overflow: hidden;
+    transition: all 320ms ease;
+}
+.next-trail-card::before{
+    content:"";
+    position: absolute; left: 0; top: 0; bottom: 0;
+    width: 4px;
+    background: var(--t-grad);
+}
+.next-trail-card::after{
+    content:"";
+    position: absolute; right: -20%; top: -50%;
+    width: 360px; height: 360px;
+    border-radius: 50%;
+    background: var(--t-grad-soft);
+    opacity: 0.35;
+    filter: blur(50px);
+    pointer-events: none;
+    transition: opacity 320ms ease;
+    z-index: 0;
+}
+.next-trail-card > *{ position: relative; z-index: 1; }
+.next-trail-card:hover{
+    transform: translateY(-3px);
+    border-color: transparent;
+    box-shadow: 0 22px 50px rgba(0,0,0,.5), 0 0 0 1px var(--t-red);
+}
+.next-trail-card:hover::after{ opacity: 0.65; }
+
+.next-trail-card__icon{
+    width: 64px; height: 64px;
+    border-radius: 16px;
+    background: var(--t-grad);
+    color: #fff;
+    display: inline-flex;
+    align-items: center; justify-content: center;
+    box-shadow: 0 8px 22px var(--t-glow);
+    flex-shrink: 0;
+}
+.next-trail-card__icon .mdi{ font-size: 32px; }
+
+.next-trail-card__tag{
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--udx-text-muted);
+    margin-bottom: 4px;
+}
+.next-trail-card__body h3{
+    font-size: 1.18rem;
+    font-weight: 700;
+    color: var(--udx-text);
+    margin: 0 0 6px;
+    line-height: 1.25;
+}
+.next-trail-card__body p{
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--udx-text-muted);
+    margin: 0 0 10px;
+    max-width: 540px;
+}
+.next-trail-card__meta{
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.next-trail-card__meta li{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--udx-text);
+    padding: 4px 10px;
+    border-radius: 50px;
+    background: rgba(2,2,26,.6);
+    border: 1px solid var(--udx-border);
+}
+.next-trail-card__meta li .mdi{ font-size: 13px; color: var(--t-red); }
+
+.next-trail-card__arrow{
+    font-size: 28px;
+    color: var(--t-red);
+    transition: transform 280ms ease;
+    flex-shrink: 0;
+}
+.next-trail-card:hover .next-trail-card__arrow{ transform: translateX(5px); }
+
+
+/* ---- CTA FINAL da página de trilha individual ---------------- */
+.trail-cta-final{
+    position: relative;
+    padding: clamp(50px, 7vw, 90px) 0;
+    border-top: 1px solid var(--udx-border);
+    background:
+        radial-gradient(80% 100% at 50% 0%, rgba(242, 5, 5, 0.18), transparent 60%),
+        radial-gradient(80% 100% at 50% 100%, rgba(87, 8, 166, 0.25), transparent 60%),
+        linear-gradient(180deg, #02021a 0%, #0a0436 100%);
+}
+.trail-cta-final__box{
+    position: relative;
+    text-align: center;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 38px 28px;
+    border: 1px solid var(--udx-border);
+    border-radius: var(--udx-radius-lg);
+    background: rgba(2, 2, 26, 0.65);
+    backdrop-filter: blur(8px);
+    overflow: hidden;
+}
+.trail-cta-final__box::before{
+    content:"";
+    position: absolute; inset: 0;
+    background: var(--t-grad-soft);
+    z-index: 0;
+    opacity: .7;
+}
+.trail-cta-final__box > *{ position: relative; z-index: 1; }
+.trail-cta-final h2{
+    color: var(--udx-text);
+    font-family: var(--udx-font);
+    font-weight: 700;
+    font-size: clamp(1.3rem, 2.4vw, 1.8rem);
+    line-height: 1.2;
+    margin: 0 0 12px;
+}
+.trail-cta-final h2 em{
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-weight: 600;
+    background: var(--t-grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+.trail-cta-final p{
+    color: var(--udx-text-muted);
+    font-size: 0.96rem;
+    line-height: 1.7;
+    margin: 0 0 22px;
+}
+.trail-cta-final__ctas{
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+
+/* ================================================================
+   9) UTILITÁRIO DE RODAPÉ
+   (ignore este bloco se já existir regra equivalente no blog.css)
+================================================================ */
+.blog-footer__about{
+    color: var(--udx-text-muted);
+    font-size: 13px;
+    line-height: 1.7;
+    margin: 14px 0 18px;
+    max-width: 280px;
+}
