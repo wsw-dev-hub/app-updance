@@ -1,6 +1,6 @@
 name                = "app"
 compatibility_date  = "2026-06-17"
-main                = "./worker/fpsCalculate.js"
+main                = "./worker/index.js"
 
 [assets]
 directory          = "dist"
