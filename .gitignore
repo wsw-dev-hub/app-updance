@@ -27,6 +27,7 @@ dist/
 # Sistema
 .DS_Store
 Thumbs.db
+vite.config.js
 
 # ── TON Node / Tunnel — NUNCA commitar ──────────────────────
 config.json
@@ -41,3 +42,4 @@ payments-db/
 # ── Logs ────────────────────────────────────────────────────
 *.log
 npm-debug.log*
+public/vite.config.js

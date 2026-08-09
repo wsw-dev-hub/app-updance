@@ -8,4 +8,17 @@ binding            = "ASSETS"
 html_handling      = "auto-trailing-slash"
 not_found_handling = "404-page"
 
+run_worker_first   = ["/api/*", "/membros/*", "/admin/*"]
 
+[[kv_namespaces]]
+binding = "KV"
+id      = "10d76ce53a5049fbab9cab01b68936e2"
+
+[vars]
+MAIL_FROM = "Up Dance <onboarding@resend.dev>"
+GMAIL_USER = "updancexperience@gmail.com"
+
+[[d1_databases]]
+binding       = "DB"
+database_name = "updance_db"
+database_id   = "191b7031-3739-449b-9d19-ba12c3c12b25"
