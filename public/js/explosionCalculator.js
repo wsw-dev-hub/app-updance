@@ -1006,6 +1006,9 @@ function detectLinear(
                                       // (nesse caso `_maxAbs` = ruído, deadband
                                       // relativo perde eficácia).
   const SIDE_MATCH_WINDOW_S = 0.50;   // dedup SAG↔lateralidade + emissão hips↔ombros
+  // ── Discriminação giro-pleno × virar-de-costas (orientationFlips) ──
+  const FACE_PLATEAU_FRAC   = 0.85;   // largura ≥85% do máx ⇒ platô frontal (frente OU costas)
+  const FACE_SETTLE_DWELL_S = 0.35;   // dwell mínimo (s) SEM atividade angular p/ assentar
 
   const LEVELS = [
     { name: 'Muito Rápido', min: 2.0 },
@@ -2105,13 +2108,15 @@ function detectLinear(
       // quando a assinatura de bloco falha (samba shoulders, isolação de quadril).
       // Consumido como DADO COMPLEMENTAR — NÃO alimenta renderPostureEventChart
       // (o chart consome apenas spins, que representam giros de corpo inteiro).
-      rotationalIsolations: []
+      rotationalIsolations: [],
+      orientationFlips: []
     },
     metrics: {
       totalJumps:           0,
       totalSpins:           0,
       jumpFrequencyPerMin:  0,
       spinFrequencyPerMin:  0,
+      totalOrientationFlips: 0,
       jumpPercentage:       0,
       spinPercentage:       0
     },
@@ -2278,6 +2283,11 @@ function detectLinear(
   let latShRevAccumForEmit = 0, latHpRevAccumForEmit = 0;
   // Timestamps das últimas emissões — usados para dedup entre SAG e lateralidade.
   let lastLateralityEmitTime = -Infinity, lastSagEmitTime = -Infinity;
+  // Estado do classificador de orientação (fonte ÚNICA de spins/flips axiais)
+  let faceMaxW             = 0;      // maior largura de ombros observada (referência de platô)
+  let faceSettledSign      = 0;      // identidade de face assentada (+1/-1); 0 = desconhecida
+  let faceCrossings        = 0;      // meias-voltas (180°) desde o último assentamento
+  let faceLastActivityTime = null;   // marca de ATIVIDADE ANGULAR (cruzamento) — não visibilidade
 
   // Estado para detecção de torção axial em Pesado (frame anterior)
   let lastShoulderLineAngle = null;
@@ -5498,41 +5508,74 @@ function detectLinear(
         const shL_ = curr.stabilized[11], shR_ = curr.stabilized[12];
         const hpL_ = curr.stabilized[23], hpR_ = curr.stabilized[24];
 
-        // Ombros
+        // Ombros — canal de CRUZAMENTO (180°) e âncora do classificador de orientação.
         if (shL_?.visibility > 0.5 && shR_?.visibility > 0.5) {
           const dSh = shR_.x - shL_.x;
           const aSh = Math.abs(dSh);
+          const shW = Math.hypot(dSh, shR_.y - shL_.y);   // largura p/ platô frontal
           if (aSh > latShMaxAbs) latShMaxAbs = aSh;
-          // Deadband híbrido: relativo (>40% do máximo observado) + piso absoluto
-          // (>5% da imagem) — este último impede que vídeos em perfil oscilante
-          // populem latShMaxAbs com ruído e gerem falsas inversões.
+          if (shW > faceMaxW)    faceMaxW    = shW;
+
           if (latShMaxAbs > SIDE_MIN_MAXABS
               && aSh / latShMaxAbs > SIDE_DEADBAND_FRAC) {
             const s = Math.sign(dSh);
             if (latLastShSign !== 0 && s !== latLastShSign) {
               latShReversals++;
-              latShRevAccumForEmit++;
               latLastShReversalTime = curr.time;
-              // Emissão autônoma: cada par de inversões (2 = uma volta completa)
-              // — deduplicado contra emissões SAG recentes.
-              if (latShRevAccumForEmit >= 2
-                  && (curr.time - lastSagEmitTime) > SIDE_MATCH_WINDOW_S) {
-                postureAnalysis.events.spins.push({
-                  time: curr.time - analysisStartTime,
-                  rotations: 1.0,
-                  posture: currentPosture,
-                  axis: 'axial',
-                  source: 'laterality-shoulder',
-                  confidence: 'high'
-                });
-                lastLateralityEmitTime = curr.time;
-                latShRevAccumForEmit = 0;
-              } else if (latShRevAccumForEmit >= 2) {
-                // Reset mesmo quando dedup impede emissão — evita acumulação indefinida.
-                latShRevAccumForEmit = 0;
-              }
+              // Fonte ÚNICA: NÃO emite giro aqui. Cada cruzamento = 1 meia-volta;
+              // a ATIVIDADE ANGULAR (não a visibilidade) reinicia o relógio de dwell.
+              faceCrossings++;
+              faceLastActivityTime = curr.time;
             }
             latLastShSign = s;
+            // Inicialização da face na 1ª orientação frontal observada.
+            if (faceSettledSign === 0
+                && faceMaxW > SIDE_MIN_MAXABS
+                && shW >= FACE_PLATEAU_FRAC * faceMaxW) {
+              faceSettledSign = s;
+            }
+          }
+
+          // ── CLASSIFICADOR DE ORIENTAÇÃO (assentamento por dwell) ──
+          // Em platô frontal + dwell sem nova atividade angular:
+          //   face IGUAL + cruzamentos pares ⇒ giro(s) pleno(s) → spins
+          //   face DIFERENTE (ímpares)       ⇒ virar-de-costas  → orientationFlips
+          // Invariante: 2·spins + flips == cruzamentos confirmados.
+          const inFacePlateau = faceMaxW > SIDE_MIN_MAXABS
+                             && shW >= FACE_PLATEAU_FRAC * faceMaxW;
+          if (inFacePlateau
+              && faceLastActivityTime !== null
+              && (curr.time - faceLastActivityTime) >= FACE_SETTLE_DWELL_S
+              && latLastShSign !== 0) {
+            const newFace   = latLastShSign;
+            const fullTurns = Math.floor(faceCrossings / 2);
+            for (let _k = 0; _k < fullTurns; _k++) {
+              postureAnalysis.events.spins.push({
+                time: curr.time - analysisStartTime,
+                rotations: 1.0,
+                posture: currentPosture,
+                axis: 'axial',
+                source: 'orientation',
+                confidence: 'high'
+              });
+            }
+            if (fullTurns > 0) {
+              lastLateralityEmitTime = curr.time;   // preserva contratos de dedup downstream
+              lastSagEmitTime        = curr.time;
+            }
+            if (faceCrossings % 2 === 1) {
+              postureAnalysis.events.orientationFlips.push({
+                time: curr.time - analysisStartTime,
+                fromSign: faceSettledSign,   // ±1 — identidade relativa (monocular não fixa frente absoluta)
+                toSign:   newFace,
+                halfTurns: 1,
+                posture: currentPosture,
+                confidence: 'high'
+              });
+            }
+            faceSettledSign      = newFace;
+            faceCrossings        = 0;
+            faceLastActivityTime = null;
           }
         }
 
@@ -5549,21 +5592,9 @@ function detectLinear(
               latHpReversals++;
               latHpRevAccumForEmit++;
               latLastHpReversalTime = curr.time;
+              // Quadris: canal confirmatório APENAS — emissão de giro é exclusiva
+              // do classificador de orientação (ombros). Mantém bookkeeping, sem push.
               if (latHpRevAccumForEmit >= 2) {
-                const shSync = Math.abs(curr.time - latLastShReversalTime) < SIDE_MATCH_WINDOW_S;
-                if (shSync
-                    && (curr.time - lastSagEmitTime) > SIDE_MATCH_WINDOW_S
-                    && (curr.time - lastLateralityEmitTime) > SIDE_MATCH_WINDOW_S) {
-                  postureAnalysis.events.spins.push({
-                    time: curr.time - analysisStartTime,
-                    rotations: 1.0,
-                    posture: currentPosture,
-                    axis: 'axial',
-                    source: 'laterality-hip',
-                    confidence: 'high'
-                  });
-                  lastLateralityEmitTime = curr.time;
-                }
                 latHpRevAccumForEmit = 0;
               }
             }
@@ -5715,28 +5746,10 @@ function detectLinear(
             // acumulando para diagnóstico downstream, mas não decide o disparo.
             // Disparo por Σ|dTheta| (bruto). [comentário completo da Correção B]
             if (sagThetaAccum > SAG_ACCUM_MIN_DEG) {
-              // Dedup: se a camada de lateralidade emitiu recentemente para esta
-              // mesma rotação, o SAG suprime — o evento binário já cobriu.
-              if ((curr.time - lastLateralityEmitTime) > SIDE_MATCH_WINDOW_S) {
-                // Confidence:
-                //   'high'   → houve inversão de lateralidade nos últimos 600ms
-                //              (giro EFETIVAMENTE completou ≥180° axiais);
-                //   'medium' → SAG acumulou 180° brutos mas nenhuma inversão binária
-                //              observada — giro parcial ou variação de largura por
-                //              outra causa (ex. deslocamento em Z, oclusão).
-                const sideConfirmed =
-                  Math.abs(curr.time - latLastShReversalTime) < 0.6 ||
-                  Math.abs(curr.time - latLastHpReversalTime) < 0.6;
-                postureAnalysis.events.spins.push({
-                  time: curr.time - analysisStartTime,
-                  rotations: parseFloat((sagThetaAccum / 360).toFixed(1)),
-                  posture: currentPosture,
-                  axis: 'axial',
-                  source: 'sag',
-                  confidence: sideConfirmed ? 'high' : 'medium'
-                });
-                lastSagEmitTime = curr.time;
-              }
+              // FONTE ÚNICA: o SAG disparava em Σ|dθ| > 180°, atingido por UMA única
+              // meia-volta (frente→costas) — causa-raiz do "virar de costas contado
+              // como giro". Aqui apenas zera; o sinal bruto segue disponível para os
+              // diagnósticos de twist/sag downstream.
               sagThetaAccum      = 0;
               sagNetThetaAccum   = 0;
               sagReversals       = 0;
@@ -5886,17 +5899,19 @@ function detectLinear(
   const durationMinutes                        = totalTime / 60 || 1;
   postureAnalysis.metrics.totalJumps           = postureAnalysis.events.jumps.length;
   postureAnalysis.metrics.totalSpins           = postureAnalysis.events.spins.length;
-  postureAnalysis.metrics.jumpFrequencyPerMin  = (postureAnalysis.metrics.totalJumps / durationMinutes).toFixed(1);
-  postureAnalysis.metrics.spinFrequencyPerMin  = (postureAnalysis.metrics.totalSpins / durationMinutes).toFixed(1);
-  postureAnalysis.metrics.jumpPercentage       = ((postureAnalysis.metrics.totalJumps / postureAnalysis.totalFrames) * 100).toFixed(1);
-  postureAnalysis.metrics.spinPercentage       = ((postureAnalysis.metrics.totalSpins / postureAnalysis.totalFrames) * 100).toFixed(1);
-  postureAnalysis.metrics.totalJumps           = postureAnalysis.events.jumps.length;
-  postureAnalysis.metrics.totalSpins           = postureAnalysis.events.spins.length;
 
   postureAnalysis.metrics.jumpFrequencyPerMin  = (postureAnalysis.metrics.totalJumps / durationMinutes).toFixed(1);
   postureAnalysis.metrics.spinFrequencyPerMin  = (postureAnalysis.metrics.totalSpins / durationMinutes).toFixed(1);
+
   postureAnalysis.metrics.jumpPercentage       = ((postureAnalysis.metrics.totalJumps / postureAnalysis.totalFrames) * 100).toFixed(1);
   postureAnalysis.metrics.spinPercentage       = ((postureAnalysis.metrics.totalSpins / postureAnalysis.totalFrames) * 100).toFixed(1);
+  
+  //postureAnalysis.metrics.totalJumps           = postureAnalysis.events.jumps.length;
+  //postureAnalysis.metrics.totalSpins           = postureAnalysis.events.spins.length;
+
+  //postureAnalysis.metrics.jumpFrequencyPerMin  = (postureAnalysis.metrics.totalJumps / durationMinutes).toFixed(1);
+  //postureAnalysis.metrics.jumpPercentage       = ((postureAnalysis.metrics.totalJumps / postureAnalysis.totalFrames) * 100).toFixed(1);
+  //postureAnalysis.metrics.spinPercentage       = ((postureAnalysis.metrics.totalSpins / postureAnalysis.totalFrames) * 100).toFixed(1);
 
   // =============================
   // CLASSIFICAÇÃO DOS PICOS + CÁLCULOS FINAIS POR SEGMENTO
