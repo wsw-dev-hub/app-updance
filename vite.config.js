@@ -78,5 +78,5 @@ export default defineConfig(async ({ command }) => {
     worker: {
       format: 'es',
     },
-  }
+  } 
 })
