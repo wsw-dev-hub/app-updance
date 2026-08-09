@@ -30,6 +30,7 @@
     "@tonconnect/ui": "^2.3.1",
     "buffer": "^6.0.3",
     "ton-core": "^0.53.0",
-    "tonweb": "^0.0.66"
+    "tonweb": "^0.0.66",
+    "worker-mailer": "^1.2.1"
   }
 }
