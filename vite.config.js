@@ -65,7 +65,7 @@ export default defineConfig(async ({ command }) => {
       exclude: ['@mediapipe/holistic'],
     },
     build: {
-      outDir: 'dist',
+      outDir: 'public',
       sourcemap: false,
       minify: 'esbuild',
       rollupOptions: {
