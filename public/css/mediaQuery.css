@@ -128,6 +128,7 @@
        .modal-dialog-scrollable calcula `height: calc(100% - 1rem)` SOBRE ela,
        o relatório perdia 5vh de área útil justamente na faixa em que já é o
        layout de coluna única e mais alto. Restrito às modais legadas de vídeo. */
+    .modal:not(#explosionFeedbackModal),
     .modal:not(#effortFeedbackModal) { height: 95%; }
     iframe        { width: 100%; height: 576px; top: -30px; }
     .page         { margin-top: 640px !important; left: 4px; width: calc(100% - 10px); }
@@ -144,30 +145,39 @@
     /* =============[ modal de análise — mobile ]================= */
     /* Migrado de format_modal-trilhas.css (@media max-width:575.98px), que
        estava fora da grade de breakpoints do projeto e duplicava a fonte. */
+    #explosionFeedbackModal,
     #effortFeedbackModal {
         --modal-pad: 16px 14px;
         --modal-gap: 10px;
     }
+    #explosionFeedbackModal .modal-header,
     #effortFeedbackModal .modal-header,
+    #explosionFeedbackModal .modal-body,
     #effortFeedbackModal .modal-body,
+    #explosionFeedbackModal .modal-footer,
     #effortFeedbackModal .modal-footer { padding-left: 1rem; padding-right: 1rem; }
+    #explosionFeedbackModal .modal-title,
     #effortFeedbackModal .modal-title  { font-size: 0.95rem; }
     .udx-report__item { grid-template-columns: 1.15em 1fr; column-gap: 6px; }
 
     /* Rodapé: o .modal-footer do Bootstrap é flex com justify-content:flex-end.
        Seletor de modo (2 pílulas) + "Fechar" somam ~330px e estouravam os
        ~448px úteis quando o texto dos botões quebrava. Empilha em 2 linhas. */
+    #explosionFeedbackModal .modal-footer,
     #effortFeedbackModal .modal-footer { flex-wrap: wrap; row-gap: 10px; }
+    #explosionFeedbackModal .modal-footer .udx-mode-switch,
     #effortFeedbackModal .modal-footer .udx-mode-switch {
         margin-right: 0 !important;   /* neutraliza o .me-auto do markup */
         width: 100%;
         justify-content: center;
     }
+    #explosionFeedbackModal .modal-footer .udx-mode-switch__btn,
     #effortFeedbackModal .modal-footer .udx-mode-switch__btn {
         flex: 1 1 0;
         justify-content: center;
         padding: 7px 10px;
     }
+    #explosionFeedbackModal .modal-footer .btn-secondary,
     #effortFeedbackModal .modal-footer .btn-secondary { margin-left: auto; }
     .desc-nav      { width: 90%; }
 
@@ -319,13 +329,18 @@
     /* Faixa antes coberta pelo 575.98 da outra folha. Escala intermediária:
        nem o aperto do ≤480 nem a folga do ≥576 (onde o diálogo trava em
        500px e o padding volta a 1.75rem). Medida resultante: ~74ch. */
+    #explosionFeedbackModal,
     #effortFeedbackModal {
         --modal-pad: 18px 16px;
         --modal-gap: 12px;
     }
+    #explosionFeedbackModal .modal-header,
     #effortFeedbackModal .modal-header,
+    #explosionFeedbackModal .modal-body,
     #effortFeedbackModal .modal-body,
+    #explosionFeedbackModal .modal-footer,
     #effortFeedbackModal .modal-footer { padding-left: 1.25rem; padding-right: 1.25rem; }
+    #explosionFeedbackModal .modal-footer,
     #effortFeedbackModal .modal-footer { flex-wrap: wrap; row-gap: 10px; }
 }
 
@@ -487,6 +502,7 @@
     /* Escopado: sem `:not()`, esta regra genérica não afeta o modal de
        análise (que vence com ID), mas afeta as demais modais da página —
        a intenção original. Explicitar evita a leitura de que é morta. */
+    .modal:not(#explosionFeedbackModal) .modal-body,
     .modal:not(#effortFeedbackModal) .modal-body {
         padding: 1.25rem;
     }
@@ -495,11 +511,14 @@
        Diálogo do Bootstrap trava em 500px de 576px a 991px. Coluna única
        (base) entrega 61ch: nada a alterar além de devolver o rodapé ao
        fluxo horizontal, já que aqui cabem as três peças lado a lado. */
+    #explosionFeedbackModal .modal-footer,
     #effortFeedbackModal .modal-footer { flex-wrap: nowrap; }
+    #explosionFeedbackModal .modal-footer .udx-mode-switch,
     #effortFeedbackModal .modal-footer .udx-mode-switch {
         width: auto;
         margin-right: auto !important;
     }
+    #explosionFeedbackModal .modal-footer .udx-mode-switch__btn,
     #effortFeedbackModal .modal-footer .udx-mode-switch__btn { flex: 0 0 auto; }
 }
 
@@ -1023,6 +1042,7 @@
     /* =============[ modal de análise — xl ]=================
        .modal-lg trava em 800px desde 992px. Em 1200px+ o relatório de duas
        colunas ganha ~63ch por coluna sem passar da medida confortável. */
+    #explosionFeedbackModal .modal-dialog,
     #effortFeedbackModal .modal-dialog { max-width: 980px; }
 }
 
@@ -1045,5 +1065,6 @@
     /* =============[ modal de análise — xxl ]=================
        ~73ch por coluna. Deliberadamente abaixo de 1140px (.modal-xl) para
        não encostar nas bordas em notebooks de 1440 lógicos. */
+    #explosionFeedbackModal .modal-dialog,
     #effortFeedbackModal .modal-dialog { max-width: 1120px; }
 }

@@ -279,6 +279,34 @@
             <h3>Explosão Coreográfica – Picos de Velocidade</h3>
             <p class="text-muted small level-tag mb-0">Nível detectado: <strong id="explosionLevel">—</strong></p>
             <div class="chart-canvas-wrap"><canvas id="explosionChart"></canvas></div>
+
+            <!-- Feedback POR SEGMENTO (par do explosionChart). Aparato próprio,
+                 independente do #effortFeedback: usa data-udx-exp-feedback-mode,
+                 cujo listener é registrado por explosionFeedback.js (não colide
+                 com o modo global do doughnut). -->
+            <!--<p class="text-muted small d-block mt-2">
+                Leitura por segmento da mesma série do gráfico acima: influência de cada parte do corpo,
+                dicas de treino para o perfil selecionado, notas por segmento e análise de desempenho.
+            </p>-->
+            <div class="udx-mode-switch mt-2" role="group" aria-label="Tipo de feedback por segmento">
+                <button type="button" class="udx-mode-switch__btn"
+                        data-udx-exp-feedback-mode="simplificado" aria-pressed="false">
+                    <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
+                </button>
+                <button type="button" class="udx-mode-switch__btn is-active"
+                        data-udx-exp-feedback-mode="especialista" aria-pressed="true">
+                    <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
+                </button>
+                <button type="button" class="udx-mode-switch__btn"
+                        data-udx-exp-feedback-mode="dicas" aria-pressed="false">
+                    <i class="mdi mdi-dumbbell" aria-hidden="true"></i> Dicas de Treino
+                </button>
+            </div>
+            <pre id="explosionFeedback" class="p-3 mt-2 mb-2 small" style="white-space:pre-wrap; overflow:auto;"></pre>
+            <button type="button" class="btn btn-sm btn-udx-modal"
+                    data-bs-toggle="modal" data-bs-target="#explosionFeedbackModal">
+                <i class="mdi mdi-text-box-search-outline me-1"></i> Ver análise detalhada
+            </button>
         </section>
 
         <section class="chart-section">
@@ -486,15 +514,57 @@
         <!-- Segunda instância do seletor: permite trocar de modo sem fechar o
              relatório. me-auto empurra o "Fechar" para a direita (o footer do
              Bootstrap é flex com justify-content:flex-end). -->
-        <div class="udx-mode-switch me-auto" role="group" aria-label="Tipo de feedback">
-          <button type="button" class="udx-mode-switch__btn"
-                  data-udx-feedback-mode="simplificado" aria-pressed="false">
-            <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
-          </button>
-          <button type="button" class="udx-mode-switch__btn is-active"
-                  data-udx-feedback-mode="especialista" aria-pressed="true">
-            <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
-          </button>
+        <div class="udx-mode-switch me-auto" role="group" aria-label="Tipo de feedback por segmento">
+            <button type="button" class="udx-mode-switch__btn"
+                    data-udx-exp-feedback-mode="simplificado" aria-pressed="false">
+                <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
+            </button>
+            <button type="button" class="udx-mode-switch__btn is-active"
+                    data-udx-exp-feedback-mode="especialista" aria-pressed="true">
+                <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
+            </button>
+            <button type="button" class="udx-mode-switch__btn"
+                    data-udx-exp-feedback-mode="dicas" aria-pressed="false">
+                <i class="mdi mdi-dumbbell" aria-hidden="true"></i> Dicas de Treino
+            </button>
+            </div>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: relatório detalhado do feedback POR SEGMENTO (explosionChart).
+     Corpo preenchido por mountExplosionFeedback (innerHTML). -->
+<div class="modal fade" id="explosionFeedbackModal" tabindex="-1"
+     aria-labelledby="explosionFeedbackModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="explosionFeedbackModalTitle">
+          <i class="mdi mdi-chart-donut" aria-hidden="true"></i> Análise por Segmento — Explosão Coreográfica
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body">
+        <div id="explosionFeedbackModalBody" data-render="html">
+          <p class="udx-report__empty">Processe um vídeo para gerar a análise por segmento.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <div class="udx-mode-switch me-auto" role="group" aria-label="Tipo de feedback por segmento">
+            <button type="button" class="udx-mode-switch__btn"
+                    data-udx-exp-feedback-mode="simplificado" aria-pressed="false">
+                <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
+            </button>
+            <button type="button" class="udx-mode-switch__btn is-active"
+                    data-udx-exp-feedback-mode="especialista" aria-pressed="true">
+                <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
+            </button>
+            <button type="button" class="udx-mode-switch__btn"
+                    data-udx-exp-feedback-mode="dicas" aria-pressed="false">
+                <i class="mdi mdi-dumbbell" aria-hidden="true"></i> Dicas de Treino
+            </button>
         </div>
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
       </div>

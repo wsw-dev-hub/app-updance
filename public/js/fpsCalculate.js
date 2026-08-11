@@ -3,6 +3,7 @@ import { calculateExplosionPicos } from './explosionCalculator.js';
 import { renderExplosionChart, renderEffortDoughnut, renderOverlapChart, renderEffortRadar,
          renderPostureEventChart/*, renderIntensityChart */, renderOscillationChart } from './explosionChart.js';
 import { mountEffortFeedback } from './effortFeedback.js';   // ← NOVO         
+import { mountExplosionFeedback } from './explosionFeedback.js';   // ← feedback por segmento (par do renderExplosionChart)         
 
 // ── OBJETIVO ALMEJADO da coreografia ────────────────────────────────────────
 // Fonte de verdade migrou para o <select id="choreoProfileSelect">: o `value`
@@ -16,7 +17,8 @@ const PERFIS_FEEDBACK = new Set([
   'percussivo',
   'fluido_lirico',
   'contido_minimal',
-  'denso_dramatico'
+  'denso_dramatico', 
+  'agil'
 ]);
 
 // Ponte para perfis expostos na UI antes de existirem no catálogo.
@@ -177,6 +179,8 @@ function initChoreoProfile() {
     try {
       mountEffortFeedback('effortFeedback', lastExplosionData,
                           resolvePerfilFeedback(objetivoAlvo));
+      mountExplosionFeedback('explosionFeedback', lastExplosionData,
+                             resolvePerfilFeedback(objetivoAlvo));
     } catch (err) {
       console.error('[perfil] falha ao remontar o feedback:', err?.message ?? err);
     }
@@ -818,6 +822,8 @@ async function processVideo() {
   renderEffortDoughnut(explosionData, 'effortDoughnut');
   // ── NOVO: feedback textual por objetivo (mesma fonte do doughnut) ──
   mountEffortFeedback('effortFeedback', explosionData, resolvePerfilFeedback(objetivoAlvo));
+  // ── NOVO: feedback por segmento (mesma fonte do explosionChart) ──
+  mountExplosionFeedback('explosionFeedback', explosionData, resolvePerfilFeedback(objetivoAlvo));
   // Depois dos outros renders:
   renderOscillationChart(explosionData, 'oscillationChart');
   // Gráfico de Intensidade de Movimentos 

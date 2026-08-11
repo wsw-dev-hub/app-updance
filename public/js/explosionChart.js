@@ -642,7 +642,7 @@ export function renderExplosionChart(data, canvas) {
   // (_segOverlap[seg].perLabel[level]). Σ_seg destas barras == anel interno.
   // Fill translúcido + borda tracejada distinguem-na da barra de esforço.
   const overlapDatasets = levels.map(level => ({
-    label: `${level} (convergência)`,
+    label: `${level}`,
     data: segments.map(seg => +(_segOverlap[seg]?.perLabel?.[level] ?? 0).toFixed(4)),
     stack: 'convergencia',
     yAxisID: 'y1',
@@ -808,10 +808,10 @@ export function renderExplosionChart(data, canvas) {
       scales: {
         x:  { stacked: true, ticks: { font: { size: _f.tick, family: 'Poppins, sans-serif' }, color: UDX_PALETTE.textMuted }, grid: { color: UDX_PALETTE.gridLine } },
         y:  { stacked: true, position: 'left', beginAtZero: true,
-              title: { display: true, text: 'Esforço (anel externo)', color: UDX_PALETTE.textMuted, font: { size: _f.tick, family: 'Poppins, sans-serif' } },
+              title: { display: true, text: 'Escala de Esfoço', color: UDX_PALETTE.textMuted, font: { size: _f.tick, family: 'Poppins, sans-serif' } },
               ticks: { font: { size: _f.tick, family: 'Poppins, sans-serif' }, color: UDX_PALETTE.textMuted }, grid: { color: UDX_PALETTE.gridLine } },
         y1: { stacked: true, position: 'right', beginAtZero: true,
-              title: { display: true, text: 'Convergência (anel interno)', color: UDX_PALETTE.textMuted, font: { size: _f.tick, family: 'Poppins, sans-serif' } },
+              title: { display: true, text: 'Complexidade de Movimentos', color: UDX_PALETTE.textMuted, font: { size: _f.tick, family: 'Poppins, sans-serif' } },
               ticks: { font: { size: _f.tick, family: 'Poppins, sans-serif' }, color: UDX_PALETTE.textMuted }, grid: { drawOnChartArea: false } }
       }
     }
@@ -1297,7 +1297,7 @@ export function renderEffortDoughnut(data, canvasId = 'effortDoughnut') {
             const chart = legend.chart;
             const base  = legendItem.text;
             chart.data.datasets.forEach((ds, i) => {
-              if (ds.label === base || ds.label === `${base} (convergência)`) {
+              if (ds.label === base || ds.label === `${base}`) {
                 const meta = chart.getDatasetMeta(i);
                 meta.hidden = meta.hidden === null ? !ds.hidden : null;
               }
