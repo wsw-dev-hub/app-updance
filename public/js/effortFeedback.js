@@ -186,15 +186,15 @@ export const OBJETIVOS = Object.freeze({
     alvos: Object.freeze({ Impacto: alvo(12,17,22), Agilidade: alvo(12,17,22), Densidade: alvo(12,16,22),
                            Fluidez: alvo(12,17,22), Leveza: alvo(12,17,22), Detalhamento: alvo(12,16,22) }) }),
 
-  agil: Object.freeze({ id: 'percussivo', nome: 'Percussivo / Explosivo',
-    descricao: 'Urbano/percussivo: acento, ataque e rapidez em primeiro plano.',
-    alvos: Object.freeze({ Impacto: alvo(31,43,56), Agilidade: alvo(26,27,39), Densidade: alvo(10,14,20),
-                           Fluidez: alvo(12,16,19), Leveza: alvo(6,10,14), Detalhamento: alvo(6,10,16) }),
+  agil: Object.freeze({ id: 'agil', nome: 'Agilidade / Flúido',
+    descricao: 'Agilidade/Fluidez: velocidade, fluxo e suavidade dão o tom.',
+    alvos: Object.freeze({ Impacto: alvo(4,8,10), Agilidade: alvo(29,34,46), Densidade: alvo(5,10,15),
+                           Fluidez: alvo(26,30,39), Leveza: alvo(6,10,14), Detalhamento: alvo(6,10,16) }),
     pesos: Object.freeze({ Agilidade: 1.5, Fluidez: 1.3 }) }),
 
   percussivo: Object.freeze({ id: 'percussivo', nome: 'Percussivo / Explosivo',
     descricao: 'Urbano/percussivo: acento, ataque e rapidez em primeiro plano.',
-    alvos: Object.freeze({ Impacto: alvo(22,30,38), Agilidade: alvo(20,26,32), Densidade: alvo(10,14,20),
+    alvos: Object.freeze({ Impacto: alvo(28,35,40), Agilidade: alvo(20,26,32), Densidade: alvo(10,14,20),
                            Fluidez: alvo(6,10,16), Leveza: alvo(6,10,14), Detalhamento: alvo(6,10,16) }),
     pesos: Object.freeze({ Impacto: 1.5, Agilidade: 1.3 }) }),
 
