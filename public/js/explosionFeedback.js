@@ -1,22 +1,31 @@
-// explosionFeedback.js
 // ============================================================================
 // FEEDBACK COREOGRÁFICO POR SEGMENTO — correspondente a renderExplosionChart
 // ----------------------------------------------------------------------------
 // REGRA ÚNICA DESTE MÓDULO:
 //
-//   Todo número deste painel vem das MESMAS funções que alimentam o
-//   renderExplosionChart:  buildSegmentEffortMatrix(data)  (esforço ponderado
-//   por segmento) e buildSegmentOverlap(data) (convergência por segmento),
-//   ambas exportadas de explosionChart.js. NÃO há segunda fonte, NÃO se
-//   recomputa a matriz a partir de data.segments — isso reintroduziria a
-//   dupla fonte de verdade.
+//   Todo número deste painel vem da MESMA função que alimenta as barras
+//   exibidas pelo renderExplosionChart: buildSegmentOverlap(data) — a
+//   decomposição da CONVERGÊNCIA por segmento (perLabel/index/pairs), com
+//   arms/legs = laterais (arms_left+arms_right, legs_left+legs_right).
+//   NÃO se recomputa a matriz a partir de data.segments, NÃO se lê
+//   effortWeighted/effortCounts — isso reintroduziria a dupla fonte de verdade
+//   que o chart deixou de usar (a pilha 'esforco' foi desativada; a única
+//   pilha ativa é 'convergencia').
 //
-// DISTINÇÃO DELIBERADA vs. effortFeedback.js:
-//   effortFeedback.js mede a série de SOBREPOSIÇÃO (buildOverlapSeries — anel
-//   interno / doughnut). ESTE módulo mede a série de ESFORÇO PONDERADO (a barra
-//   do explosionChart). São séries publicadas DIFERENTES; por isso o % de uma
-//   dimensão aqui pode divergir do painel de overlap para o MESMO perfil. Isso
-//   é intencional e está rotulado em cada bloco — não é bug de fonte dupla.
+// DISTINÇÃO vs. effortFeedback.js:
+//   effortFeedback.js mede a série do DOUGHNUT via buildOverlapSeries (anel
+//   interno; escopo global agregado). ESTE módulo mede a CONVERGÊNCIA POR
+//   SEGMENTO (buildSegmentOverlap; matriz seg × qualidade). São séries
+//   diferentes na FORMA (global vs. per-segmento), embora ambas partam de
+//   overlapRaw. Por isso o % de uma dimensão aqui pode divergir do painel do
+//   doughnut para o MESMO perfil — é o preço da granularidade por segmento
+//   que este painel entrega e que justifica sua existência.
+//
+//   ATENÇÃO — SANEAMENTO POSTERIOR: os OBJETIVOS.alvos importados de
+//   effortFeedback.js foram calibrados contra buildOverlapSeries (global).
+//   A aplicação de OBJETIVOS sobre a % por level derivada de
+//   buildSegmentOverlap (matriz per-segmento) é aritméticamente coerente,
+//   mas a semântica das faixas-alvo precisa ser reavaliada em passe futuro.
 //
 // O que reusa de effortFeedback.js (fonte única do vocabulário/perfis e da
 // MATEMÁTICA de aderência — nunca das dicas):
@@ -37,7 +46,6 @@
 // ============================================================================
 
 import {
-  buildSegmentEffortMatrix,
   buildSegmentOverlap,
   EFFORT_LEVELS,
   EXPLOSION_DISPLAY_SEGMENTS
@@ -154,12 +162,47 @@ const _nota10 = x => Math.round(Math.max(0, Math.min(1, _num(x))) * 100) / 10;
 // §2 LEITURA — data → objeto puro (números são CAMPOS, nunca texto)
 // ════════════════════════════════════════════════════════════════════════════
 
+// ════════════════════════════════════════════════════════════════════════════
+// §2 LEITURA — data → objeto puro (números são CAMPOS, nunca texto)
+// ════════════════════════════════════════════════════════════════════════════
+
+// ── FONTE ÚNICA: matriz de CONVERGÊNCIA por segmento × qualidade ─────────────
+// Wrapper leve sobre buildSegmentOverlap com a MESMA forma que a antiga matriz
+// de esforço {segments, levels, perSeg, globalPerLevel}. Isso permite que
+// _segmentosAlvo e demais consumidores permaneçam com assinatura inalterada.
+//
+// perSeg[seg][lvl]     = ov[seg].perLabel[lvl]  (participação da qualidade lvl
+//                        na convergência do segmento — Σ_pairs que incluem lvl)
+// globalPerLevel[lvl]  = Σ_seg perSeg[seg][lvl]  (altura visual da camada lvl
+//                        somada em todos os segmentos, no chart)
+//
+// Invariantes (harness T1–T3): Σ_seg (Σ_l perSeg[s][l]) == Σ_l globalPerLevel[l];
+// influencia (Σ_l perSeg[s][l] / grande) coincide com a fração de altura da
+// coluna do segmento no chart (porque cada par contribui com 2 partes, mas o
+// fator 2 cancela no quociente).
+function _matrizOverlap(data) {
+  const ov = buildSegmentOverlap(data);
+  const segData = data?.segments ?? {};
+  const segs = EXPLOSION_DISPLAY_SEGMENTS.filter(s => segData[s]);
+  const levels = EFFORT_LEVELS.slice();
+  const perSeg = {};
+  segs.forEach(s => {
+    perSeg[s] = {};
+    levels.forEach(l => { perSeg[s][l] = _num(ov[s]?.perLabel?.[l]); });
+  });
+  const globalPerLevel = {};
+  levels.forEach(l => {
+    globalPerLevel[l] = segs.reduce((a, s) => a + perSeg[s][l], 0);
+  });
+  return { segments: segs, levels, perSeg, globalPerLevel, _ov: ov };
+}
+
 // ── Item 1: percentual de INFLUÊNCIA de cada segmento na coreografia ──────────
 // influencia[seg] = (Σ_nível esforço ponderado do segmento) / (Σ global) × 100.
 // Fonte: buildSegmentEffortMatrix — a MESMA coluna do explosionChart. Invariante
 // garantida por construção: Σ_seg influencia == 100 (harness T1/T2).
 export function lerInfluencia(data) {
-  const m = buildSegmentEffortMatrix(data);
+  const m = _matrizOverlap(data);
   const totais = {};
   let grande = 0;
   m.segments.forEach(seg => {
@@ -179,13 +222,15 @@ export function lerInfluencia(data) {
 // complexidade  = seg.complexity (métrica canônica do calculator, l.6035-6041,
 //                 entropia sobre faixas de VELOCIDADE) × 10 — REUSO, sem 2ª fonte.
 // versatilidade = entropia normalizada da distribuição QUALITATIVA do segmento
-//                 (effortWeighted da matriz do chart) × 10 — mede quão
-//                 distribuído entre as 6 qualidades o segmento trabalha.
+//                 (perLabel da CONVERGÊNCIA — mesma fonte do chart) × 10 — mede
+//                 quão distribuído entre as 6 qualidades o segmento converge.
 // recursos.*    = motorIntentProfile (já normalizado [0,1] no calculator,
 //                 l.5942-5948) × 10 — os 5 sinais de intenção motora.
+// convergencia  = ov[seg].index (índice bruto de sobreposição do seg) — mesma
+//                 base que agora alimenta perSeg via _matrizOverlap._ov.
 export function lerNotas(data) {
-  const m  = buildSegmentEffortMatrix(data);
-  const ov = buildSegmentOverlap(data);
+  const m  = _matrizOverlap(data);
+  const ov = m._ov;
   const segData = data?.segments ?? {};
   const out = {};
   m.segments.forEach(seg => {
@@ -205,19 +250,20 @@ export function lerNotas(data) {
 }
 
 // ── Item 2 (núcleo): aderência da coreografia ao perfil desejado ──────────────
-// Mapeia a distribuição QUALITATIVA global (Σ_seg da matriz do chart) para o
-// espaço de DIMENSAO e compara com as faixas-alvo de OBJETIVOS via aderenciaDe.
-// Se o objetivo não existir em OBJETIVOS, retorna ok:false COM motivo (o bloco
-// de dicas dirá isso; os demais blocos continuam).
+// Mapeia a distribuição QUALITATIVA global (Σ_seg perLabel da convergência —
+// mesma base do chart) para o espaço de DIMENSAO e compara com as faixas-alvo
+// de OBJETIVOS via aderenciaDe. Se o objetivo não existir em OBJETIVOS,
+// retorna ok:false COM motivo (o bloco de dicas dirá isso; os demais blocos
+// continuam). Ver nota de saneamento no cabeçalho sobre calibração das faixas.
 export function lerAderencia(data, objetivo = 'equilibrado') {
   const obj = (typeof objetivo === 'string') ? OBJETIVOS[objetivo] : objetivo;
   if (!obj) return { ok: false, motivo: `perfil "${objetivo}" não existe no catálogo (OBJETIVOS)`, objetivo };
   const errs = validarObjetivo(obj);
   if (errs.length) return { ok: false, motivo: 'perfil inválido', erros: errs, objetivo };
 
-  const m = buildSegmentEffortMatrix(data);
+  const m = _matrizOverlap(data);
   const tot = m.levels.reduce((s, l) => s + _num(m.globalPerLevel[l]), 0);
-  if (tot <= 0) return { ok: false, motivo: 'sem esforço qualitativo detectado', objetivo };
+  if (tot <= 0) return { ok: false, motivo: 'sem convergência qualitativa detectada', objetivo };
 
   const pesos = obj.pesos ?? {};
   const porDim = DIMENSOES.map(dim => {
@@ -280,10 +326,12 @@ function _segmentosAlvo(m, lvl, direcao, topK = 2) {
 // ── Item 2 (dicas): catálogo NATIVO + alvo por segmento calculado da matriz ────
 // Estrutura por dica: { dimensao, faixa, direcao, atual, alvo, foco, acao, drill,
 //                       segmentos[], segmentosTexto }. Não usa as tabelas de
-// effortFeedback.js — atende ao escopo por segmento deste painel.
+// effortFeedback.js — atende ao escopo por segmento deste painel. O ranking dos
+// segmentos-alvo agora opera sobre a matriz de convergência (perLabel), coerente
+// com o que o usuário lê no chart.
 export function buildDicas(data, aderencia, topN = 4) {
   if (!aderencia?.ok) return { ok: false, motivo: aderencia?.motivo ?? 'indisponível', lista: [] };
-  const m = buildSegmentEffortMatrix(data);
+  const m = _matrizOverlap(data);
   const alvos = aderencia.ordem.filter(d => d.acao !== 'manter').slice(0, topN);
   const lista = alvos.map(d => {
     const cat = DICA_ESCOPO[d.dimensao] ?? {};
@@ -306,10 +354,11 @@ export function buildDicas(data, aderencia, topN = 4) {
 
 // ── Item 4: análise de desempenho coreográfico (síntese) ──────────────────────
 export function lerDesempenho(data, influencia, notas, aderencia) {
-  const m = buildSegmentEffortMatrix(data);
+  const m = _matrizOverlap(data);
   const tot = m.levels.reduce((s, l) => s + _num(m.globalPerLevel[l]), 0) || 1;
 
-  // Qualidade dominante global.
+  // Qualidade dominante global = maior camada empilhada do chart (soma vertical
+  // por qualidade cruzando todos os segmentos).
   const porNivel = m.levels
     .map(l => ({ nivel: l, pct: _r1((_num(m.globalPerLevel[l]) / tot) * 100) }))
     .sort((a, b) => b.pct - a.pct);
@@ -455,7 +504,8 @@ function _htmlEspecialista(leitura) {
     `<div class="udx-report__prose">${linhas.map(t => `<p class="udx-report__para">${_esc(t)}</p>`).join('')}</div>`);
 
   const rodape = `Números derivados da mesma série do gráfico "Explosão Coreográfica" ` +
-    `(esforço ponderado por segmento). O painel de sobreposição usa outra série.`;
+    `(convergência decomposta por segmento). O painel do doughnut usa a série ` +
+    `de sobreposição global — mesma origem em overlapRaw, forma diferente.`;
   return `<div class="udx-report udx-report--especialista" data-mode="especialista">` +
     b1 + b2 + b3 + b4 +
     `<p class="udx-report__footer">${_esc(rodape)}</p></div>`;
