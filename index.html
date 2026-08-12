@@ -1,75 +1,46 @@
-<!DOCTYPE html>
-<html lang="pt-BR" data-bs-theme="dark">
-
+<!doctype html>
+<html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Up Dance Experience | Análise de Movimentos</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Up Dance Xperience | Apps da Plataforma</title>
+<meta name="description" content="Os cinco apps da Up Dance Xperience: Composicao Coreografica, Performance, Ritmo, Percepcao e Guia do Movimento. Ferramentas que analisam, avaliam e refinam a sua danca.">
 
-	<!-- Favicon -->
-	<link rel="icon"       type="image/png" href="udx-icon.ico">
-	<link rel="shortcut icon" type="image/png" href="udx-icon.ico">
+<!-- Favicon -->
+<link rel="icon" type="image/png" href="/public/images/icons/udx-icon.ico">
+<link rel="shortcut icon" type="image/png" href="/public/images/icons/udx-icon.ico">
 
-    <!-- Tipografia oficial do projeto -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<!-- Bootstrap 5 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css">
+<!-- Material Design Icons -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@6.9.96/css/materialdesignicons.min.css">
+<!-- Tipografia -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,500&family=Playfair+Display:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
 
-    <!-- Bootstrap + Material Design Icons -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" rel="stylesheet">
-
-    <!-- Folhas do projeto (paleta + formatação + responsividade) -->
-    <link rel="stylesheet" href="/css/blog.css">
-    <link rel="stylesheet" href="/css/trailsFormat.css">   <!-- ◀ NOVO: traz .apps-hero/.app-card/.apps-cta -->
-    <link rel="stylesheet" href="/css/format.css">
-    <link rel="stylesheet" href="/css/format_modal-trilhas.css">
-    <link rel="stylesheet" href="/style.css">
-    <link rel="stylesheet" href="/css/mediaQuery.css">
-
-
-    <!-- ================================================================
-         BIBLIOTECAS DE PROCESSAMENTO
-    ================================================================ -->
-    <script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/umd/ffmpeg.min.js"></script>
-    <script type="module">
-        import { FilesetResolver, PoseLandmarker, DrawingUtils }
-            from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.17";
-        window.FilesetResolver = FilesetResolver;
-        window.PoseLandmarker  = PoseLandmarker;
-        window.DrawingUtils    = DrawingUtils;
-    </script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/mathjs@11.11.0/lib/browser/math.js"></script>
-
-    <!-- Bootstrap inicial do tema (anti-FOUC).
-         Lê localStorage antes do <body> pintar, evitando piscar entre claro/escuro.
-         O gerenciamento completo (toggle + persistência + ícones) é do fpsCalculate.js. -->
-    <script>
-        (function () {
-            try {
-                const saved = localStorage.getItem('theme');
-                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                const theme = saved || (prefersDark ? 'dark' : 'light');
-                document.documentElement.setAttribute('data-bs-theme', theme);
-            } catch (_) { /* localStorage indisponível — mantém padrão dark */ }
-        })();
-    </script>
+<!-- Folhas de estilo do projeto -->
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/css/blog.css">
+<link rel="stylesheet" href="/css/trailsFormat.css">
+<link rel="stylesheet" href="/css/mediaQuery.css">
+<link rel="stylesheet" href="/css/format.css">
 </head>
 
-<!-- .page-apps injeta a camada rosa-vinho → roxo lavanda (tokens em blog.css).
-     Mantém a página de análise alinhada visualmente à 2ª aba do FAB. -->
-<body class="page-apps" >
+<!-- .page-apps injeta os tokens da camada rosa-vinho → roxo lavanda
+     (definidos em blog.css). Espelha o FAB [data-pane="destaques"]. -->
+<body class="page-apps">
+<script src="/js/loader.js"></script>
 
-<!-- ====== HEADER (padrão do projeto, idêntico ao de apps.html) ====== -->
+<!-- ======================================================
+     HEADER (padrão do projeto)
+====================================================== -->
 <div class="container-fluid p-0">
     <header class="row g-0 blog-header">
 
         <div class="col-4 col-md-3 col-lg-2">
             <a href="/index.html" class="blog-logo-link">
-                <img src="/udx-icon.png"
+                <img src="/images/icons/udx-icon.png"
                      alt="Up Dance — voltar para Destaques"
                      class="blog-logo-img">
             </a>
@@ -83,7 +54,7 @@
                     </a>
                 </li>
                 <li role="none">
-                    <a id="btnCadastrar" class="fa-submit" href="/cadastro/" role="menuitem">Cadastrar</a>
+                    <a id="btnCadastrar" class="fa-submit" href="/cadastro/" role="menuitem">Newsletter</a>
                 </li>
             </ul>
 
@@ -100,20 +71,24 @@
                 <li><a href="/trilhas.html"><span class="mdi mdi-compass-outline" aria-hidden="true"></span> Trilhas</a></li>
                 <li><a href="/index.html"><span class="mdi mdi-home-outline" aria-hidden="true"></span> Voltar ao blog</a></li>
                 <li><a href="/entrar/"><span class="mdi mdi-account-outline" aria-hidden="true"></span> Acessar</a></li>
-                <li><a href="/cadastro/">Cadastrar</a></li>
+                <li><a href="/cadastro/">Receba Nossa Newsletter</a></li>
             </ul>
         </nav>
     </header>
 </div>
 
 <a id="topo"></a>
+
+<!-- ======================================================
+     HERO — Segmento Apps
+====================================================== -->
 <section class="apps-hero" aria-label="Apps da plataforma">
     <div class="auto-container">
         <div class="apps-hero__inner">
             <span class="apps-hero__chip">
-                <b>01</b>Análise de Performance
+                <b>02</b> Segmento Apps
             </span>
-            <h1>Refine seu <em>olhar</em> &mdash; para melhorar algo, você primeiro precisa conhecer a <em>matéria-prima</em>.</h1>
+            <h1>Cinco <em>ferramentas</em> &mdash; uma só inteligência analítica para a sua dança.</h1>
             <p class="lead">
                 Os Apps são o núcleo analítico da plataforma: cada um observa uma dimensão diferente da
                 prática &mdash; composição, performance, ritmo, percepção e consciência do movimento &mdash;
@@ -121,7 +96,7 @@
                 de como evoluir a partir daí.
             </p>
 
-            <!--<div class="apps-hero__ctas">
+            <div class="apps-hero__ctas">
                 <a href="#apps" class="home-cta home-cta--solid apps-hero__cta-solid">
                     <span class="mdi mdi-apps" aria-hidden="true"></span>
                     Ver os 5 apps
@@ -130,292 +105,284 @@
                     <span class="mdi mdi-information-outline" aria-hidden="true"></span>
                     Como funciona
                 </a>
-            </div>-->
+            </div>
 
-            <!--<div class="apps-stats">
+            <div class="apps-stats">
                 <div class="apps-stats__item"><b>5</b><span>Apps integrados</span></div>
                 <div class="apps-stats__item"><b>4</b><span>Eixos de análise</span></div>
                 <div class="apps-stats__item"><b>100%</b><span>Adaptativo</span></div>
                 <div class="apps-stats__item"><b>Exclusivo</b><span>Por nível e estudo</span></div>
-            </div>-->
+            </div>
         </div>
     </div>
 </section>
 
-<div class="container my-5">
-
-        <!-- ============== Cabeçalho ============== -->
-        <div class="text-center mb-5">
-            <h1 class="page-heading">Análise de Performance</h1>
-            <p class="text-muted mb-0">Faça sua análise quantitativa e qualitativa de gestos coreográficos</p>
+<!-- ======================================================
+     COMO FUNCIONA
+====================================================== -->
+<section class="apps-how" id="como" aria-labelledby="comoH">
+    <div class="auto-container">
+        <div class="apps-how-head">
+            <span class="eyebrow">
+                <span class="mdi mdi-information-outline" aria-hidden="true"></span> Como funciona
+            </span>
+            <h2 id="comoH">Quatro etapas, do gesto à <em>leitura analítica</em>.</h2>
+            <p class="lead">
+                Os apps não substituem a prática &mdash; eles a observam. Cada ferramenta combina o que você
+                executa com o que responde, e a partir disso constrói um retrato do seu momento atual.
+            </p>
         </div>
 
-        <!-- ============== Linha principal ============== -->
-        <div class="row g-4">
-
-            <!-- ────── Coluna esquerda: Upload + Controles ────── -->
-            <div class="col-lg-6">
-
-                <!-- Upload -->
-                <div class="card udx-card mb-4">
-                    <div class="card-body">
-                        <h5 class="card-title d-flex align-items-center gap-2">
-                            <i class="mdi mdi-upload-outline" style="color: var(--udx-primary-hot); font-size: 22px;"></i>
-                            Upload do Vídeo
-                        </h5>
-                        <p class="text-muted small mb-3">Máx. 3 min / 500 MB · formatos MP4 ou WebM</p>
-
-                        <input type="file" id="videoInput" accept="video/mp4,video/webm"
-                               class="form-control mb-3" aria-label="Selecionar vídeo">
-
-                        <p id="fpsDisplay" class="mb-1"></p>
-                        <p id="preprocessStatus" class="small mb-1"></p>
-                        <p id="processStatus" class="small mb-3"></p>
-
-                        <button id="processBtn" class="btn btn-udx-primary w-100 mb-2" disabled>
-                            <i class="mdi mdi-play-circle-outline me-1"></i> Processar Vídeo
-                        </button>
-                        <button id="pauseBtn" class="btn btn-udx-warning w-100 mb-2" style="display:none;">
-                            <i class="mdi mdi-pause-circle-outline me-1"></i> Pausar
-                        </button>
-
-                        <div class="progress mt-2">
-                            <div id="progressBar" class="progress-bar" role="progressbar" style="width:0%">0%</div>
-                        </div>
-
-                        <p id="status" class="mt-3 small" role="status"></p>
-                        <p class="small mb-0">O valor do FPS aparecerá acima após selecionar o vídeo.</p>
-                    </div>
-                </div>
-
-                <!-- Controles avançados -->
-                <div class="card udx-card">
-                    <div class="card-body">
-                        <h6 class="card-title d-flex align-items-center gap-2">
-                            <i class="mdi mdi-tune-variant" style="color: var(--udx-primary-hot); font-size: 20px;"></i>
-                            Controles Avançados
-                        </h6>
-
-                        <!-- Perfil coreográfico de referência.
-                             O `value` de cada <option> É a chave canônica consumida por
-                             mountEffortFeedback() — não existe mapa rótulo→chave em paralelo.
-                             Rótulo visível fica no texto; chave, no value. Ao renomear um
-                             rótulo, NÃO mexa no value; ao criar um perfil novo em
-                             effortFeedback.js, replique a chave em PERFIS_FEEDBACK
-                             (fpsCalculate.js) — a auditoria de boot acusa a divergência. -->
-                        <div class="udx-field mt-3">
-                            <label class="udx-field__label" for="choreoProfileSelect">
-                                Perfil coreográfico de referência
-                            </label>
-                            <select id="choreoProfileSelect" class="form-select"
-                                    aria-describedby="choreoProfileHint">
-                                <option value="equilibrado" selected>Equilibrado</option>
-                                <option value="percussivo">Percussivo</option>
-                                <option value="fluido_lirico">Lírico</option>
-                                <option value="contido_minimal">Minimalista</option>
-                                <option value="denso_dramatico">Denso</option>
-                                <option value="agil_leve">Ágil</option>
-                            </select>
-                            <span id="choreoProfileHint" class="text-muted small d-block mt-1">
-                                Compara o resultado da análise com este perfil selecionado. Trocar o perfil
-                                reescreve o feedback do vídeo já processado, sem reprocessar.
-                            </span>
-                        </div>
-
-                        <div class="form-check form-switch mt-3">
-                            <input class="form-check-input" type="checkbox" id="sideColorToggle">
-                            <label class="form-check-label" for="sideColorToggle">
-                                Destacar lados do corpo
-                                <span class="text-muted small d-block">esquerdo (vermelho) / direito (verde)</span>
-                            </label>
-                        </div>
-
-                        <div class="form-check form-switch mt-3">
-                            <input class="form-check-input" type="checkbox" id="darkModeToggle">
-                            <label class="form-check-label" for="darkModeToggle">
-                                <span class="light-icon" style="display:none;">☀️</span>
-                                <span class="dark-icon">🌙</span>
-                                Modo Noturno
-                            </label>
-                        </div>
-                    </div>
-                </div>
+        <div class="apps-how-steps">
+            <div class="apps-how-step">
+                <div class="apps-how-step__num">01</div>
+                <h4>Liberação por pré-requisito</h4>
+                <p>Os apps são disponibilizados conforme o tipo de estudo e o nível do usuário &mdash; cada um com conteúdo exclusivo.</p>
             </div>
-
-            <!-- ────── Coluna direita: vídeo + timeline ────── -->
-            <div class="col-lg-6">
-                <div class="position-relative">
-                    <div id="videoCanvasWrapper" class="video-canvas-wrapper">
-                        <video id="video" controls autoplay muted></video>
-                        <canvas id="canvas"></canvas>
-                    </div>
-
-                    <div class="timeline-container mt-3" style="padding-left:4%; padding-right:5%">
-                        <div class="timeline">
-                            <div id="timelineDetection"   class="timeline-marker detection"></div>
-                            <div id="timelinePlayhead"    class="timeline-playhead"></div>
-                            <div id="timelineStartMarker" class="timeline-marker start-marker"></div>
-                            <div id="timelineEndMarker"   class="timeline-marker end-marker"></div>
-                            <div id="timelineKeyframes"   class="timeline-keyframes"></div>
-                        </div>
-                        <div class="timeline-labels mt-2">
-                            <div class="d-flex justify-content-between small">
-                                <span id="timelineStartTime">0.00s</span>
-                                <span id="timelineCurrent">0.00s</span>
-                                <span id="timelineEndTime">0.00s</span>
-                                <span id="timelineTotal">0.00s</span>
-                            </div>
-                            <div class="text-center small text-muted mt-1">
-                                Arraste os marcadores ciano (início) e vermelho (fim) para selecionar o trecho.
-                            </div>
-                        </div>
-                    </div>
-                </div>
+            <div class="apps-how-step">
+                <div class="apps-how-step__num">02</div>
+                <h4>Execução e/ou resposta</h4>
+                <p>Você dança, responde, marca o ritmo ou replica o movimento sugerido &mdash; cada app capta um tipo de dado.</p>
+            </div>
+            <div class="apps-how-step">
+                <div class="apps-how-step__num">03</div>
+                <h4>Análise contextualizada</h4>
+                <p>A plataforma cruza o que foi feito com o referencial de cada app e devolve uma leitura objetiva.</p>
+            </div>
+            <div class="apps-how-step">
+                <div class="apps-how-step__num">04</div>
+                <h4>Materiais complementares</h4>
+                <p>Cada app entrega conteúdos exclusivos e materiais de apoio para refinar o ponto observado.</p>
             </div>
         </div>
-
-        <!-- ============== Gráficos ============== -->
-        <section class="chart-section">
-            <h3>Explosão Coreográfica – Picos de Velocidade</h3>
-            <p class="text-muted small level-tag mb-0">Nível detectado: <strong id="explosionLevel">—</strong></p>
-            <div class="chart-canvas-wrap"><canvas id="explosionChart"></canvas></div>
-
-            <!-- Feedback POR SEGMENTO (par do explosionChart). Aparato próprio,
-                 independente do #effortFeedback: usa data-udx-exp-feedback-mode,
-                 cujo listener é registrado por explosionFeedback.js (não colide
-                 com o modo global do doughnut). -->
-            <!--<p class="text-muted small d-block mt-2">
-                Leitura por segmento da mesma série do gráfico acima: influência de cada parte do corpo,
-                dicas de treino para o perfil selecionado, notas por segmento e análise de desempenho.
-            </p>-->
-            <div class="udx-mode-switch mt-2" role="group" aria-label="Tipo de feedback por segmento">
-                <button type="button" class="udx-mode-switch__btn"
-                        data-udx-exp-feedback-mode="simplificado" aria-pressed="false">
-                    <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
-                </button>
-                <button type="button" class="udx-mode-switch__btn is-active"
-                        data-udx-exp-feedback-mode="especialista" aria-pressed="true">
-                    <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
-                </button>
-                <button type="button" class="udx-mode-switch__btn"
-                        data-udx-exp-feedback-mode="dicas" aria-pressed="false">
-                    <i class="mdi mdi-dumbbell" aria-hidden="true"></i> Dicas de Treino
-                </button>
-            </div>
-            <pre id="explosionFeedback" class="p-3 mt-2 mb-2 small" style="white-space:pre-wrap; overflow:auto;"></pre>
-            <button type="button" class="btn btn-sm btn-udx-modal"
-                    data-bs-toggle="modal" data-bs-target="#explosionFeedbackModal">
-                <i class="mdi mdi-text-box-search-outline me-1"></i> Ver análise detalhada
-            </button>
-        </section>
-
-        <section class="chart-section">
-            <h3>Qualitativo Coreográfico – Estilo da Coreografia</h3>
-            <p class="text-muted small level-tag mb-0">Nível detectado: <strong id="effortLevel">—</strong></p>
-            <div class="chart-canvas-wrap"><canvas id="effortDoughnut"></canvas></div>
-            <!-- Painel textual: RESUMO curto do feedback por objetivo (estático) -->
-            <!-- Seleção do tipo de feedback. Os botões são inertes por si:
-                 effortFeedback.js vincula um único listener em `document` via
-                 attachFeedbackModeSwitch() e alterna .is-active/aria-pressed em
-                 TODAS as instâncias de [data-udx-feedback-mode] da página.
-                 aria-pressed inicial reflete FEEDBACK_MODE_DEFAULT; se houver
-                 preferência salva, o módulo a reaplica no carregamento. -->
-            <div class="udx-mode-switch mt-2" role="group" aria-label="Tipo de feedback">
-              <button type="button" class="udx-mode-switch__btn"
-                      data-udx-feedback-mode="simplificado" aria-pressed="false">
-                <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
-              </button>
-              <button type="button" class="udx-mode-switch__btn is-active"
-                      data-udx-feedback-mode="especialista" aria-pressed="true">
-                <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
-              </button>
-            </div>
-
-            <!-- Painel textual: RESUMO curto do feedback por objetivo (estático) -->
-            <pre id="effortFeedback" class="p-3 mt-2 mb-2 small" style="white-space:pre-wrap; overflow:auto;"></pre>
-            <!-- Gatilho declarativo do relatório completo (Bootstrap nativo — sem JS custom) -->
-            <button type="button" class="btn btn-sm btn-udx-modal"
-                    data-bs-toggle="modal" data-bs-target="#effortFeedbackModal">
-                <i class="mdi mdi-text-box-search-outline me-1"></i> Ver análise detalhada
-            </button>
-        </section>
-
-        <!--<section class="chart-section">
-            <h3>Sobreposição Qualitativa – Estilo da Coreografia</h3>
-            <p class="text-muted small level-tag mb-0">Nível detectado: <strong id="overleyLevel">—</strong></p>
-            <div class="chart-canvas-wrap"><canvas id="overlapChart"></canvas></div>
-        </section>-->
-
-        <!--<section class="chart-section">
-            <h3>Perfil de Esforço Qualitativo – Radar</h3>
-            <p class="text-muted small level-tag mb-0">Nível detectado: <strong id="radarLevel">—</strong></p>
-            <div class="chart-canvas-wrap"><canvas id="effortRadarChart"></canvas></div>
-        </section>-->
-
-        <!--<section class="chart-section">
-            <h3>Oscilações Coreográficas (Ritmo)</h3>
-            <p class="text-muted small mb-0">Variação e cruzamentos de velocidade</p>
-            <div id="oscillationWrap" class="chart-canvas-wrap"><canvas id="oscillationChart"></canvas></div>
-        </section>-->
-
-        <!--<section class="chart-section">
-            <h3>Níveis de Performance – Aproveitamento de Escalas</h3>
-            <p class="text-muted small level-tag mb-0">Nível detectado: <strong id="postureLevel">—</strong></p>
-            <div class="chart-canvas-wrap"><canvas id="postureEventChart"></canvas></div>
-        </section>-->
-
-        <!-- ============== Resultados / Downloads ============== -->
-        <section class="chart-section">
-            <h3>Resultados (Array de Movimentos)</h3>
-            <pre id="output" class="p-3 mt-3 mb-3" style="max-height:400px; overflow:auto;"></pre>
-            <div class="d-flex flex-wrap gap-2">
-                <button id="downloadJsonBtn" class="btn btn-udx-success" style="display:none;">
-                    <i class="mdi mdi-download me-1"></i> Download JSON
-                </button>
-                <button id="downloadCsvBtn" class="btn btn-udx-info" style="display:none;">
-                    <i class="mdi mdi-file-delimited-outline me-1"></i> Download CSV
-                </button>
-            </div>
-        </section>
-
     </div>
+</section>
 
-    <!-- ======================================================
-     RODAPE  (usa as classes .blog-footer* ja estilizadas)
+<!-- ======================================================
+     OS CINCO APPS
+====================================================== -->
+<section class="apps-section" id="apps" aria-labelledby="appsH">
+    <div class="auto-container">
+        <div class="apps-section__head">
+            <div>
+                <span class="eyebrow">
+                    <span class="mdi mdi-apps" aria-hidden="true"></span> Os apps disponíveis
+                </span>
+                <h2 id="appsH">Cinco <em>ferramentas</em>. Cada uma com sua lente.</h2>
+                <p class="lead">
+                    Não há ordem obrigatória &mdash; alguns apps conversam entre si (Composição + Performance,
+                    Ritmo + Percepção), outros funcionam de forma independente. Comece pelo que mais responde
+                    à sua pergunta de hoje.
+                </p>
+            </div>
+            <a href="/index.html" class="apps-section__link">
+                Voltar ao blog <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+            </a>
+        </div>
+
+        <div class="apps-list">
+
+            <!-- App 01 — Composição Coreográfica -->
+            <article class="app-card" id="coreografia">
+                <div class="app-card__top">
+                    <div class="app-card__icon"><span class="mdi mdi-rotate-orbit" aria-hidden="true"></span></div>
+                    <div>
+                        <span class="app-card__num">App 01 &middot; Análise</span>
+                        <h3>Composição Coreográfica</h3>
+                    </div>
+                </div>
+                <p class="app-card__desc">
+                    Analisa o nível de <b>complexidade</b> e <b>variedade</b> dos movimentos e alturas que o
+                    usuário apresenta para ser avaliado &mdash; entendendo o quanto a coreografia explora
+                    possibilidades distintas do corpo no espaço.
+                </p>
+                <ul class="app-card__meta">
+                    <li><span class="mdi mdi-chart-bubble" aria-hidden="true"></span> Complexidade</li>
+                    <li><span class="mdi mdi-vector-arrange-above" aria-hidden="true"></span> Variedade</li>
+                    <li><span class="mdi mdi-arrow-expand-vertical" aria-hidden="true"></span> Alturas</li>
+                </ul>
+                <ul class="app-card__categories">
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 1</b> Diversidade de movimentos</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 2</b> Variação de alturas (baixo, médio, alto)</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 3</b> Articulação entre frases</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 4</b> Densidade da composição</li>
+                </ul>
+                <a href="/apps/composicao" class="app-card__cta">
+                    Abrir análise <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                </a>
+            </article>
+
+            <!-- App 02 — Performance -->
+            <article class="app-card" id="performance">
+                <div class="app-card__top">
+                    <div class="app-card__icon"><span class="mdi mdi-human-greeting" aria-hidden="true"></span></div>
+                    <div>
+                        <span class="app-card__num">App 02 &middot; Avaliação</span>
+                        <h3>Performance</h3>
+                    </div>
+                </div>
+                <p class="app-card__desc">
+                    Avalia o <b>aproveitamento espacial</b>, o <b>impacto</b> e o <b>peso coreográfico</b>
+                    apresentado pelo usuário &mdash; lendo como a coreografia ocupa o palco, sustenta a
+                    presença e entrega força em cena.
+                </p>
+                <ul class="app-card__meta">
+                    <li><span class="mdi mdi-arrow-expand-all" aria-hidden="true"></span> Espaço</li>
+                    <li><span class="mdi mdi-flash-outline" aria-hidden="true"></span> Impacto</li>
+                    <li><span class="mdi mdi-weight" aria-hidden="true"></span> Peso</li>
+                </ul>
+                <ul class="app-card__categories">
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 1</b> Ocupação do palco</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 2</b> Direções e trajetórias</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 3</b> Intensidade e dinâmica</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 4</b> Presença e sustentação</li>
+                </ul>
+                <a href="/src/performer-analyzer/index.html" class="app-card__cta">
+                    Abrir avaliação <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                </a>
+            </article>
+
+            <!-- App 03 — Ritmo -->
+            <article class="app-card" id="ritmo">
+                <div class="app-card__top">
+                    <div class="app-card__icon"><span class="mdi mdi-metronome-tick" aria-hidden="true"></span></div>
+                    <div>
+                        <span class="app-card__num">App 03 &middot; Ferramenta auxiliar</span>
+                        <h3>Ritmo</h3>
+                    </div>
+                </div>
+                <p class="app-card__desc">
+                    Um <b>metrônomo</b> pensado como ferramenta de apoio para iniciantes conhecerem a
+                    marcação de diferentes músicas &mdash; desenvolvendo, na prática, a percepção auditiva
+                    e a relação entre pulso, frase musical e movimento.
+                </p>
+                <ul class="app-card__meta">
+                    <li><span class="mdi mdi-music-note" aria-hidden="true"></span> Marcação</li>
+                    <li><span class="mdi mdi-ear-hearing" aria-hidden="true"></span> Percepção auditiva</li>
+                    <li><span class="mdi mdi-school-outline" aria-hidden="true"></span> Para iniciantes</li>
+                </ul>
+                <ul class="app-card__categories">
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Modo 1</b> Pulso simples</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Modo 2</b> Compassos compostos</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Modo 3</b> Variação de BPM</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Modo 4</b> Treino de escuta</li>
+                </ul>
+                <a href="/apps/ritmo" class="app-card__cta">
+                    Abrir metrônomo <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                </a>
+            </article>
+
+            <!-- App 04 — Percepção -->
+            <article class="app-card" id="percepcao">
+                <div class="app-card__top">
+                    <div class="app-card__icon"><span class="mdi mdi-head-snowflake" aria-hidden="true"></span></div>
+                    <div>
+                        <span class="app-card__num">App 04 &middot; Diagnóstico</span>
+                        <h3>Percepção</h3>
+                    </div>
+                </div>
+                <p class="app-card__desc">
+                    Baseado na <b>teoria das múltiplas inteligências</b>, identifica os tipos de percepção
+                    <b>predominante</b> e <b>secundária</b> do usuário a partir de perguntas e respostas
+                    cruzadas com os tipos de movimento executados.
+                </p>
+                <ul class="app-card__meta">
+                    <li><span class="mdi mdi-brain" aria-hidden="true"></span> Múltiplas inteligências</li>
+                    <li><span class="mdi mdi-help-circle-outline" aria-hidden="true"></span> Perguntas + execução</li>
+                    <li><span class="mdi mdi-account-search-outline" aria-hidden="true"></span> Perfil pessoal</li>
+                </ul>
+                <ul class="app-card__categories">
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Camada 1</b> Inteligência corporal-cinestésica</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Camada 2</b> Inteligência musical</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Camada 3</b> Inteligência espacial</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Camada 4</b> Perfil predominante + secundário</li>
+                </ul>
+                <a href="/apps/percepcao" class="app-card__cta">
+                    Fazer diagnóstico <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                </a>
+            </article>
+
+            <!-- App 05 — Guia do Movimento -->
+            <article class="app-card" id="movimento">
+                <div class="app-card__top">
+                    <div class="app-card__icon"><span class="mdi mdi-consolidate" aria-hidden="true"></span></div>
+                    <div>
+                        <span class="app-card__num">App 05 &middot; Prática guiada</span>
+                        <h3>Guia do Movimento</h3>
+                    </div>
+                </div>
+                <p class="app-card__desc">
+                    Disponibiliza uma série de movimentos para refinar a <b>consciência corporal</b> e a
+                    <b>consciência do movimento</b> &mdash; a plataforma sugere, o usuário replica, e a
+                    execução é avaliada em relação ao que foi proposto.
+                </p>
+                <ul class="app-card__meta">
+                    <li><span class="mdi mdi-human-handsup" aria-hidden="true"></span> Consciência corporal</li>
+                    <li><span class="mdi mdi-gesture" aria-hidden="true"></span> Consciência do movimento</li>
+                    <li><span class="mdi mdi-check-decagram-outline" aria-hidden="true"></span> Avaliação de execução</li>
+                </ul>
+                <ul class="app-card__categories">
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 1</b> Movimentos isolados</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 2</b> Combinações curtas</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 3</b> Refinamento técnico</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 4</b> Movimento integrado</li>
+                </ul>
+                <a href="/apps/movimento" class="app-card__cta">
+                    Começar prática <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                </a>
+            </article>
+
+        </div>
+    </div>
+</section>
+
+<!-- ======================================================
+     CTA FINAL
+====================================================== -->
+<section class="apps-cta" aria-labelledby="ctaH">
+    <div class="auto-container">
+        <div class="apps-cta__box">
+            <h2 id="ctaH">Pronto para descobrir <em>como você dança</em>?</h2>
+            <p>
+                Os 5 apps se complementam, mas cada um funciona sozinho &mdash; e cada um responde a uma
+                pergunta diferente sobre a sua prática. O acesso é liberado conforme o tipo de estudo e o
+                nível do usuário, com conteúdos exclusivos e materiais complementares.
+            </p>
+            <div class="apps-cta__ctas">
+                <a href="#apps" class="home-cta home-cta--solid apps-hero__cta-solid">
+                    <span class="mdi mdi-apps" aria-hidden="true"></span>
+                    Escolher um app
+                </a>
+                <a href="/index.html" class="home-cta home-cta--ghost">
+                    <span class="mdi mdi-home-outline" aria-hidden="true"></span>
+                    Voltar ao blog
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ======================================================
+     RODAPÉ
 ====================================================== -->
 <footer class="blog-footer" aria-label="Rodape">
     <div class="auto-container">
         <div class="row blog-footer__cols">
 
             <div class="col-12 col-md-6 col-lg-4 blog-footer__col">
-                <!--<a href="#topo" class="blog-logo-link" aria-label="Up Dance Xperience">
-                    <svg class="blog-logo-img" viewBox="0 0 188 46" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                        <defs>
-                            <linearGradient id="udxgf" x1="0" y1="0" x2="1" y2="1">
-                                <stop offset="0" stop-color="#FA33A1"/>
-                                <stop offset="0.55" stop-color="#8C0783"/>
-                                <stop offset="1" stop-color="#430ABF"/>
-                            </linearGradient>
-                        </defs>
-                        <rect x="0" y="3" width="40" height="40" rx="11" fill="url(#udxgf)"/>
-                        <path d="M11 14 v11 a9 9 0 0 0 18 0 v-11" fill="none" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/>
-                        <text x="50" y="21" font-family="Poppins, sans-serif" font-size="15" font-weight="700" letter-spacing="0.5" fill="#DFE0F2">UP DANCE</text>
-                        <text x="50" y="37" font-family="Poppins, sans-serif" font-size="10.5" font-weight="600" letter-spacing="4.2" fill="#FA33A1">XPERIENCE</text>
-                    </svg>
-                </a>-->
                 <div class="col-4 col-md-3 col-lg-2">
                     <a href="/index.html" class="blog-logo-link">
-                        <img src="/udx-icon.png"
+                        <img src="/images/icons/udx-icon.png"
                             alt="Up Dance — voltar para Destaques"
                             class="blog-logo-img">
                     </a>
                 </div>
-                <p style="color: var(--udx-text-muted); font-size: 13px; line-height: 1.7; margin: 14px 0 18px; max-width: 280px;">
-                    Conteudo e formacao para dancarinos, professores e criadores.
-                    A danca levada a serio &mdash; do aquecimento ao palco.
+                <p class="blog-footer__about">
+                    Conteúdo e formação para dançarinos, professores e criadores.
+                    A dança levada a sério &mdash; do aquecimento ao palco.
                 </p>
                 <h3 class="blog-footer__title">Siga a UDX</h3>
-                <ul class="blog-footer__list">
+                <!--<ul class="blog-footer__list">
                     <li><span class="mdi mdi-instagram" aria-hidden="true"></span>
                         <a href="#" target="_blank" rel="noopener">@updancexperience</a></li>
                     <li><span class="mdi mdi-youtube" aria-hidden="true"></span>
@@ -424,17 +391,17 @@
                         <a href="#" target="_blank" rel="noopener">Playlists oficiais</a></li>
                     <li><span class="mdi mdi-tiktok" aria-hidden="true"></span>
                         <a href="#" target="_blank" rel="noopener">@updancexperience</a></li>
-                </ul>
+                </ul>-->
             </div>
 
             <div class="col-5 col-md-6 col-lg-2 blog-footer__col">
-                <h3 class="blog-footer__title">Explorar</h3>
+                <h3 class="blog-footer__title">Apps</h3>
                 <ul class="blog-footer__list">
-                    <li><a href="#topo">Destaques</a></li>
-                    <li><a href="/src/articles/artigos.html">Artigos</a></li>
-                    <li><a href="#clube">Clube do Groove</a></li>
-                    <li><a href="#trilhas">Trilhas</a></li>
-                    <li><a href="#newsletter">Newsletter</a></li>
+                    <li><a href="/apps/composicao">Composição Coreográfica</a></li>
+                    <li><a href="/apps/performance">Performance</a></li>
+                    <li><a href="/apps/ritmo">Ritmo</a></li>
+                    <li><a href="/apps/percepcao">Percepção</a></li>
+                    <li><a href="/apps/movimento">Guia do Movimento</a></li>
                 </ul>
             </div>
 
@@ -442,11 +409,11 @@
                 <h3 class="blog-footer__title">Contato</h3>
                 <ul class="blog-footer__list">
                     <li><span class="mdi mdi-email-outline" aria-hidden="true"></span>
-                        <a href="mailto:contato@updancexperience.com">contato@updancexperience.com</a></li>
-                    <li><span class="mdi mdi-whatsapp" aria-hidden="true"></span>
+                        <a href="mailto:updancexperience@gmail.com.com">updancexperience@gmail.com</a></li>
+                    <!--li><span class="mdi mdi-whatsapp" aria-hidden="true"></span>
                         <a href="#" target="_blank" rel="noopener">WhatsApp da equipe</a></li>
                     <li><span class="mdi mdi-map-marker-outline" aria-hidden="true"></span> Rio de Janeiro, RJ</li>
-                    <li><span class="mdi mdi-clock-outline" aria-hidden="true"></span> Seg a Sex, 9h&ndash;18h</li>
+                    <li><span class="mdi mdi-clock-outline" aria-hidden="true"></span> Seg a Sex, 9h&ndash;18h</li>-->
                 </ul>
             </div>
 
@@ -490,97 +457,15 @@
     </div>
 </div>
 
-<!-- ======================================================
-     MODAL: relatório descritivo do feedback por objetivo.
-     Conteúdo preenchido 1× por mountEffortFeedback (textContent).
-     Abertura/fechamento 100% declarativos (Bootstrap) — sem listeners próprios.
-====================================================== -->
-<div class="modal fade" id="effortFeedbackModal" tabindex="-1"
-     aria-labelledby="effortFeedbackModalTitle" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-scrollable modal-lg">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="effortFeedbackModalTitle">
-          <i class="mdi mdi-map-marker-path" aria-hidden="true"></i> Análise Coreográfica — Feedback por Objetivo
-        </h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
-      </div>
-      <div class="modal-body">
-        <div id="effortFeedbackModalBody" data-render="html">
-          <p class="udx-report__empty">Processe um vídeo para gerar a análise.</p>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <!-- Segunda instância do seletor: permite trocar de modo sem fechar o
-             relatório. me-auto empurra o "Fechar" para a direita (o footer do
-             Bootstrap é flex com justify-content:flex-end). -->
-        <div class="udx-mode-switch me-auto" role="group" aria-label="Tipo de feedback por segmento">
-            <button type="button" class="udx-mode-switch__btn"
-                    data-udx-exp-feedback-mode="simplificado" aria-pressed="false">
-                <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
-            </button>
-            <button type="button" class="udx-mode-switch__btn is-active"
-                    data-udx-exp-feedback-mode="especialista" aria-pressed="true">
-                <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
-            </button>
-            <button type="button" class="udx-mode-switch__btn"
-                    data-udx-exp-feedback-mode="dicas" aria-pressed="false">
-                <i class="mdi mdi-dumbbell" aria-hidden="true"></i> Dicas de Treino
-            </button>
-            </div>
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL: relatório detalhado do feedback POR SEGMENTO (explosionChart).
-     Corpo preenchido por mountExplosionFeedback (innerHTML). -->
-<div class="modal fade" id="explosionFeedbackModal" tabindex="-1"
-     aria-labelledby="explosionFeedbackModalTitle" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-scrollable modal-lg">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="explosionFeedbackModalTitle">
-          <i class="mdi mdi-chart-donut" aria-hidden="true"></i> Análise por Segmento — Explosão Coreográfica
-        </h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
-      </div>
-      <div class="modal-body">
-        <div id="explosionFeedbackModalBody" data-render="html">
-          <p class="udx-report__empty">Processe um vídeo para gerar a análise por segmento.</p>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <div class="udx-mode-switch me-auto" role="group" aria-label="Tipo de feedback por segmento">
-            <button type="button" class="udx-mode-switch__btn"
-                    data-udx-exp-feedback-mode="simplificado" aria-pressed="false">
-                <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
-            </button>
-            <button type="button" class="udx-mode-switch__btn is-active"
-                    data-udx-exp-feedback-mode="especialista" aria-pressed="true">
-                <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
-            </button>
-            <button type="button" class="udx-mode-switch__btn"
-                    data-udx-exp-feedback-mode="dicas" aria-pressed="false">
-                <i class="mdi mdi-dumbbell" aria-hidden="true"></i> Dicas de Treino
-            </button>
-        </div>
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
-      </div>
-    </div>
-  </div>
-</div>
 <button class="to-top" id="toTop" aria-label="Voltar ao topo">
     <span class="mdi mdi-arrow-up" aria-hidden="true"></span>
 </button>
 
-    <!-- ============== Scripts ==============
-         O gerenciamento de tema (data-bs-theme, localStorage, ícones ☀️/🌙)
-         é feito inteiramente por fpsCalculate.js (initTheme + setTheme).
-         O CSS reage a [data-bs-theme="light"] no <html>. -->
-    <script type="module" src="/js/fpsCalculate.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<!-- ======================================================
+     SCRIPTS
+====================================================== -->
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
 (function () { var y = document.getElementById("udx-year"); if (y) y.textContent = new Date().getFullYear(); }());
@@ -642,7 +527,8 @@
             { pos:"br",  icon:"mdi-arrow-up",                           label:"Topo",     href:"#topo"     }
         ],
         destaques: [
-            { pos:"tl",  icon:"mdi-human-greeting",        label:"Performance",    href:"https://app.updance.workers.dev" },
+            /*{ pos:"tl",  icon:"mdi-human-greeting",        label:"Performance",    href:"https://app.updance.workers.dev" },*/
+            { pos:"tl",  icon:"mdi-human-greeting",        label:"Performance",    href:"#performance" },
             { pos:"top", icon:"mdi-metronome-tick",        label:"Ritmo",          href:"#ritmo"       },
             { pos:"tr",  icon:"mdi-head-snowflake",        label:"Percepção",      href:"#percepcao"   },
             /*{ pos:"bl",  icon:"mdi-cog-sync",              label:"Composição",     href:"#composicao"  },*/
@@ -761,39 +647,11 @@
     renderPane("destaques");
 }());
 
-/* Newsletter banner */
-(function () {
-    "use strict";
-    var form = document.getElementById("newsForm");
-    if (!form) return;
-    form.addEventListener("submit", function (e) {
-        e.preventDefault();
-        var input = document.getElementById("newsEmail");
-        var email = (input.value || "").trim();
-        var ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-        if (!ok) { input.focus(); input.style.borderBottom = "1px solid var(--udx-primary-hot)"; return; }
-        form.innerHTML = `<div style="display:flex;align-items:center;gap:10px;color:var(--udx-text);font-size:14px;padding:10px 6px;"><span class="mdi mdi-check-circle" style="color:#FA33A1;font-size:24px;"></span>Pronto! Voce esta na lista. Confira sua caixa de entrada.</div>`;
-    });
-}());
-
-/* Clube — botao play (placeholder) */
-(function () {
-    "use strict";
-    var play = document.querySelector(".club-banner__play");
-    if (!play) return;
-    play.addEventListener("click", function () {
-        play.innerHTML = `<span class="mdi mdi-progress-clock" aria-hidden="true"></span>`;
-        setTimeout(function () {
-            play.innerHTML = `<span class="mdi mdi-play" aria-hidden="true"></span>`;
-        }, 1500);
-    });
-}());
-
-/* Reveal-on-scroll suave para as secoes */
+/* Reveal-on-scroll */
 (function () {
     "use strict";
     if (!("IntersectionObserver" in window)) return;
-    var els = document.querySelectorAll(".section, .home-hero, .news-banner");
+    var els = document.querySelectorAll(".apps-hero, .apps-how, .apps-section, .apps-cta");
     els.forEach(function (el) {
         el.style.opacity = "0";
         el.style.transform = "translateY(14px)";
@@ -812,5 +670,4 @@
 }());
 </script>
 </body>
-
 </html>
