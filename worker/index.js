@@ -248,6 +248,38 @@ export default {
           if (!ok) return Response.redirect(url.origin + '/membros/?erro=sem_acesso', 302);
         }
       }
+
+      // ---- páginas protegidas: APPS ----
+      // Espelha o mecanismo de /membros: cruza pathname com resources.path_prefix
+      // e valida via podeAcessar. Cobre o prefixo canônico /apps/ e também
+      // /src/performer-analyzer/ enquanto o App 02 (Performance) não for
+      // migrado para /apps/performance/. Ao efetuar essa migração, o segundo
+      // startsWith abaixo pode (e deve) ser removido.
+      //if (pathname === '/apps' || pathname.startsWith('/apps/')
+      if ((pathname.startsWith('/apps/') && pathname !== '/apps/' && pathname !== '/apps/index.html')
+          || pathname.startsWith('/src/performer-analyzer/')) {
+        const m = await getMember(request, env);
+        if (!m) return Response.redirect(url.origin + '/entrar/', 302);
+
+        const recurso = await env.DB.prepare(
+          'SELECT key FROM resources ' +
+          ' WHERE path_prefix IS NOT NULL ' +
+          '   AND path_prefix <> \'\' ' +
+          '   AND substr(?1, 1, length(path_prefix)) = path_prefix ' +
+          ' ORDER BY length(path_prefix) DESC ' +
+          ' LIMIT 1'
+        ).bind(pathname).first();
+
+        if (recurso) {
+          const types = Array.isArray(m.types) && m.types.length
+            ? m.types
+            : [m.type || 'Free'];
+          const ok = await podeAcessar(env, types, recurso.key);
+          // NOTA: se a vitrine dos apps não for servida em /apps/, ajustar
+          // o destino abaixo para o pathname correto da vitrine.
+          if (!ok) return Response.redirect(url.origin + '/apps/?erro=sem_acesso', 302);
+        }
+      }
     } catch (err) {
       return new Response('Erro interno: ' + err.message, { status: 500 });
     }
