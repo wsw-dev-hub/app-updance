@@ -23,8 +23,100 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/css/blog.css">
 <link rel="stylesheet" href="/css/trailsFormat.css">
-<link rel="stylesheet" href="/css/mediaQuery.css">
+<!--<link rel="stylesheet" href="/css/mediaQuery.css">-->
 <link rel="stylesheet" href="/css/format.css">
+
+<!-- ==========================================================
+     Identificação de membro na vitrine /apps/
+     Espelha o padrão visual de /membros/index.html:
+       .members-topbar → barra sticky com marca + badge + Sair
+       .type-badge     → badge multi-tipo (types.join(' · '))
+       .type-chip      → chip "Conectado como email" no hero
+     Elementos internos usam o atributo HTML nativo `hidden`,
+     revelados por JS quando o guard confirma sessão.
+========================================================== -->
+<style>
+    /*.page-apps{
+        --m-grad:      linear-gradient(135deg, #F434A1 0%, #ff8442 100%);
+        --m-grad-soft: linear-gradient(135deg, rgba(244,52,161,.18) 0%, rgba(255,132,66,.22) 100%);
+        --m-glow:      rgba(244, 52, 161, 0.32);
+        --seg-grad:    var(--m-grad);
+        --seg-glow:    var(--m-glow);
+    }*/
+
+    .members-topbar{
+        position: sticky; top: 0; z-index: 300;
+        display: flex; align-items: center; gap: .8rem;
+        padding: 12px 22px;
+        background: rgba(2, 2, 26, 0.96);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--udx-border, rgba(255,255,255,.10));
+        box-shadow: 0 2px 24px rgba(0, 0, 0, 0.50);
+        flex-wrap: wrap;
+    }
+    .members-topbar img{ width: 34px; height: 34px; }
+    .members-topbar .marca{
+        font-family: 'Playfair Display', serif;
+        font-style: italic; font-size: 1.25rem;
+        background: linear-gradient(to top, #fb8460, #f13aa1);
+        -webkit-background-clip: text; background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    .members-topbar .type-badge{
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 4px 12px; border-radius: 50px;
+        font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+        background: var(--seg-grad); color: #fff;
+        box-shadow: 0 6px 18px var(--seg-glow);
+        max-width: 60vw; white-space: normal; line-height: 1.15;
+        font-size: 10.5px;
+    }
+    .members-topbar .type-badge .mdi{ font-size: 14px; }
+    .members-topbar .spacer{ flex: 1; }
+    .members-topbar .btn-sair{
+        background: transparent;
+        color: var(--udx-text, #DFE0F2);
+        border: 1.5px solid rgba(223, 224, 242, 0.40);
+        padding: 8px 16px; border-radius: var(--udx-radius-sm, 8px);
+        font-family: var(--udx-font, 'Poppins', sans-serif);
+        font-size: .88rem; font-weight: 500; cursor: pointer;
+        transition: background-color 280ms ease, border-color 280ms ease, color 280ms ease;
+    }
+    .members-topbar .btn-sair:hover{
+        background-color: rgba(223, 224, 242, 0.08);
+        border-color: var(--udx-primary-hot, #F434A1);
+        color: #fff;
+    }
+
+    /* Chip "Conectado como email" no hero da vitrine */
+    .apps-hero .type-chip{
+        display: inline-flex; align-items: center; gap: 8px;
+        margin-top: 10px; margin-bottom:29px; padding: 6px 14px; border-radius: 50px;
+        background: rgba(2, 2, 26, 0.55);
+        border: 1px solid var(--udx-border, rgba(255,255,255,.10));
+        color: var(--udx-text, #DFE0F2);
+        font-size: 12px; font-weight: 600;
+    }
+    .apps-hero .type-chip .mdi{ font-size: 15px; color: #F434A1; }
+    .apps-hero .type-chip b{ font-weight: 700; }
+    .apps-hero .type-chip--warn{
+        border-color: rgba(255, 132, 66, .55);
+        background: rgba(255, 132, 66, .12);
+    }
+    .apps-hero .type-chip--warn .mdi{ color: #ff8442; }
+    .apps-hero .type-chip--warn a{
+        color: #fff; text-decoration: underline; font-weight: 700; margin-left: 4px;
+    }
+
+    /* O atributo HTML nativo `hidden` já rege a visibilidade dos internos
+       (#typeBadge, #userChip). O browser aplica display:none automaticamente
+       enquanto o atributo estiver presente — padrão idêntico ao /membros/. */
+
+    @media (prefers-reduced-motion: reduce){
+        .members-topbar .btn-sair{ transition: none; }
+    }
+</style>
 </head>
 
 <!-- .page-apps injeta os tokens da camada rosa-vinho → roxo lavanda
@@ -35,7 +127,7 @@
 <!-- ======================================================
      HEADER (padrão do projeto)
 ====================================================== -->
-<div class="container-fluid p-0">
+<!--<div class="container-fluid p-0">
     <header class="row g-0 blog-header">
 
         <div class="col-4 col-md-3 col-lg-2">
@@ -75,7 +167,22 @@
             </ul>
         </nav>
     </header>
-</div>
+</div>-->
+
+<!-- ==========================================================
+     Topbar de identificação do membro (paridade com /membros/).
+     Preenchida por JS após GET /api/me confirmar sessão.
+========================================================== -->
+<header class="members-topbar" aria-label="Identificação do membro">
+    <img src="/images/icons/udx-icon.png" alt="">
+    <span class="marca">Up Dance</span>
+    <span class="type-badge" id="typeBadge">
+        <span class="mdi mdi-shield-star" aria-hidden="false"></span>
+        <span id="typeBadgeLabel">—</span>
+    </span>
+    <span class="spacer"></span>
+    <button class="btn-sair" id="sair" type="button">Sair</button>
+</header>
 
 <a id="topo"></a>
 
@@ -95,6 +202,22 @@
                 e devolve ao usuário uma leitura clara do que está sendo feito, do que pode ser refinado e
                 de como evoluir a partir daí.
             </p>
+
+            <!-- Chip de identificação (revelado quando /api/me confirma sessão) -->
+            <div class="type-chip" id="userChip" hidden>
+                <span class="mdi mdi-account-check-outline" aria-hidden="true"></span>
+                <span>Conectado como <b id="userEmail">—</b></span>
+            </div>
+
+            <!-- Fallback anti-loop: revelado se o guard detectar retorno consecutivo
+                 sem sessão válida (evita ping-pong /apps/ ↔ /entrar/) -->
+            <div class="type-chip type-chip--warn" id="loopFallback" hidden role="alert">
+                <span class="mdi mdi-alert-outline" aria-hidden="true"></span>
+                <span>
+                    Não foi possível confirmar sua sessão automaticamente.
+                    <a id="loopLink" href="/entrar/">Fazer login</a>.
+                </span>
+            </div>
 
             <div class="apps-hero__ctas">
                 <a href="#apps" class="home-cta home-cta--solid apps-hero__cta-solid">
@@ -467,8 +590,110 @@
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
 
+
 <script>
-(function () { var y = document.getElementById("udx-year"); if (y) y.textContent = new Date().getFullYear(); }());
+/* ─────────────────────────────────────────────────────────────
+   Guard de sessão + identificação de membro (vitrine /apps/)
+   Espelha o padrão de /membros/index.html:
+     • GET /api/me     → sem email → location.href = '/entrar/'
+     • Multi-tipo      → types.join(' · ') no badge
+     • POST /api/member/logout → location.href = '/'
+   Tipos canônicos (MEMBER_TYPES do worker):
+     Free · Iniciante · Intermediário · Técnico ·
+     Estagiário(a) · Monitor(a) · Assistente · Professor(a) · Premium
+    ───────────────────────────────────────────────────────────── */
+/* ─────────────────────────────────────────────────────────────
+   Guard de sessão + identificação de membro (vitrine /apps/)
+   Espelha o padrão de /membros/index.html, com proteção anti-loop:
+     • GET /api/me     → sem email → location.href = '/entrar/'
+     • Multi-tipo      → types.join(' · ') no badge
+     • POST /api/member/logout → location.href = '/'
+   Sentinela em sessionStorage impede que o guard dispare dois
+   redirects consecutivos sem uma sessão válida no meio — o que
+   quebra qualquer ciclo /apps/ ↔ /entrar/ (ex.: /entrar/ com
+   auto-redirect para /apps/ quando detecta cookie).
+───────────────────────────────────────────────────────────── */
+(function () {
+    'use strict';
+
+    var LOOP_KEY  = 'udx-apps-guard-loop';
+    var LOOP_TTL  = 10000; // ms: sentinela expira em 10s (proteção contra travas antigas)
+
+    var typeBadge      = document.getElementById('typeBadge');
+    var typeBadgeLabel = document.getElementById('typeBadgeLabel');
+    var userChip       = document.getElementById('userChip');
+    var userEmail      = document.getElementById('userEmail');
+    var btnSair        = document.getElementById('sair');
+    var loopFallback   = document.getElementById('loopFallback');
+
+    function lerSentinela() {
+        try {
+            var v = sessionStorage.getItem(LOOP_KEY);
+            if (!v) return false;
+            var t = parseInt(v, 10);
+            if (isNaN(t) || (Date.now() - t) > LOOP_TTL) {
+                sessionStorage.removeItem(LOOP_KEY);
+                return false;
+            }
+            return true;
+        } catch (e) { return false; }
+    }
+    function marcarSentinela() {
+        try { sessionStorage.setItem(LOOP_KEY, String(Date.now())); } catch (e) {}
+    }
+    function limparSentinela() {
+        try { sessionStorage.removeItem(LOOP_KEY); } catch (e) {}
+    }
+
+    function irParaLogin(motivo) {
+        console.warn('[udx-apps-guard] sem sessão válida (' + motivo + ') → /entrar/');
+        marcarSentinela();
+        location.href = '/entrar/';
+    }
+    function mostrarFallback(motivo) {
+        console.error('[udx-apps-guard] loop detectado (' + motivo + ') — exibindo fallback');
+        limparSentinela();
+        if (loopFallback) loopFallback.hidden = false;
+    }
+
+    fetch('/api/me', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (u) {
+            if (!u || !u.email) {
+                if (lerSentinela()) { mostrarFallback('retorno sem sessão'); return; }
+                irParaLogin('sem email no payload');
+                return;
+            }
+            // Sessão confirmada — limpa qualquer sentinela residual.
+            limparSentinela();
+
+            var types = (Array.isArray(u.types) && u.types.length)
+                ? u.types
+                : [u.type || 'Free'];
+
+            typeBadgeLabel.textContent = types.join(' · ');
+            typeBadge.hidden = false;
+
+            userEmail.textContent = u.email;
+            userChip.hidden = false;
+        })
+        .catch(function (err) {
+            console.error('[udx-apps-guard] falha em /api/me:', err);
+            if (lerSentinela()) { mostrarFallback('erro persistente'); return; }
+            irParaLogin('exceção no fetch/parse');
+        });
+
+    if (btnSair) {
+        btnSair.addEventListener('click', function () {
+            limparSentinela();
+            fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
+                .catch(function () {})
+                .finally(function () { location.href = '/'; });
+        });
+    }
+}());
+
+(function () { var y = document.getElementById("udx-year"); if (y) y.textContent = new Date().getFullYear(); }());;
 
 (function () {
     "use strict";
