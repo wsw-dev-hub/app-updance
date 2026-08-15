@@ -33,6 +33,14 @@ const SESSION_TTL  = 60 * 60 * 24 * 7;
 const MAGIC_TTL    = 60 * 15;
 const COOLDOWN_TTL = 60;
 const RESET_TTL    = 60 * 30;   // 30 minutos para o link de redefinição
+/* ─────────────────────────────────────────────────────────────
+   Handoff cross-subdomain (apps ↔ blog sob *.workers.dev)
+   BLOG_ORIGIN: destino canônico dos redirects que saem do worker
+   de apps para autenticação (bridge) e fallback (/entrar/).
+   O handoff em si é MINTADO pelo blog; o apps apenas consome
+   (adopt), portanto HANDOFF_TTL não precisa existir aqui.
+───────────────────────────────────────────────────────────── */
+const BLOG_ORIGIN = 'https://blog.updance.workers.dev';
 //const MEMBER_TYPES = ['Premium','Professor(a)','Monitor(a)','Assistente','Estagiário(a)','Intermediário','Iniciante','Aluno','Free'];
 //const MEMBER_TYPES = ['Premium','Professor(a)','Assistente','Monitor(a)','Estagiário(a)','Intermediário','Básico','Iniciante','Free'];
 
@@ -122,6 +130,8 @@ export default {
       if (pathname === '/api/auth/verify')                                  return verificarLink(request, url, env);
       if (pathname === '/api/me')                                           return quemSouEu(request, env);
       if (pathname === '/api/me/access')                                    return meusAcessos(request, env);
+
+      if (pathname === '/api/session/adopt')                                return sessionAdopt(request, url, env);
 
       // ---- ÁRVORE DE TALENTOS (membro) ----
       if (pathname === '/api/talentos/estado')                                return talentosEstado(request, env);
@@ -250,34 +260,25 @@ export default {
       }
 
       // ---- páginas protegidas: APPS ----
-      // Espelha o mecanismo de /membros: cruza pathname com resources.path_prefix
-      // e valida via podeAcessar. Cobre o prefixo canônico /apps/ e também
-      // /src/performer-analyzer/ enquanto o App 02 (Performance) não for
-      // migrado para /apps/performance/. Ao efetuar essa migração, o segundo
-      // startsWith abaixo pode (e deve) ser removido.
-      //if (pathname === '/apps' || pathname.startsWith('/apps/')
-      if ((pathname.startsWith('/apps/') && pathname !== '/apps/' && pathname !== '/apps/index.html')
+      // Cobertura server-side espelhando /membros do blog: raiz sem barra,
+      // raiz com barra, index.html e qualquer sub-caminho, mais o legado
+      // /src/performer-analyzer/. A ausência de exclusões garante que o
+      // acesso direto à vitrine /apps/ por usuário sem sessão seja
+      // barrado ANTES de qualquer HTML ser servido.
+      //
+      // Redirect vai para a BRIDGE no blog (não direto para /entrar/):
+      // • se o usuário já tem m_session em blog.*, a bridge minta handoff
+      //   e devolve para app.*/api/session/adopt, evitando re-login;
+      // • se não tem, a bridge segue para blog.*/entrar/, atendendo ao
+      //   requisito de "redirecionar para a página de acesso, em membros".
+      if (pathname === '/apps' || pathname.startsWith('/apps/')
           || pathname.startsWith('/src/performer-analyzer/')) {
         const m = await getMember(request, env);
-        if (!m) return Response.redirect(url.origin + '/entrar/', 302);
-
-        const recurso = await env.DB.prepare(
-          'SELECT key FROM resources ' +
-          ' WHERE path_prefix IS NOT NULL ' +
-          '   AND path_prefix <> \'\' ' +
-          '   AND substr(?1, 1, length(path_prefix)) = path_prefix ' +
-          ' ORDER BY length(path_prefix) DESC ' +
-          ' LIMIT 1'
-        ).bind(pathname).first();
-
-        if (recurso) {
-          const types = Array.isArray(m.types) && m.types.length
-            ? m.types
-            : [m.type || 'Free'];
-          const ok = await podeAcessar(env, types, recurso.key);
-          // NOTA: se a vitrine dos apps não for servida em /apps/, ajustar
-          // o destino abaixo para o pathname correto da vitrine.
-          if (!ok) return Response.redirect(url.origin + '/apps/?erro=sem_acesso', 302);
+        if (!m) {
+          return Response.redirect(
+            BLOG_ORIGIN + '/api/session/bridge?next=' + encodeURIComponent(url.toString()),
+            302
+          );
         }
       }
     } catch (err) {
@@ -369,6 +370,65 @@ async function logoutCookie(cookieName, prefixo, request, env) {
 async function quemSouEu(request, env) {
   const m = await getMember(request, env);
   return m ? json(m) : json(null, 401);
+}
+/* ─────────────────────────────────────────────────────────────
+   sessionAdopt — GET /api/session/adopt?t=<token>
+   Consumido após o 302 emitido por blog.* /api/session/bridge.
+   Semântica:
+     1) Lê `t` da URL. Ausente → 302 → blog/entrar/.
+     2) KV.get('handoff:' + t). Nulo (expirado/inexistente) → 302 → blog/entrar/.
+     3) KV.delete('handoff:' + t) IMEDIATAMENTE — uso único,
+        antes de qualquer outra operação, para fechar a janela
+        de replay mesmo em concorrência.
+     4) Valida sid: lerSessao(env, 'msess', sid). Se a sessão foi
+        revogada entre bridge e adopt, 302 → blog/entrar/.
+     5) Valida `next` armazenado NO KV (nunca lido da URL): precisa
+        começar com o próprio origin de apps; default '/apps/'.
+     6) Emite Set-Cookie m_session=<sid> HOST-ONLY em app.* (o
+        helper cookie() já produz Path=/; HttpOnly; Secure; SameSite=Lax;
+        Max-Age=SESSION_TTL) e 302 → next.
+   Segurança:
+     • `next` da URL é IGNORADO — só conta o que a bridge gravou no KV.
+     • Delete-on-read antes da validação de sid impede que erro no
+       passo 4 mantenha o token vivo para replay.
+     • Sem novo cookie, apenas o m_session canônico (mesmo sid do blog),
+       apontando para o mesmo msess:<sid> no KV compartilhado.
+───────────────────────────────────────────────────────────── */
+async function sessionAdopt(request, url, env) {
+  const FALLBACK = BLOG_ORIGIN + '/entrar/';
+  const tok = url.searchParams.get('t');
+  if (!tok) return Response.redirect(FALLBACK, 302);
+
+  const raw = await env.KV.get('handoff:' + tok);
+  if (!raw) return Response.redirect(FALLBACK, 302);
+
+  // Uso único: apaga antes de qualquer validação subsequente.
+  await env.KV.delete('handoff:' + tok);
+
+  let payload = null;
+  try { payload = JSON.parse(raw); } catch (e) { payload = null; }
+  if (!payload || typeof payload.sid !== 'string' || !payload.sid) {
+    return Response.redirect(FALLBACK, 302);
+  }
+
+  // Sessão ainda existe no KV compartilhado?
+  const m = await lerSessao(env, 'msess', payload.sid);
+  if (!m) return Response.redirect(FALLBACK, 302);
+
+  // Whitelist do next armazenado (defesa em profundidade).
+  const APPS_ORIGIN_LOCAL = url.origin;
+  const next = (typeof payload.next === 'string'
+                && payload.next.startsWith(APPS_ORIGIN_LOCAL + '/'))
+    ? payload.next
+    : (APPS_ORIGIN_LOCAL + '/apps/');
+
+  return new Response(null, {
+    status: 302,
+    headers: {
+      'Location':   next,
+      'Set-Cookie': cookie('m_session', payload.sid, SESSION_TTL)
+    }
+  });
 }
 async function meusAcessos(request, env) {
   const m = await getMember(request, env);
