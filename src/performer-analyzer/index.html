@@ -57,56 +57,110 @@
             } catch (_) { /* localStorage indisponível — mantém padrão dark */ }
         })();
     </script>
+    <!-- ==========================================================
+         Identificação de membro no performer-analyzer
+         Espelha o padrão visual de /apps/index.html (mesma .page-apps):
+           .members-topbar → barra sticky com marca + badge + Voltar + Sair
+           .type-badge     → badge multi-tipo (types.join(' · '))
+           .type-chip      → chip "Conectado como email" no hero
+         Elementos internos usam `hidden` (revelados por JS após /api/me).
+         Fallbacks inline garantem renderização mesmo se --seg-grad/--seg-glow
+         não estiverem definidos na cascata de .page-apps.
+    ========================================================== -->
+    <style>
+        .members-topbar{
+            position: sticky; top: 0; z-index: 300;
+            display: flex; align-items: center; gap: .8rem;
+            padding: 12px 22px;
+            background: rgba(2, 2, 26, 0.96);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--udx-border, rgba(255,255,255,.10));
+            box-shadow: 0 2px 24px rgba(0, 0, 0, 0.50);
+            flex-wrap: wrap;
+        }
+        .members-topbar img{ width: 34px; height: 34px; }
+        .members-topbar .marca{
+            font-family: 'Playfair Display', serif;
+            font-style: italic; font-size: 1.25rem;
+            background: linear-gradient(to top, #fb8460, #f13aa1);
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .members-topbar .type-badge{
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 4px 12px; border-radius: 50px;
+            font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+            background: var(--seg-grad, linear-gradient(135deg, #F434A1 0%, #ff8442 100%));
+            color: #fff;
+            box-shadow: 0 6px 18px var(--seg-glow, rgba(244, 52, 161, 0.32));
+            max-width: 60vw; white-space: normal; line-height: 1.15;
+            font-size: 10.5px;
+        }
+        .members-topbar .type-badge .mdi{ font-size: 14px; }
+        .members-topbar .spacer{ flex: 1; }
+        .members-topbar .btn-voltar,
+        .members-topbar .btn-sair{
+            background: transparent;
+            color: var(--udx-text, #DFE0F2);
+            border: 1.5px solid rgba(223, 224, 242, 0.40);
+            padding: 8px 16px; border-radius: var(--udx-radius-sm, 8px);
+            font-family: var(--udx-font, 'Poppins', sans-serif);
+            font-size: .88rem; font-weight: 500; cursor: pointer;
+            text-decoration: none;
+            display: inline-flex; align-items: center; gap: 6px;
+            transition: background-color 280ms ease, border-color 280ms ease, color 280ms ease;
+        }
+        .members-topbar .btn-voltar:hover,
+        .members-topbar .btn-sair:hover{
+            background-color: rgba(223, 224, 242, 0.08);
+            border-color: var(--udx-primary-hot, #F434A1);
+            color: #fff;
+        }
+        .members-topbar .btn-voltar .mdi{ font-size: 16px; }
+
+        /* Chip "Conectado como email" no hero do analyzer */
+        .apps-hero .type-chip{
+            display: inline-flex; align-items: center; gap: 8px;
+            margin-top: 10px; margin-bottom: 20px;
+            padding: 6px 14px; border-radius: 50px;
+            background: rgba(2, 2, 26, 0.55);
+            border: 1px solid var(--udx-border, rgba(255,255,255,.10));
+            color: var(--udx-text, #DFE0F2);
+            font-size: 12px; font-weight: 600;
+        }
+        .apps-hero .type-chip .mdi{ font-size: 15px; color: #F434A1; }
+        .apps-hero .type-chip b{ font-weight: 700; }
+
+        @media (prefers-reduced-motion: reduce){
+            .members-topbar .btn-voltar,
+            .members-topbar .btn-sair{ transition: none; }
+        }
+    </style>
 </head>
 
 <!-- .page-apps injeta a camada rosa-vinho → roxo lavanda (tokens em blog.css).
      Mantém a página de análise alinhada visualmente à 2ª aba do FAB. -->
 <body class="page-apps" >
 
-<!-- ====== HEADER (padrão do projeto, idêntico ao de apps.html) ====== -->
-<div class="container-fluid p-0">
-    <header class="row g-0 blog-header">
-
-        <div class="col-4 col-md-3 col-lg-2">
-            <a href="/index.html" class="blog-logo-link">
-                <img src="/udx-icon.png"
-                     alt="Up Dance — voltar para Destaques"
-                     class="blog-logo-img">
-            </a>
-        </div>
-
-        <div class="col-8 col-md-9 col-lg-11 d-flex justify-content-end align-items-center pe-0">
-
-            
-            <ul class="menu-list d-none d-lg-inline-flex" role="menubar">
-                <li role="none">
-                    <a id="btnAcessar" class="fa-submit" href="/entrar/" role="menuitem">
-                        <span class="blog-menu-icon mdi mdi-account-outline" aria-hidden="true"></span>Acessar
-                    </a>
-                </li>
-                <li role="none">
-                    <a id="btnCadastrar" class="fa-submit" href="/cadastro/" role="menuitem">Cadastrar</a>
-                </li>
-            </ul>
-
-            <button class="btn-mobile-menu d-flex d-lg-none" id="btnMobileMenu"
-                    aria-label="Abrir menu" aria-expanded="false" aria-controls="mobileNav">
-                <span class="mdi mdi-menu" aria-hidden="true"></span>
-            </button>
-        </div>
-
-        <nav class="mobile-nav col-12 d-lg-none" id="mobileNav" aria-label="Menu principal">
-            <ul>
-                <li><a href="#como"><span class="mdi mdi-information-outline" aria-hidden="true"></span> Como funciona</a></li>
-                <li><a href="#apps"><span class="mdi mdi-apps" aria-hidden="true"></span> Os apps</a></li>
-                <li><a href="/trilhas.html"><span class="mdi mdi-compass-outline" aria-hidden="true"></span> Trilhas</a></li>
-                <li><a href="/index.html"><span class="mdi mdi-home-outline" aria-hidden="true"></span> Voltar ao blog</a></li>
-                <li><a href="/entrar/"><span class="mdi mdi-account-outline" aria-hidden="true"></span> Acessar</a></li>
-                <li><a href="/cadastro/">Cadastrar</a></li>
-            </ul>
-        </nav>
-    </header>
-</div>
+<!-- ==========================================================
+     Topbar de identificação do membro (paridade com /apps/).
+     Preenchida por JS após GET /api/me confirmar sessão.
+========================================================== -->
+<header class="members-topbar" aria-label="Identificação do membro">
+    <img src="/images/icons/udx-icon.png" alt="">
+    <span class="marca">Up Dance</span>
+    <span class="type-badge" id="typeBadge" hidden>
+        <span class="mdi mdi-shield-star" aria-hidden="true"></span>
+        <span id="typeBadgeLabel">—</span>
+    </span>
+    <span class="spacer"></span>
+    <a class="btn-voltar" href="/apps/" aria-label="Voltar para a vitrine de Apps">
+        <span class="mdi mdi-arrow-left" aria-hidden="true"></span>
+        Voltar para apps
+    </a>
+    <button class="btn-sair" id="sair" type="button">Sair</button>
+</header>
 
 <a id="topo"></a>
 <section class="apps-hero" aria-label="Apps da plataforma">
@@ -122,6 +176,12 @@
                 e devolve ao usuário uma leitura clara do que está sendo feito, do que pode ser refinado e
                 de como evoluir a partir daí.
             </p>
+
+            <!-- Chip de identificação (revelado quando /api/me confirma sessão) -->
+            <div class="type-chip" id="userChip" hidden>
+                <span class="mdi mdi-account-check-outline" aria-hidden="true"></span>
+                <span>Conectado como <b id="userEmail">—</b></span>
+            </div>
 
             <!--<div class="apps-hero__ctas">
                 <a href="#apps" class="home-cta home-cta--solid apps-hero__cta-solid">
@@ -812,6 +872,59 @@
     }, { threshold: 0.08 });
     els.forEach(function (el) { io.observe(el); });
 }());
+
+/* ─────────────────────────────────────────────────────────────
+   Guard de sessão + identificação de membro (performer-analyzer)
+   Espelha o padrão de /membros/nivel-intermediario/, adaptado
+   para .page-apps (paridade visual com /apps/index.html):
+     • GET /api/me     → sem email → location.href = '/entrar/'
+     • Multi-tipo      → types.join(' · ') no #typeBadge
+     • POST /api/member/logout → location.href = '/'
+   A página é servida pelo worker do blog em /src/performer-analyzer/
+   (protegida server-side, ver index.js L274-283). O guard client-side
+   é defesa em profundidade — preenche identidade e trata logout.
+   Tipos canônicos (MEMBER_TYPES do worker):
+     Free · Iniciante · Intermediário · Técnico ·
+     Estagiário(a) · Monitor(a) · Assistente · Professor(a) · Premium
+───────────────────────────────────────────────────────────── */
+(function () {
+    "use strict";
+
+    var typeBadge      = document.getElementById('typeBadge');
+    var typeBadgeLabel = document.getElementById('typeBadgeLabel');
+    var userChip       = document.getElementById('userChip');
+    var userEmail      = document.getElementById('userEmail');
+    var btnSair        = document.getElementById('sair');
+
+    fetch('/api/me', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (u) {
+            if (!u || !u.email) { location.href = '/entrar/'; return; }
+
+            var types = (Array.isArray(u.types) && u.types.length)
+                ? u.types
+                : [u.type || 'Free'];
+
+            if (typeBadgeLabel) typeBadgeLabel.textContent = types.join(' · ');
+            if (typeBadge)      typeBadge.hidden = false;
+
+            if (userEmail) userEmail.textContent = u.email;
+            if (userChip)  userChip.hidden = false;
+        })
+        .catch(function (err) {
+            console.error('[udx-analyzer-guard] falha em /api/me:', err);
+            /* silencia — server-side já protege; página segue utilizável */
+        });
+
+    if (btnSair) {
+        btnSair.addEventListener('click', function () {
+            fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
+                .catch(function () {})
+                .finally(function () { location.href = '/'; });
+        });
+    }
+}());
+
 </script>
 </body>
 
