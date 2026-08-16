@@ -109,7 +109,7 @@ export default defineConfig(({ command }) => ({
         'clube/clube': resolve(__dirname, 'src/clube/clube.html'),*/
 
         'apps/apps': resolve(__dirname, 'src/performer-analyzer/index.html'),
-        'apps/prisma': resolve(__dirname, 'src/prisma/index.html'),
+        'apps/percepcao': resolve(__dirname, 'src/prisma/index.html'),
         /*'posts/post-2': resolve(__dirname, 'src/posts/post-2.html'),
         'estagio/talentos': resolve(__dirname, 'public/membros/estagio/arvore-de-talentos/index.html'),
         
