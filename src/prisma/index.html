@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-bs-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Up Dance Experience | PRISMA — Percepção &amp; Múltiplas Inteligências</title>
+
+	<!-- Favicon -->
+    <link rel="icon" type="image/png" href="/public/images/icons/udx-icon.ico">
+    <link rel="shortcut icon" type="image/png" href="/public/images/icons/udx-icon.ico">
+
+    <!-- Tipografia oficial do projeto -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap + Material Design Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" rel="stylesheet">
+
+    <!-- Folhas do projeto (paleta + formatação + responsividade) -->
+    <link rel="stylesheet" href="/css/blog.css">
+    <link rel="stylesheet" href="/css/trailsFormat.css">
+    <link rel="stylesheet" href="/css/format.css">
+    <link rel="stylesheet" href="/css/format_modal-trilhas.css">
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/css/mediaQuery.css">
+
+    <!-- Chart.js apenas para a barra horizontal do resultado.
+         Não puxamos MediaPipe/ffmpeg/mathjs — esta página é 100% questionário,
+         não precisa do stack de análise de vídeo do performer-analyzer. -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+    <!-- Anti-FOUC do tema (idêntico ao performer-analyzer) -->
+    <script>
+        (function () {
+            try {
+                const saved = localStorage.getItem('theme');
+                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                const theme = saved || (prefersDark ? 'dark' : 'light');
+                document.documentElement.setAttribute('data-bs-theme', theme);
+            } catch (_) { /* localStorage indisponível — mantém padrão dark */ }
+        })();
+    </script>
+
+    <!-- ==========================================================
+         Bloco de estilos SPECÍFICOS desta página.
+         Reaproveita as classes .members-topbar / .type-badge / .type-chip
+         (idênticas às do performer-analyzer para paridade visual) e adiciona
+         as classes do fluxo dinâmico do questionário: .quiz-stage, .quiz-card,
+         .quiz-opt e amigos.
+    ========================================================== -->
+    <style>
+        /* ---- Topbar (paridade com performer-analyzer/index.html) ---- */
+        .members-topbar{
+            position: sticky; top: 0; z-index: 300;
+            display: flex; align-items: center; gap: .8rem;
+            padding: 12px 22px;
+            background: rgba(2, 2, 26, 0.96);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--udx-border, rgba(255,255,255,.10));
+            box-shadow: 0 2px 24px rgba(0, 0, 0, 0.50);
+            flex-wrap: wrap;
+        }
+        .members-topbar img{ width: 34px; height: 34px; }
+        .members-topbar .marca{
+            font-family: 'Playfair Display', serif;
+            font-style: italic; font-size: 1.25rem;
+            background: linear-gradient(to top, #fb8460, #f13aa1);
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .members-topbar .type-badge{
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 4px 12px; border-radius: 50px;
+            font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+            background: var(--seg-grad, linear-gradient(135deg, #F434A1 0%, #ff8442 100%));
+            color: #fff;
+            box-shadow: 0 6px 18px var(--seg-glow, rgba(244, 52, 161, 0.32));
+            max-width: 60vw; white-space: normal; line-height: 1.15;
+            font-size: 10.5px;
+        }
+        .members-topbar .type-badge .mdi{ font-size: 14px; }
+        .members-topbar .spacer{ flex: 1; }
+        .members-topbar .btn-voltar,
+        .members-topbar .btn-sair{
+            background: transparent;
+            color: var(--udx-text, #DFE0F2);
+            border: 1.5px solid rgba(223, 224, 242, 0.40);
+            padding: 8px 16px; border-radius: var(--udx-radius-sm, 8px);
+            font-family: var(--udx-font, 'Poppins', sans-serif);
+            font-size: .88rem; font-weight: 500; cursor: pointer;
+            text-decoration: none;
+            display: inline-flex; align-items: center; gap: 6px;
+            transition: background-color 280ms ease, border-color 280ms ease, color 280ms ease;
+        }
+        .members-topbar .btn-voltar:hover,
+        .members-topbar .btn-sair:hover{
+            background-color: rgba(223, 224, 242, 0.08);
+            border-color: var(--udx-primary-hot, #F434A1);
+            color: #fff;
+        }
+        .members-topbar .btn-voltar .mdi{ font-size: 16px; }
+
+        .apps-hero .type-chip{
+            display: inline-flex; align-items: center; gap: 8px;
+            margin-top: 10px; margin-bottom: 20px;
+            padding: 6px 14px; border-radius: 50px;
+            background: rgba(2, 2, 26, 0.55);
+            border: 1px solid var(--udx-border, rgba(255,255,255,.10));
+            color: var(--udx-text, #DFE0F2);
+            font-size: 12px; font-weight: 600;
+        }
+        .apps-hero .type-chip .mdi{ font-size: 15px; color: #F434A1; }
+        .apps-hero .type-chip b{ font-weight: 700; }
+
+        /* ---- Progresso do questionário ---- */
+        .quiz-progress{
+            display: flex; align-items: center; gap: 14px;
+            margin: 8px 0 26px;
+        }
+        .quiz-progress__track{
+            flex: 1; height: 6px; border-radius: 999px;
+            background: rgba(255,255,255,.08);
+            overflow: hidden;
+        }
+        .quiz-progress__fill{
+            height: 100%;
+            background: linear-gradient(90deg, #F434A1 0%, #7C3AED 55%, #2563EB 100%);
+            width: 0%;
+            transition: width 380ms cubic-bezier(.22,.61,.36,1);
+        }
+        .quiz-progress__label{
+            font-size: 12.5px; color: var(--udx-text-muted, #a9adc6);
+            white-space: nowrap; font-variant-numeric: tabular-nums;
+        }
+
+        /* ---- Palco: reserva uma altura mínima para transições estáveis ---- */
+        .quiz-stage{
+            position: relative;
+            min-height: 320px;
+        }
+
+        /* ---- Card de pergunta ---- */
+        .quiz-card{
+            border: 1px solid var(--udx-border, rgba(255,255,255,.10));
+            border-radius: var(--udx-radius-lg, 16px);
+            padding: 26px 24px;
+            background: linear-gradient(180deg, rgba(2,2,26,.55) 0%, rgba(2,2,26,.35) 100%);
+            box-shadow: 0 12px 34px rgba(0,0,0,.32);
+            /* Fase de entrada: começa deslocado e transparente */
+            opacity: 0;
+            transform: translateY(14px);
+            transition: opacity 320ms ease, transform 320ms ease;
+        }
+        .quiz-card.is-visible{ opacity: 1; transform: translateY(0); }
+        .quiz-card.is-leaving{
+            opacity: 0;
+            transform: translateY(-14px);
+            pointer-events: none;
+        }
+        /* Ao voltar (prev), o cartão sai para BAIXO em vez de para cima —
+           reforça o sentido de retorno. Classe aplicada pelo JS. */
+        .quiz-card.is-leaving.is-going-back{
+            transform: translateY(14px);
+        }
+
+        .quiz-card__number{
+            display: inline-block;
+            font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+            color: var(--udx-primary-hot, #F434A1);
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        .quiz-card__prompt{
+            font-family: 'Poppins', sans-serif;
+            font-weight: 600;
+            font-size: 1.25rem;
+            line-height: 1.4;
+            color: var(--udx-text, #DFE0F2);
+            margin: 0 0 22px;
+        }
+
+        /* ---- Grade de opções ---- */
+        .quiz-opts{
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+        @media (min-width: 576px){
+            .quiz-opts{ grid-template-columns: 1fr 1fr; }
+        }
+        .quiz-opt{
+            appearance: none; -webkit-appearance: none;
+            width: 100%; text-align: left;
+            font-family: inherit; font-size: .96rem; line-height: 1.35;
+            color: var(--udx-text, #DFE0F2);
+            padding: 14px 16px;
+            border-radius: var(--udx-radius-sm, 10px);
+            border: 1.5px solid rgba(223,224,242,.20);
+            background: rgba(255,255,255,.03);
+            cursor: pointer;
+            transition: border-color 220ms ease, background-color 220ms ease, transform 220ms ease;
+            display: flex; align-items: center; gap: 12px;
+        }
+        .quiz-opt:hover{
+            border-color: var(--udx-primary-hot, #F434A1);
+            background: rgba(244,52,161,.06);
+        }
+        .quiz-opt:focus-visible{
+            outline: 2px solid var(--udx-primary-hot, #F434A1);
+            outline-offset: 2px;
+        }
+        .quiz-opt.is-selected{
+            border-color: var(--udx-primary-hot, #F434A1);
+            background: rgba(244,52,161,.14);
+        }
+        .quiz-opt__bullet{
+            width: 22px; height: 22px; border-radius: 50%;
+            border: 2px solid rgba(223,224,242,.35);
+            flex-shrink: 0;
+            display: inline-flex; align-items: center; justify-content: center;
+            transition: border-color 220ms ease, background-color 220ms ease;
+        }
+        .quiz-opt.is-selected .quiz-opt__bullet{
+            border-color: var(--udx-primary-hot, #F434A1);
+            background: var(--udx-primary-hot, #F434A1);
+        }
+        .quiz-opt.is-selected .quiz-opt__bullet::after{
+            content: ""; width: 8px; height: 8px; border-radius: 50%;
+            background: #fff;
+        }
+
+        /* ---- Modo cromático (Q8): swatch em vez de bullet ---- */
+        .quiz-opts--color{
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+        @media (min-width: 576px){
+            .quiz-opts--color{ grid-template-columns: repeat(6, 1fr); }
+        }
+        .quiz-opt--color{
+            flex-direction: column;
+            justify-content: center;
+            padding: 14px 10px;
+            gap: 8px;
+        }
+        .quiz-opt--color .quiz-swatch{
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            border-radius: 12px;
+            border: 2px solid rgba(255,255,255,.10);
+            box-shadow: inset 0 0 0 2px rgba(0,0,0,.25);
+        }
+        .quiz-opt--color.is-selected .quiz-swatch{
+            border-color: #fff;
+            box-shadow: 0 0 0 3px var(--udx-primary-hot, #F434A1);
+        }
+        .quiz-opt--color .quiz-swatch-name{
+            font-size: 11px;
+            letter-spacing: .05em;
+            text-transform: uppercase;
+            color: var(--udx-text-muted, #a9adc6);
+        }
+
+        /* ---- Barra inferior (voltar / status) ---- */
+        .quiz-nav{
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 12px;
+            margin-top: 22px;
+        }
+        .quiz-nav__hint{
+            font-size: 12px; color: var(--udx-text-muted, #a9adc6);
+        }
+
+        /* ---- Resultado ---- */
+        .prisma-result{
+            border: 1px solid var(--udx-border, rgba(255,255,255,.10));
+            border-radius: var(--udx-radius-lg, 16px);
+            padding: 28px 24px;
+            background: linear-gradient(180deg, rgba(2,2,26,.55) 0%, rgba(2,2,26,.35) 100%);
+            box-shadow: 0 12px 34px rgba(0,0,0,.32);
+        }
+        .prisma-result h3{
+            font-family: 'Poppins', sans-serif;
+            font-weight: 600;
+            font-size: 1.35rem;
+            margin: 0 0 4px;
+        }
+        .prisma-result .lead-muted{
+            color: var(--udx-text-muted, #a9adc6);
+            font-size: .95rem;
+            margin: 0 0 22px;
+        }
+        .prisma-result .result-chart-wrap{
+            position: relative;
+            width: 100%;
+            max-width: 640px;
+            margin: 0 auto 26px;
+        }
+        .prisma-result .cat-block{
+            border-top: 1px solid rgba(255,255,255,.08);
+            padding: 18px 0;
+        }
+        .prisma-result .cat-block:first-of-type{ border-top: 0; }
+        .prisma-result .cat-block h4{
+            font-family: 'Poppins', sans-serif;
+            font-weight: 700;
+            font-size: 1rem;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            margin: 0 0 6px;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .prisma-result .cat-swatch{
+            width: 14px; height: 14px; border-radius: 4px;
+            display: inline-block; flex-shrink: 0;
+        }
+        .prisma-result .cat-score{
+            font-size: 12px; font-weight: 500;
+            color: var(--udx-text-muted, #a9adc6);
+            margin-left: auto;
+            font-variant-numeric: tabular-nums;
+        }
+        .prisma-result .cat-block p{
+            margin: 6px 0;
+            font-size: .93rem;
+            line-height: 1.55;
+        }
+        .prisma-result .cat-block p b{ color: var(--udx-primary-hot, #F434A1); }
+
+        .prisma-gardner{
+            margin-top: 26px;
+            padding: 18px 20px;
+            border-radius: var(--udx-radius-sm, 10px);
+            background: rgba(255,255,255,.03);
+            border: 1px solid rgba(255,255,255,.08);
+        }
+        .prisma-gardner h5{
+            font-size: .95rem; font-weight: 600;
+            margin: 0 0 10px;
+            color: var(--udx-text, #DFE0F2);
+        }
+        .prisma-gardner table{
+            width: 100%; font-size: .88rem;
+            color: var(--udx-text-muted, #cfd2e8);
+            border-collapse: collapse;
+        }
+        .prisma-gardner td{
+            padding: 6px 8px;
+            border-bottom: 1px solid rgba(255,255,255,.04);
+            vertical-align: top;
+        }
+        .prisma-gardner td:first-child{ font-weight: 600; color: var(--udx-text, #DFE0F2); white-space: nowrap; }
+
+        .prisma-result__actions{
+            display: flex; flex-wrap: wrap; gap: 10px;
+            margin-top: 22px;
+        }
+
+        @media (prefers-reduced-motion: reduce){
+            .members-topbar .btn-voltar,
+            .members-topbar .btn-sair{ transition: none; margin-bottom:12px; }
+            .quiz-card,
+            .quiz-progress__fill,
+            .quiz-opt{ transition: none; }
+        }
+    </style>
+</head>
+
+<!-- .page-apps mantém paridade visual com /apps/ e com o performer-analyzer.
+     Se a decisão futura for adotar .page-membros page-prisma, é a única linha
+     a mudar. -->
+<body class="page-apps">
+
+<!-- ==========================================================
+     Topbar de identificação do membro (paridade com performer-analyzer)
+========================================================== -->
+<header class="members-topbar" aria-label="Identificação do membro">
+    <img src="/images/icons/udx-icon.png" alt="">
+    <span class="marca">Up Dance</span>
+    <span class="type-badge" id="typeBadge" hidden>
+        <span class="mdi mdi-shield-star" aria-hidden="true"></span>
+        <span id="typeBadgeLabel">—</span>
+    </span>
+    <span class="spacer"></span>
+    <a class="btn-voltar" href="https://app.updance.workers.dev/" aria-label="Voltar para a vitrine de Apps">
+        <span class="mdi mdi-arrow-left" aria-hidden="true"></span>
+        Voltar para apps
+    </a>
+    <button class="btn-sair" id="sair" type="button">Sair</button>
+</header>
+
+<a id="topo"></a>
+<section class="apps-hero" aria-label="PRISMA — Percepção">
+    <div class="auto-container">
+        <div class="apps-hero__inner">
+            <span class="apps-hero__chip">
+                <b>02</b>Percepção &amp; Autoconhecimento
+            </span>
+            <h1>Comece por <em>dentro</em> &mdash; para dançar melhor, primeiro se <em>conheça</em>.</h1>
+            <p class="lead">
+                O <b>Método PRISMA</b> parte da teoria das múltiplas inteligências de Howard Gardner
+                para revelar suas formas de percepção mais desenvolvidas &mdash; e as que ainda
+                pedem mais atenção. Um mapa curto e honesto para orientar seu processo criativo
+                dentro e fora da sala de dança.
+            </p>
+
+            <div class="type-chip" id="userChip" hidden>
+                <span class="mdi mdi-account-check-outline" aria-hidden="true"></span>
+                <span>Conectado como <b id="userEmail">—</b></span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="container my-5">
+
+    <div class="text-center mb-4">
+        <h1 class="page-heading">Percepção &amp; Múltiplas Inteligências</h1>
+        <p class="text-muted mb-0">
+            18 perguntas curtas. Escolha a alternativa que <em>mais</em> se parece com você.
+            Não há resposta certa &mdash; há você.
+        </p>
+    </div>
+
+    <!-- Container principal do fluxo (largura contida para leitura confortável) -->
+    <div class="mx-auto" style="max-width: 760px;">
+
+        <!-- Progresso -->
+        <div class="quiz-progress" aria-hidden="false">
+            <div class="quiz-progress__track" role="progressbar"
+                 aria-valuemin="0" aria-valuemax="18" aria-valuenow="0"
+                 id="quizProgressTrack">
+                <div class="quiz-progress__fill" id="quizProgressFill"></div>
+            </div>
+            <div class="quiz-progress__label" id="quizProgressLabel">0 / 18</div>
+        </div>
+
+        <!-- Palco: SINGLE ACTIVE CARD injetado por JS -->
+        <div class="quiz-stage"
+             id="quizStage"
+             aria-live="polite"
+             aria-atomic="true">
+            <!-- Cartões renderizados aqui pelo módulo quiz-prisma.js inline -->
+        </div>
+
+        <!-- Painel de resultado (revelado após concluir) -->
+        <div class="prisma-result" id="prismaResult" hidden>
+            <h3>Seu perfil de percepção</h3>
+            <p class="lead-muted">Baseado nas suas 18 respostas. Cada categoria abaixo aparece com sua pontuação e uma descrição prática.</p>
+
+            <div class="result-chart-wrap"><canvas id="prismaChart"></canvas></div>
+
+            <div id="prismaCategoryBlocks"></div>
+
+            <div class="prisma-gardner">
+                <h5><span class="mdi mdi-book-open-variant" aria-hidden="true"></span> Como este mapa se relaciona com o modelo estendido de Gardner</h5>
+                <table>
+                    <tbody>
+                        <tr><td>Musical</td>            <td>equivale a <b>Auditivo</b> neste mapa.</td></tr>
+                        <tr><td>Cinética / Cinestésica</td> <td>equivale a <b>Corporal (Cinético)</b> neste mapa.</td></tr>
+                        <tr><td>Verbo-Linguística</td>  <td>representada por <b>Verbal</b>.</td></tr>
+                        <tr><td>Lógico-Matemática</td>  <td>representada por <b>Lógico</b>.</td></tr>
+                        <tr><td>Espacial / Visual</td>  <td>desdobrada em <b>Visual</b> e <b>Espacial</b>.</td></tr>
+                        <tr><td>Interpessoal · Naturalista · Intrapessoal</td>
+                            <td>camadas complementares do PRISMA — não pontuadas por este questionário; abordadas em jornadas específicas da plataforma.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="prisma-result__actions">
+                <button type="button" class="btn btn-udx-primary" id="btnRestart">
+                    <i class="mdi mdi-refresh me-1"></i> Refazer questionário
+                </button>
+                <a class="btn btn-udx-info" href="https://app.updance.workers.dev/">
+                    <i class="mdi mdi-apps me-1"></i> Voltar para apps
+                </a>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- ======================================================
+     RODAPÉ (idêntico ao performer-analyzer)
+====================================================== -->
+<footer class="blog-footer" aria-label="Rodape">
+    <div class="auto-container">
+        <div class="row blog-footer__cols">
+
+            <div class="col-12 col-md-6 col-lg-4 blog-footer__col">
+                <div class="col-4 col-md-3 col-lg-2">
+                    <a href="/index.html" class="blog-logo-link">
+                        <img src="/udx-icon.png"
+                            alt="Up Dance — voltar para Destaques"
+                            class="blog-logo-img">
+                    </a>
+                </div>
+                <p style="color: var(--udx-text-muted); font-size: 13px; line-height: 1.7; margin: 14px 0 18px; max-width: 280px;">
+                    Conteudo e formacao para dancarinos, professores e criadores.
+                    A danca levada a serio &mdash; do aquecimento ao palco.
+                </p>
+                <h3 class="blog-footer__title">Siga a UDX</h3>
+                <ul class="blog-footer__list">
+                    <li><span class="mdi mdi-instagram" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">@updancexperience</a></li>
+                    <li><span class="mdi mdi-youtube" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">Up Dance no YouTube</a></li>
+                    <li><span class="mdi mdi-spotify" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">Playlists oficiais</a></li>
+                    <li><span class="mdi mdi-tiktok" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">@updancexperience</a></li>
+                </ul>
+            </div>
+
+            <div class="col-5 col-md-6 col-lg-2 blog-footer__col">
+                <h3 class="blog-footer__title">Explorar</h3>
+                <ul class="blog-footer__list">
+                    <li><a href="#topo">Destaques</a></li>
+                    <li><a href="/src/articles/artigos.html">Artigos</a></li>
+                    <li><a href="#clube">Clube do Groove</a></li>
+                    <li><a href="#trilhas">Trilhas</a></li>
+                    <li><a href="#newsletter">Newsletter</a></li>
+                </ul>
+            </div>
+
+            <div class="col-5 col-md-6 col-lg-3 blog-footer__col">
+                <h3 class="blog-footer__title">Contato</h3>
+                <ul class="blog-footer__list">
+                    <li><span class="mdi mdi-email-outline" aria-hidden="true"></span>
+                        <a href="mailto:contato@updancexperience.com">contato@updancexperience.com</a></li>
+                    <li><span class="mdi mdi-whatsapp" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">WhatsApp da equipe</a></li>
+                    <li><span class="mdi mdi-map-marker-outline" aria-hidden="true"></span> Rio de Janeiro, RJ</li>
+                    <li><span class="mdi mdi-clock-outline" aria-hidden="true"></span> Seg a Sex, 9h&ndash;18h</li>
+                </ul>
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-3 blog-footer__col">
+                <h3 class="blog-footer__title">Da Galeria</h3>
+                <ul class="blog-footer__gallery" aria-hidden="true">
+                    <li><span></span></li><li><span></span></li><li><span></span></li>
+                    <li><span></span></li><li><span></span></li><li><span></span></li>
+                </ul>
+            </div>
+
+        </div>
+    </div>
+    <div class="blog-footer__bar">
+        <small>
+            &copy; <span id="udx-year">2026</span> <b>Up Dance Xperience</b> &middot;
+            Todos os direitos reservados &middot;
+            Feito com <i>groove</i> no Rio de Janeiro.
+        </small>
+    </div>
+</footer>
+
+<!-- FAB radial (mesmo padrão do template) -->
+<div class="udx-fab" id="udxFab" data-pane="destaques" aria-hidden="true">
+    <nav class="udx-fab__radial" id="udxFabRadial" aria-label="Atalhos do blog">
+        <button class="udx-fab__core" id="udxFabCore"
+                aria-label="Abrir menu de atalhos" aria-expanded="false" aria-controls="udxFabRadial">
+            <span class="mdi mdi-menu udx-fab__core-icon" aria-hidden="true"></span>
+        </button>
+    </nav>
+    <div class="udx-fab__tabs" role="tablist" aria-label="Sessões do blog">
+        <span class="udx-fab__tabs-thumb" aria-hidden="true"></span>
+        <button class="udx-fab__tab"           data-pane="trilhas"   role="tab" aria-selected="false">Trilhas</button>
+        <button class="udx-fab__tab is-active" data-pane="destaques" role="tab" aria-selected="true">Apps</button>
+        <button class="udx-fab__tab"           data-pane="clube"     role="tab" aria-selected="false">Clube</button>
+    </div>
+</div>
+
+<button class="to-top" id="toTop" aria-label="Voltar ao topo">
+    <span class="mdi mdi-arrow-up" aria-hidden="true"></span>
+</button>
+
+<!-- ============== Scripts ============== -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+/* Ano no rodapé */
+(function () { var y = document.getElementById("udx-year"); if (y) y.textContent = new Date().getFullYear(); }());
+
+/* Voltar ao topo */
+(function () {
+    "use strict";
+    var btn = document.getElementById("toTop");
+    if (!btn) return;
+    window.addEventListener("scroll", function () {
+        btn.classList.toggle("show", window.pageYOffset > 600);
+    }, { passive: true });
+    btn.addEventListener("click", function () {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+}());
+
+/* FAB radial — copiado do template para paridade visual */
+(function () {
+    "use strict";
+    var fab    = document.getElementById("udxFab");
+    var radial = document.getElementById("udxFabRadial");
+    var core   = document.getElementById("udxFabCore");
+    if (!fab || !radial || !core) return;
+
+    var tabs = fab.querySelectorAll(".udx-fab__tab");
+    var PANES = {
+        trilhas: [
+            { pos:"tl",  icon:"mdi-compass-outline",                    label:"Trilhas",  href:"/src/tracks/trilhas.html"  },
+            { pos:"top", icon:"mdi-newspaper-variant-multiple-outline", label:"Recentes", href:"#recentes" },
+            { pos:"tr",  icon:"mdi-message-video",                      label:"Clube",    href:"#clube"    },
+            { pos:"bl",  icon:"mdi-account-outline",                    label:"Acessar",  href:"#acessarHref" },
+            { pos:"br",  icon:"mdi-arrow-up",                           label:"Topo",     href:"#topo"     }
+        ],
+        destaques: [
+            { pos:"tl",  icon:"mdi-human-greeting",        label:"Performance", href:"https://app.updance.workers.dev" },
+            { pos:"top", icon:"mdi-metronome-tick",        label:"Ritmo",       href:"#ritmo"     },
+            { pos:"tr",  icon:"mdi-head-snowflake",        label:"Percepção",   href:"#topo"      },
+            { pos:"bl",  icon:"mdi-apps",                  label:"Apps",        href:"/src/apps/apps.html"  },
+            { pos:"br",  icon:"mdi-consolidate",           label:"Movimento",   href:"#movimento" }
+        ],
+        clube: [
+            { pos:"tl",  icon:"mdi-map-marker-path",       label:"Guias",     href:"#guias"     },
+            { pos:"top", icon:"mdi-school-outline",        label:"Tutoriais", href:"#tutoriais" },
+            { pos:"tr",  icon:"mdi-book-open-variant",     label:"Ebooks",    href:"#ebooks"    },
+            { pos:"bl",  icon:"mdi-card-account-details-star-outline",  label:"Clube",  href:"/src/clube/clube.html" },
+            { pos:"br",  icon:"mdi-lan-connect",           label:"Cursos",    href:"#cursos"    }
+        ]
+    };
+
+    function closeRadial(){ fab.classList.remove("is-open"); core.setAttribute("aria-expanded","false"); }
+    function openRadial(){  fab.classList.add("is-open");    core.setAttribute("aria-expanded","true");  }
+    function renderPane(name){
+        var items = radial.querySelectorAll(".udx-fab__item");
+        for (var i = 0; i < items.length; i++) items[i].remove();
+        (PANES[name] || []).forEach(function(it){
+            var a = document.createElement("a");
+            a.className = "udx-fab__item udx-fab__item--" + it.pos;
+            a.href = it.href;
+            a.setAttribute("aria-label", it.label);
+            a.innerHTML = '<span class="mdi ' + it.icon + '" aria-hidden="true"></span><em>' + it.label + '</em>';
+            a.addEventListener("click", closeRadial);
+            radial.insertBefore(a, core);
+        });
+        fab.setAttribute("data-pane", name);
+    }
+    core.addEventListener("click", function(){
+        fab.classList.contains("is-open") ? closeRadial() : openRadial();
+    });
+    tabs.forEach(function(t){
+        t.addEventListener("click", function(){
+            tabs.forEach(function(x){ x.classList.remove("is-active"); x.setAttribute("aria-selected","false"); });
+            t.classList.add("is-active"); t.setAttribute("aria-selected","true");
+            renderPane(t.getAttribute("data-pane"));
+        });
+    });
+    renderPane("destaques");
+}());
+
+/* ─────────────────────────────────────────────────────────────
+   Guard de sessão + identificação de membro (paridade com performer-analyzer)
+───────────────────────────────────────────────────────────── */
+(function () {
+    "use strict";
+
+    var typeBadge      = document.getElementById('typeBadge');
+    var typeBadgeLabel = document.getElementById('typeBadgeLabel');
+    var userChip       = document.getElementById('userChip');
+    var userEmail      = document.getElementById('userEmail');
+    var btnSair        = document.getElementById('sair');
+
+    fetch('/api/me', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (u) {
+            if (!u || !u.email) { location.href = '/entrar/'; return; }
+            var types = (Array.isArray(u.types) && u.types.length) ? u.types : [u.type || 'Free'];
+            if (typeBadgeLabel) typeBadgeLabel.textContent = types.join(' · ');
+            if (typeBadge)      typeBadge.hidden = false;
+            if (userEmail) userEmail.textContent = u.email;
+            if (userChip)  userChip.hidden = false;
+        })
+        .catch(function (err) {
+            console.error('[udx-prisma-guard] falha em /api/me:', err);
+        });
+
+    if (btnSair) {
+        btnSair.addEventListener('click', function () {
+            fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
+                .catch(function () {})
+                .finally(function () { location.href = '/'; });
+        });
+    }
+}());
+
+/* ─────────────────────────────────────────────────────────────
+   MÓDULO PRISMA — questionário dinâmico
+   ─────────────────────────────────────────────────────────────
+   Modelo de dados: um único array QUESTIONS. Cada opção declara
+     { label|color+name, cat } onde cat ∈ 1..6:
+     1=VISUAL, 2=LOGICO, 3=VERBAL, 4=ESPACIAL, 5=AUDITIVO, 6=CINETICO.
+   Descrições longas por categoria vêm da planilha B28:B50 (verbatim).
+─────────────────────────────────────────────────────────────── */
+(function () {
+    "use strict";
+
+    // Categorias — cores usadas no gráfico e no swatch de cabeçalho
+    var CATEGORIES = {
+        1: { key: 'visual',   label: 'VISUAL',    color: '#EAB308',
+             desc: 'Aprende com mais facilidade através do que vê, observa atentamente as demonstrações, gosta de ler e imaginar as cenas nos livros, tem boa concentração e uma rápida compreensão. Pensa, avalia e planeja bem antes de agir, organiza os pensamentos e tem boa visão das soluções e alternativas, além de compreender facilmente formas geométricas, gráficos e símbolos.',
+             pratica: 'A geometria está presente em tudo, inclusive nas letras. Busque identificar e comparar as formas do que tem feito a algo que faça parte do seu dia-a-dia.' },
+        2: { key: 'logico',   label: 'LÓGICO',    color: '#F97316',
+             desc: 'Como o próprio nome indica, você é uma pessoa voltada para as conclusões baseadas na razão, nas abstrações e na resolução de problemas matemáticos.',
+             pratica: 'Busque fazer cálculos matemáticos mentalmente e resolva problemas e testes.' },
+        3: { key: 'verbal',   label: 'VERBAL',    color: '#7C3AED',
+             desc: 'Se refere não apenas à capacidade oral, mas também a outras formas de expressão, como a escrita ou mesmo o gestual.',
+             pratica: 'A leitura e a escrita contribuem para ampliar seu aprendizado. Escreva pequenas histórias ou poemas. Tente fazer mais apresentações e discursos e não deixe o medo de falar em público dominar você — é um dos medos mais comuns entre as pessoas e, com a prática, você o supera.' },
+        4: { key: 'espacial', label: 'ESPACIAL',  color: '#16A34A',
+             desc: 'É a habilidade de observar o mundo, interpretar e reconhecer o posicionamento e movimentação de objetos. Um jogador de futebol desenvolve essa inteligência ao ver, analisar e agir em relação ao movimento de uma bola, por exemplo. Ambientes desorganizados são um verdadeiro tormento para pessoas que têm essa percepção predominante.',
+             pratica: 'Deixe o WAZE um pouco de lado. Tente decorar mapas de ruas e experimente observar melhor o que existe nos caminhos que tem percorrido. Jogos de labirinto, sudoku ou xadrez exploram sua capacidade espacial de imaginar movimentos e fazer jogadas. Manter seu local de estudo/prática organizado o ajudará a aumentar seu nível de concentração.' },
+        5: { key: 'auditivo', label: 'AUDITIVO',  color: '#2563EB',
+             desc: 'Aprende de acordo com o que ouve, gosta de diálogos, porém, evita descrições longas, não presta atenção nas ilustrações, geralmente move os lábios quando lê.',
+             pratica: 'Interprete e diferencie os estímulos recebidos através de sons, ruídos, ou a partir da linguagem falada — isso auxilia na organização de suas ideias e conceitos.' },
+        6: { key: 'cinetico', label: 'CINÉTICO',  color: '#E11D48',
+             desc: 'Dançarinos, atores e atletas da ginástica olímpica possuem esta inteligência desenvolvida. Traduz-se na capacidade de controlar e orquestrar movimentos corporais. O corpo se torna uma ferramenta para expressar suas emoções.',
+             pratica: 'Movimente-se mais, permita que seu corpo fale por você, e se "errar"... tudo bem, faz parte do aprendizado. Lembre-se que, um dia, você não soube como andar.' }
+    };
+    var CAT_IDS = [1,2,3,4,5,6];
+
+    // Perguntas — mesma estrutura validada pelo test-prisma.mjs
+    var QUESTIONS = [
+        { id: 1, prompt: 'Na maioria das vezes prefiro...', options: [
+            { label: 'Perguntar', cat: 4 }, { label: 'Orientar', cat: 3 },
+            { label: 'Ouvir', cat: 5 },     { label: 'Analisar', cat: 2 },
+            { label: 'Observar', cat: 1 },  { label: 'Fazer', cat: 6 }
+        ]},
+        { id: 2, prompt: 'Aprendo mais facilmente...', options: [
+            { label: 'Lendo', cat: 3 },        { label: 'Ouvindo', cat: 5 },
+            { label: 'Fazendo', cat: 6 },      { label: 'Argumentando', cat: 2 },
+            { label: 'Observando', cat: 1 },   { label: 'Escrevendo', cat: 3 },
+            { label: 'Explorando o espaço da sala', cat: 4 }
+        ]},
+        { id: 3, prompt: 'Quando lê um livro, você...', options: [
+            { label: 'imagina as cenas', cat: 1 },
+            { label: 'consegue ouvir os sons do ambiente', cat: 4 },
+            { label: 'se sente empolgado', cat: 5 },
+            { label: 'se coloca no lugar dos personagens', cat: 3 },
+            { label: 'observa a forma de escrita', cat: 2 },
+            { label: 'tenta adivinhar o que vem a seguir', cat: 6 }
+        ]},
+        { id: 4, prompt: 'Em uma conversa...', options: [
+            { label: 'gesticulo enquanto falo', cat: 5 },
+            { label: 'só converso sobre assuntos que conheço', cat: 1 },
+            { label: 'gosto de ouvir diferentes pontos de vista', cat: 3 },
+            { label: 'sou um bom ouvinte', cat: 4 },
+            { label: 'quase não deixo os outros falarem...rs', cat: 2 },
+            { label: 'me distraio com facilidade', cat: 6 }
+        ]},
+        { id: 5, prompt: 'Ao consolar alguém procuro...', options: [
+            { label: 'Mostrar um caminho', cat: 2 },
+            { label: 'Levar uma palavra de conforto', cat: 3 },
+            { label: 'Abraçar a pessoa', cat: 6 },
+            { label: 'Usar um exemplo pra ajudar', cat: 1 },
+            { label: 'Deixá-la desabafar', cat: 5 },
+            { label: 'Fazer com que se sinta confortável', cat: 4 }
+        ]},
+        { id: 6, prompt: 'Me considero uma pessoa...', options: [
+            { label: 'distraída', cat: 4 }, { label: 'focada', cat: 2 },
+            { label: 'agitada', cat: 6 },   { label: 'confiante', cat: 5 },
+            { label: 'reservada', cat: 1 }, { label: 'expressiva', cat: 3 }
+        ]},
+        { id: 7, prompt: 'Nas horas vagas gosto de...', options: [
+            { label: 'Cantar', cat: 5 },
+            { label: 'Fazer atividades físicas, esportes, dança', cat: 6 },
+            { label: 'Ler livros, jornais ou revistas', cat: 3 },
+            { label: 'Assistir TV, ir ao cinema', cat: 1 },
+            { label: 'Estar entre amigos', cat: 2 },
+            { label: 'Conhecer novos lugares', cat: 4 }
+        ]},
+        { id: 8, prompt: 'Qual cor mais chama sua atenção?', kind: 'color', options: [
+            { color: '#E11D48', name: 'vermelho', cat: 6 },
+            { color: '#F97316', name: 'laranja',  cat: 2 },
+            { color: '#EAB308', name: 'amarelo',  cat: 1 },
+            { color: '#16A34A', name: 'verde',    cat: 4 },
+            { color: '#2563EB', name: 'azul',     cat: 5 },
+            { color: '#7C3AED', name: 'violeta',  cat: 3 }
+        ]},
+        { id: 9, prompt: 'Gosto de visitar...', options: [
+            { label: 'Natureza', cat: 4 },
+            { label: 'Cidades modernas', cat: 1 },
+            { label: 'Arquiteturas antigas', cat: 2 },
+            { label: 'Bons restaurantes', cat: 3 },
+            { label: 'Lugares animados', cat: 6 },
+            { label: 'Ir ao teatro, shows, etc', cat: 5 }
+        ]},
+        { id: 10, prompt: 'Em um show, eu valorizo...', options: [
+            { label: 'A iluminação', cat: 1 },
+            { label: 'A performance', cat: 6 },
+            { label: 'As melodias', cat: 5 },
+            { label: 'As letras', cat: 3 },
+            { label: 'A vibração do público', cat: 4 },
+            { label: 'A infraestrutura', cat: 2 }
+        ]},
+        { id: 11, prompt: 'O que mais me agrada em um restaurante...', options: [
+            { label: 'A comida', cat: 2 },
+            { label: 'A conversa', cat: 5 },
+            { label: 'O ambiente', cat: 1 },
+            { label: 'O atendimento', cat: 6 },
+            { label: 'A acessibilidade', cat: 2 },
+            { label: 'A arquitetura', cat: 4 },
+            { label: 'O cardápio bem descrito', cat: 3 }
+        ]},
+        { id: 12, prompt: 'Quando vou comprar algo, procuro...', options: [
+            { label: 'Ouvir o vendedor', cat: 5 },
+            { label: 'Experimentar', cat: 6 },
+            { label: 'Olhar bem o produto', cat: 1 },
+            { label: 'Avaliar o preço', cat: 2 },
+            { label: 'Verificar a durabilidade', cat: 4 },
+            { label: 'Comprar porque gostei...rs', cat: 6 },
+            { label: 'Ler a ficha técnica e a garantia', cat: 3 }
+        ]},
+        { id: 13, prompt: 'Gosto de presentes que sejam...', options: [
+            { label: 'Úteis', cat: 6 }, { label: 'Sonoros', cat: 5 },
+            { label: 'Bonitos', cat: 1 }, { label: 'Desafiadores', cat: 2 },
+            { label: 'Originais', cat: 4 }, { label: 'De coração', cat: 3 }
+        ]},
+        { id: 14, prompt: 'Tomo as decisões principalmente...', options: [
+            { label: 'Com base no que vejo', cat: 1 },
+            { label: 'Com base no que ouço', cat: 5 },
+            { label: 'Com base no que sinto', cat: 6 },
+            { label: 'Avalio as possibilidades antes', cat: 2 },
+            { label: 'Sem pensar', cat: 3 },
+            { label: 'Evito decidir sozinho', cat: 4 }
+        ]},
+        { id: 15, prompt: 'Em excesso o que me incomoda é...', options: [
+            { label: 'Claridade', cat: 1 }, { label: 'Barulho', cat: 5 },
+            { label: 'Ajuntamento', cat: 6 }, { label: 'Falta de organização', cat: 2 },
+            { label: 'Silêncio', cat: 3 }, { label: 'Demora', cat: 4 }
+        ]},
+        { id: 16, prompt: 'Quando aprendo uma nova coreografia, o que mais me ajuda é...', options: [
+            { label: 'Ver o professor demonstrando', cat: 1 },
+            { label: 'Contar o tempo mentalmente para estruturar os passos', cat: 2 },
+            { label: 'Nomear cada passo em voz alta enquanto executo', cat: 3 },
+            { label: 'Sentir a distribuição do meu corpo no palco', cat: 4 },
+            { label: 'Ouvir atentamente a marcação da música', cat: 5 },
+            { label: 'Simplesmente fazer, deixando o corpo memorizar', cat: 6 }
+        ]},
+        { id: 17, prompt: 'Ao ensaiar em grupo, o que mais me destaca é...', options: [
+            { label: 'Perceber pela imagem se o alinhamento está correto', cat: 1 },
+            { label: 'Identificar o padrão da sequência', cat: 2 },
+            { label: 'Explicar aos colegas o que precisa ser ajustado', cat: 3 },
+            { label: 'Manter noção clara do meu lugar na formação', cat: 4 },
+            { label: 'Ajustar meu tempo pelo som da respiração do grupo', cat: 5 },
+            { label: 'Executar com naturalidade sem precisar pensar muito', cat: 6 }
+        ]},
+        { id: 18, prompt: 'Quando assisto a uma apresentação de dança, o que primeiro me chama atenção é...', options: [
+            { label: 'O figurino e a iluminação', cat: 1 },
+            { label: 'A estrutura da coreografia e as transições', cat: 2 },
+            { label: 'A narrativa contada pela obra', cat: 3 },
+            { label: 'O uso do palco e as formações', cat: 4 },
+            { label: 'A relação entre a música e o movimento', cat: 5 },
+            { label: 'A qualidade e a expressividade do movimento', cat: 6 }
+        ]}
+    ];
+
+    // Refs DOM
+    var stage       = document.getElementById('quizStage');
+    var progFill    = document.getElementById('quizProgressFill');
+    var progLabel   = document.getElementById('quizProgressLabel');
+    var progTrack   = document.getElementById('quizProgressTrack');
+    var resultPanel = document.getElementById('prismaResult');
+    var catBlocks   = document.getElementById('prismaCategoryBlocks');
+    var btnRestart  = document.getElementById('btnRestart');
+
+    if (!stage || !progFill || !progLabel || !resultPanel || !catBlocks || !btnRestart){
+        console.error('[udx-prisma] elementos essenciais ausentes — módulo abortado.');
+        return;
+    }
+
+    // Estado
+    var state = {
+        i: 0,
+        answers: new Array(QUESTIONS.length).fill(null),
+        goingBack: false
+    };
+    var chartInstance = null;
+    var TRANSITION_MS = 320;
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Utilidades
+    function score(){
+        var totals = {1:0,2:0,3:0,4:0,5:0,6:0};
+        QUESTIONS.forEach(function(q, i){
+            var ai = state.answers[i];
+            if (ai == null) return;
+            var opt = q.options[ai];
+            if (opt) totals[opt.cat]++;
+        });
+        return totals;
+    }
+
+    function updateProgress(){
+        var answered = state.answers.filter(function(a){ return a != null; }).length;
+        var pct = (answered / QUESTIONS.length) * 100;
+        progFill.style.width = pct + '%';
+        progLabel.textContent = answered + ' / ' + QUESTIONS.length;
+        if (progTrack) progTrack.setAttribute('aria-valuenow', String(answered));
+    }
+
+    function renderCard(){
+        var q = QUESTIONS[state.i];
+        if (!q){ return; }
+
+        var card = document.createElement('div');
+        card.className = 'quiz-card';
+        card.setAttribute('role', 'group');
+        card.setAttribute('aria-label', 'Pergunta ' + (state.i + 1) + ' de ' + QUESTIONS.length);
+
+        var num = document.createElement('span');
+        num.className = 'quiz-card__number';
+        num.textContent = 'Pergunta ' + (state.i + 1) + ' de ' + QUESTIONS.length;
+        card.appendChild(num);
+
+        var h = document.createElement('h2');
+        h.className = 'quiz-card__prompt';
+        h.textContent = q.prompt;
+        card.appendChild(h);
+
+        var opts = document.createElement('div');
+        opts.className = 'quiz-opts' + (q.kind === 'color' ? ' quiz-opts--color' : '');
+        opts.setAttribute('role', 'radiogroup');
+        opts.setAttribute('aria-label', q.prompt);
+
+        var selectedIdx = state.answers[state.i]; // pode ser null
+
+        q.options.forEach(function(opt, idx){
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'quiz-opt' + (q.kind === 'color' ? ' quiz-opt--color' : '');
+            btn.setAttribute('role', 'radio');
+            btn.setAttribute('aria-checked', String(selectedIdx === idx));
+            if (selectedIdx === idx) btn.classList.add('is-selected');
+
+            if (q.kind === 'color'){
+                var sw = document.createElement('span');
+                sw.className = 'quiz-swatch';
+                sw.style.background = opt.color;
+                sw.setAttribute('aria-hidden', 'true');
+                var nm = document.createElement('span');
+                nm.className = 'quiz-swatch-name';
+                nm.textContent = opt.name;
+                btn.appendChild(sw);
+                btn.appendChild(nm);
+                btn.setAttribute('aria-label', opt.name);
+            } else {
+                var b = document.createElement('span');
+                b.className = 'quiz-opt__bullet';
+                b.setAttribute('aria-hidden', 'true');
+                var txt = document.createElement('span');
+                txt.textContent = opt.label;
+                btn.appendChild(b);
+                btn.appendChild(txt);
+            }
+
+            btn.addEventListener('click', function(){ onAnswer(idx); });
+            opts.appendChild(btn);
+        });
+
+        card.appendChild(opts);
+
+        // Barra inferior
+        var nav = document.createElement('div');
+        nav.className = 'quiz-nav';
+        var back = document.createElement('button');
+        back.type = 'button';
+        back.className = 'btn btn-udx-modal';
+        back.innerHTML = '<i class="mdi mdi-arrow-left me-1"></i> Voltar';
+        back.disabled = (state.i === 0);
+        if (state.i === 0) back.style.visibility = 'hidden';
+        back.addEventListener('click', function(){ onBack(); });
+        nav.appendChild(back);
+
+        var hint = document.createElement('span');
+        hint.className = 'quiz-nav__hint';
+        hint.textContent = 'Clique na alternativa que mais combina com você.';
+        nav.appendChild(hint);
+
+        card.appendChild(nav);
+
+        return card;
+    }
+
+    function mountCard(direction){
+        // direction: 'next' | 'back' | 'init'
+        // Remove qualquer cartão presente (defensivo — o palco deve estar vazio ao chegar aqui)
+        while (stage.firstChild) stage.removeChild(stage.firstChild);
+
+        var card = renderCard();
+        if (!card) return;
+        stage.appendChild(card);
+
+        // Força reflow p/ garantir animação de entrada
+        // eslint-disable-next-line no-unused-expressions
+        card.offsetHeight;
+
+        if (reduceMotion){
+            card.classList.add('is-visible');
+        } else {
+            requestAnimationFrame(function(){ card.classList.add('is-visible'); });
+        }
+    }
+
+    function leaveCurrentAnd(nextFn){
+        var current = stage.querySelector('.quiz-card');
+        if (!current || reduceMotion){
+            // Sem transição — troca imediata
+            if (current && current.parentNode) current.parentNode.removeChild(current);
+            nextFn();
+            return;
+        }
+        current.classList.add('is-leaving');
+        if (state.goingBack) current.classList.add('is-going-back');
+        var done = false;
+        function finish(){
+            if (done) return; done = true;
+            if (current.parentNode) current.parentNode.removeChild(current);
+            nextFn();
+        }
+        current.addEventListener('transitionend', finish, { once: true });
+        // Fallback: se transitionend não disparar (offscreen, etc.), força após TRANSITION_MS+50
+        setTimeout(finish, TRANSITION_MS + 50);
+    }
+
+    function onAnswer(optIdx){
+        // Grava resposta
+        state.answers[state.i] = optIdx;
+        updateProgress();
+
+        state.goingBack = false;
+        // Feedback visual imediato (marca o botão), depois anima saída
+        var current = stage.querySelector('.quiz-card');
+        if (current){
+            var buttons = current.querySelectorAll('.quiz-opt');
+            buttons.forEach(function(b, i){
+                b.classList.toggle('is-selected', i === optIdx);
+                b.setAttribute('aria-checked', String(i === optIdx));
+            });
+        }
+
+        // Pequeno delay para o usuário ver a marcação antes da transição
+        setTimeout(function(){
+            leaveCurrentAnd(function(){
+                if (state.i < QUESTIONS.length - 1){
+                    state.i++;
+                    mountCard('next');
+                } else {
+                    showResult();
+                }
+            });
+        }, reduceMotion ? 0 : 180);
+    }
+
+    function onBack(){
+        if (state.i === 0) return;
+        state.goingBack = true;
+        leaveCurrentAnd(function(){
+            state.i--;
+            mountCard('back');
+        });
+    }
+
+    function showResult(){
+        stage.setAttribute('hidden', '');
+        resultPanel.hidden = false;
+        renderResult();
+        // Rola até o resultado com suavidade
+        resultPanel.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    }
+
+    function renderResult(){
+        var totals = score();
+        var labels = CAT_IDS.map(function(c){ return CATEGORIES[c].label; });
+        var data   = CAT_IDS.map(function(c){ return totals[c]; });
+        var colors = CAT_IDS.map(function(c){ return CATEGORIES[c].color; });
+
+        // Chart.js — barra horizontal
+        if (chartInstance){ chartInstance.destroy(); chartInstance = null; }
+        var ctx = document.getElementById('prismaChart').getContext('2d');
+        chartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Pontos',
+                    data: data,
+                    backgroundColor: colors,
+                    borderRadius: 6,
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { enabled: true }
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        precision: 0,
+                        ticks: { stepSize: 1, color: '#a9adc6' },
+                        grid: { color: 'rgba(255,255,255,.06)' }
+                    },
+                    y: {
+                        ticks: { color: '#DFE0F2', font: { weight: '600' } },
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+        // Chart.js precisa de altura fixa quando maintainAspectRatio: false
+        ctx.canvas.parentNode.style.height = '340px';
+
+        // Blocos descritivos — ordem decrescente por pontuação, empates preservam ordem canônica 1..6
+        var sorted = CAT_IDS.slice().sort(function(a, b){
+            if (totals[b] !== totals[a]) return totals[b] - totals[a];
+            return a - b;
+        });
+
+        catBlocks.innerHTML = '';
+        sorted.forEach(function(cid){
+            var cat = CATEGORIES[cid];
+            var block = document.createElement('div');
+            block.className = 'cat-block';
+
+            var h = document.createElement('h4');
+            h.innerHTML =
+                '<span class="cat-swatch" style="background:' + cat.color + '" aria-hidden="true"></span>' +
+                cat.label +
+                '<span class="cat-score">' + totals[cid] + ' pt' + (totals[cid] === 1 ? '' : 's') + '</span>';
+            block.appendChild(h);
+
+            var p1 = document.createElement('p');
+            p1.innerHTML = '<b>Descrição:</b> ' + cat.desc;
+            block.appendChild(p1);
+
+            var p2 = document.createElement('p');
+            p2.innerHTML = '<b>Na prática:</b> ' + cat.pratica;
+            block.appendChild(p2);
+
+            catBlocks.appendChild(block);
+        });
+    }
+
+    function restart(){
+        if (chartInstance){ chartInstance.destroy(); chartInstance = null; }
+        state = { i: 0, answers: new Array(QUESTIONS.length).fill(null), goingBack: false };
+        catBlocks.innerHTML = '';
+        resultPanel.hidden = true;
+        stage.removeAttribute('hidden');
+        updateProgress();
+        mountCard('init');
+        stage.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    }
+
+    btnRestart.addEventListener('click', restart);
+
+    // Kick-off
+    updateProgress();
+    mountCard('init');
+
+    // Exposição controlada para debug — não usar em produção
+    if (typeof window !== 'undefined'){
+        window.__udxPrisma = { get state(){ return state; }, score: score, restart: restart };
+    }
+}());
+</script>
+
+</body>
+</html>
