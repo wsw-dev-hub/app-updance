@@ -28,6 +28,7 @@ import {
 } from './motionGuards.js';
 import { SpatialProxyLayer } from './spatialProxyLayer.js';
 import { isRelevantOverlap } from './overlapBands.js';
+import { FundamentalsDetector } from './fundamentalsDetector.js';
 
 export function calculateExplosionPicos(processedFrames, frameDuration, config = {}) {
 
@@ -1097,6 +1098,13 @@ function detectLinear(
     config.analysisWarmupFrames ?? 15,
     Math.max(0, processedFrames.length - 10)
   );
+
+  // ─── DETECTOR DE FUNDAMENTOS (pipeline paralelo, desacoplado) ───────────
+  // Consome os mesmos samples cinemáticos que este loop já computa. Não lê
+  // nem escreve nenhum acumulador de esforço; recebe effortLvl por frame
+  // apenas como tag de cross-tabulação. Summary exposto no return final
+  // como global.fundamentalsSummary — consumido por renderFundamentalsChart.
+  const fundamentalsDetector = new FundamentalsDetector({ fps });
 
   // INSERIR APÓS:
   // ─── LIMIARES DE SUBTIPO DE PAUSA ──────────────────────────────────────────
@@ -2678,6 +2686,11 @@ function detectLinear(
     const curr = processedFrames[i];
     const dt   = curr.time - prev.time || frameDuration;
 
+    // Snapshot cinemático deste frame — populado no forEach principal de
+    // segmentos e consumido pelo fundamentalsDetector logo após o forEach.
+    // Reset por frame garante que nenhum segmento carregue valor obsoleto.
+    const _fundamentalsFrameSnapshot = { timestamp: curr.time, segments: {} };
+
     // ── ATUALIZAÇÃO DA CAMADA ESPACIAL COMPLEMENTAR ───────────────────────
     // Executa UMA vez por frame, antes de qualquer iteração por segmento,
     // para que `lastProxies` esteja disponível a todos os segmentos do frame.
@@ -3635,6 +3648,16 @@ function detectLinear(
       });
 
       const effortLvl = matchedLevel?.name;
+
+      // Snapshot para o fundamentalsDetector — reusa vx/vy/vz/speed já
+      // computados na l.~3316 e effortLvl acabado de resolver. Zero
+      // recomputação. Segmentos fora do vocabulário do detector (sub-
+      // segmentos Pesado: shoulder_left, forearm_left, forelegs_*) são
+      // ignorados silenciosamente por _pushBuffer — gravar todos é seguro.
+      _fundamentalsFrameSnapshot.segments[seg] = {
+        vx, vy, vz, speed,
+        effortLevel: effortLvl ?? null
+      };
 
       // ── ACUMULAÇÃO POR REGIME CINEMÁTICO DO CORE ───────────────────────────
       // Modula peso de torso/hips/head em Rápido/Pesado/Fluidos, e head em Explosivo.
@@ -5081,6 +5104,11 @@ function detectLinear(
       segmentData[seg].sumSpeed += speed;
       segmentData[seg].speedCount++;
     });
+
+    // Detector de fundamentos consome o snapshot montado durante o forEach
+    // acima. Uma chamada por frame — mesma semântica de "transação por frame"
+    // esperada pelo detector. Não altera nenhum acumulador de esforço.
+    fundamentalsDetector.processFrame(_fundamentalsFrameSnapshot);
 
     // ─── ATRIBUIÇÃO DE HIT À ORIGEM DA CONTRAÇÃO ────────────────────────────────
     // Após avaliar todos os segmentos, credita o hit ao de maior jerk (origem física
@@ -6796,7 +6824,12 @@ function detectLinear(
         ).toFixed(1));
 
         return result;
-      })()
+      })(),
+      // ── FUNDAMENTOS DE MOVIMENTO (pipeline paralelo, ver fundamentalsDetector.js) ──
+      // Objeto retornado por FundamentalsDetector.getSummary():
+      // { meta, events: {...×6 fundamentos}, durationSec: {...×6}, fundamentals[], bands[] }
+      // Consumido por renderFundamentalsChart(explosionData, 'fundamentalsChart').
+      fundamentalsSummary: fundamentalsDetector.getSummary()
     },
     postureAnalysis,
     intensitySeries, 

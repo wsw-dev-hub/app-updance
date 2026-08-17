@@ -5,6 +5,7 @@
 // Toda cor usada nos gráficos abaixo referencia este objeto.
 // ============================================================================
 import { isRelevantOverlap } from './overlapBands.js';
+//import { } from '.fundamentalsDetector.js';
 
 export const UDX_PALETTE = {
   // Núcleo da identidade
@@ -2454,6 +2455,211 @@ const categoryLabels = [
   _registerChart(overlapChartInstance);
   return overlapChartInstance;
 
+}
+
+// =============================================
+// GRÁFICO DE FUNDAMENTOS POR FAIXA DE ESFORÇO
+// =============================================
+// Consome data.global.fundamentalsSummary — o objeto retornado por
+// FundamentalsDetector.getSummary() (módulo fundamentalsDetector.js).
+// Renderiza stacked horizontal bar: 6 fundamentos no eixo Y, 6 faixas
+// empilhadas em cada barra. Cores espelhadas de renderExplosionChart /
+// renderEffortDoughnut — mesma semântica cor↔faixa em todo o painel.
+//
+// Terceiro argumento `metric`:
+//   'durationSec' (default) — eixo X em segundos, alinhado ao renderOverlapChart
+//   'events'                — eixo X em contagem de eventos discretos (com cooldown)
+//
+// Não altera renderOverlapChart nem qualquer estado pré-existente.
+let fundamentalsChartInstance = null;
+
+export function renderFundamentalsChart(data, canvasId = 'fundamentalsChart', metric = 'durationSec') {
+  const summary = data?.global?.fundamentalsSummary;
+  //console.log(data.global.fundamentalsSummary);
+
+  if (!summary) {
+    console.warn('Dados de fundamentos (fundamentalsSummary) não encontrados');
+    return null;
+  }
+  if (metric !== 'durationSec' && metric !== 'events') {
+    console.warn(`renderFundamentalsChart: metric inválido "${metric}" — usando "durationSec"`);
+    metric = 'durationSec';
+  }
+  const node = summary[metric];
+  if (!node) {
+    console.warn(`fundamentalsSummary.${metric} ausente — nada a renderizar`);
+    return null;
+  }
+
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return null;
+
+  if (fundamentalsChartInstance) {
+    fundamentalsChartInstance.destroy();
+    fundamentalsChartInstance = null;
+  }
+
+  // ── Rótulos, chaves e cores ──────────────────────────────────────────────
+  const fundamentalsKeys = [
+    'pulsos', 'balancos', 'circulares', 'ondulacoes', 'isolacoes', 'caminhadas'
+  ];
+  const fundamentalsLabels = [
+    'Pulsos', 'Balanços', 'Circulares', 'Ondulações', 'Isolações', 'Caminhadas'
+  ];
+  const bands = ['Explosivo', 'Rápido', 'Pesado', 'Fluidos', 'Leves', 'Minimalista'];
+
+  // Paleta espelhada — mesma semântica cor↔faixa dos outros charts
+  // (renderExplosionChart l.615, renderEffortDoughnut l.911).
+  const levelColors = {
+    'Explosivo':   UDX_PALETTE.bloodRed,
+    'Rápido':      UDX_PALETTE.accentDeep,
+    'Pesado':      UDX_PALETTE.orange,
+    'Fluidos':     UDX_PALETTE.accent,
+    'Leves':       UDX_PALETTE.accentBlue,
+    'Minimalista': UDX_PALETTE.cyan
+  };
+
+  const unitShort = metric === 'events' ? '' : 's';
+  const unitLong  = metric === 'events' ? 'Eventos (contagem)' : 'Duração (s)';
+
+  // ── Datasets: um por faixa, empilhados ───────────────────────────────────
+  // data[i] = participação da faixa `band` no fundamento `fundamentalsKeys[i]`.
+  // Faixa ausente em node[f].byBand é tratada como 0 — nunca fabrica valor.
+  const datasets = bands.map(band => ({
+    label: band,
+    data: fundamentalsKeys.map(f => {
+      const entry = node[f];
+      if (!entry || !entry.byBand) return 0;
+      const v = Number(entry.byBand[band]);
+      return Number.isFinite(v) ? v : 0;
+    }),
+    backgroundColor: levelColors[band] + '99',   // translúcido — coerente com convenção do arquivo
+    borderColor:     levelColors[band],
+    borderWidth:     1.5,
+    borderRadius:    2,
+    stack:           'fundamentos'
+  }));
+
+  // Totais por fundamento (soma da pilha) — usado no cálculo do teto do eixo X
+  // e no tooltip footer. Deriva de node[f].total quando presente; senão soma
+  // as parcelas dos datasets (mesmo resultado por construção do detector).
+  const totals = fundamentalsKeys.map((f, i) => {
+    const declared = Number(node[f]?.total);
+    if (Number.isFinite(declared)) return declared;
+    return datasets.reduce((s, ds) => s + (ds.data[i] || 0), 0);
+  });
+  const maxTotal = Math.max(...totals, metric === 'events' ? 1 : 5);
+  const xAxisMax = metric === 'events'
+    ? Math.max(1, Math.ceil(maxTotal * 1.10))
+    : (Math.ceil(maxTotal * 1.10 / 5) * 5 || 5);
+
+  // ── Responsividade UDX ───────────────────────────────────────────────────
+  const _f = getChartFonts(), _lg = getLegendCfg('top'), _pad = getTitlePadding();
+
+  fundamentalsChartInstance = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: { labels: fundamentalsLabels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      devicePixelRatio: getDpr(),
+      indexAxis: 'y',
+
+      // Bar horizontal empilhado: hit-test varre o eixo Y para pegar a
+      // categoria (fundamento) inteira; 'index' agrupa todas as faixas da
+      // pilha no mesmo tooltip — leitura direta da distribuição por faixa.
+      interaction: { mode: 'index', intersect: false, axis: 'y' },
+      events: UDX_EVENTS,
+      onHover: udxOnHover,
+
+      onClick: (evt, elements, chart) => {
+        if (!elements?.length) return;
+        const el = elements[0];
+        const label = chart.data.labels?.[el.index];
+        const band  = chart.data.datasets?.[el.datasetIndex]?.label;
+        const value = chart.data.datasets?.[el.datasetIndex]?.data?.[el.index];
+        chart.canvas.dispatchEvent(new CustomEvent('udx:bar-click', {
+          detail: { label, band, value, index: el.index, source: 'fundamentalsChart' },
+          bubbles: true
+        }));
+      },
+
+      plugins: {
+        legend: {
+          position: _lg.position,
+          labels: {
+            font: { size: _lg.fontSize, family: 'Poppins, sans-serif' },
+            padding: _lg.padding,
+            boxWidth: _lg.boxWidth,
+            color: UDX_PALETTE.text
+          }
+        },
+        title: {
+          display: true,
+          text: metric === 'events'
+            ? 'Perfil de Fundamentos por Faixa de Esforço (eventos discretos)'
+            : 'Perfil de Fundamentos por Faixa de Esforço (tempo em segundos)',
+          font: { size: _f.title, family: 'Poppins, sans-serif' },
+          padding: _pad,
+          color: UDX_PALETTE.text
+        },
+        tooltip: {
+          // Tooltip externo (HTML overlay) — contorna o clip do canvas
+          ...UDX_TOOLTIP_EXTERNAL,
+          backgroundColor: UDX_PALETTE.tooltipBg,
+          titleColor: UDX_PALETTE.tooltipTitle,
+          bodyColor:  UDX_PALETTE.tooltipBody,
+          borderColor: UDX_PALETTE.tooltipBorder,
+          borderWidth: 1,
+          titleFont: { size: _f.body + 1, weight: 'bold', family: 'Poppins, sans-serif' },
+          bodyFont:  { size: _f.body,                     family: 'Poppins, sans-serif' },
+          callbacks: {
+            title: (items) => items?.[0]?.label ?? '',
+            label: (ctx) => {
+              const band  = ctx.dataset.label;
+              const raw   = Number(ctx.raw) || 0;
+              const total = totals[ctx.dataIndex] || 0;
+              const pct   = total > 0 ? (raw / total) * 100 : 0;
+              // Formatação: segundos com 1 decimal; eventos como inteiro
+              const val = metric === 'events'
+                ? `${Math.round(raw)}`
+                : `${raw.toFixed(1)}${unitShort}`;
+              return `  ${band}: ${val}  (${pct.toFixed(1)}%)`;
+            },
+            footer: (items) => {
+              if (!items?.length) return '';
+              const total = totals[items[0].dataIndex] || 0;
+              const val = metric === 'events'
+                ? `${Math.round(total)}`
+                : `${total.toFixed(1)}${unitShort}`;
+              return `  Total: ${val}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          stacked: true,
+          min: 0, max: xAxisMax,
+          title: {
+            display: true, text: unitLong,
+            font: { size: _f.axis, family: 'Poppins, sans-serif' },
+            color: UDX_PALETTE.textMuted
+          },
+          grid: { color: UDX_PALETTE.gridLine },
+          ticks: { color: UDX_PALETTE.textMuted, font: { size: _f.tick, family: 'Poppins, sans-serif' } }
+        },
+        y: {
+          stacked: true,
+          grid: { color: UDX_PALETTE.gridLine },
+          ticks: { color: UDX_PALETTE.text, font: { size: _f.tick, family: 'Poppins, sans-serif' } }
+        }
+      }
+    }
+  });
+
+  _registerChart(fundamentalsChartInstance);
+  return fundamentalsChartInstance;
 }
 
 // =============================================
