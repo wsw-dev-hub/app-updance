@@ -2458,37 +2458,41 @@ const categoryLabels = [
 }
 
 // =============================================
-// GRÁFICO DE FUNDAMENTOS POR FAIXA DE ESFORÇO
+// GRÁFICO DE FUNDAMENTOS — PRESENÇA NO TRECHO
 // =============================================
-// Consome data.global.fundamentalsSummary — o objeto retornado por
-// FundamentalsDetector.getSummary() (módulo fundamentalsDetector.js).
-// Renderiza stacked horizontal bar: 6 fundamentos no eixo Y, 6 faixas
-// empilhadas em cada barra. Cores espelhadas de renderExplosionChart /
-// renderEffortDoughnut — mesma semântica cor↔faixa em todo o painel.
+// Consome data.global.fundamentalsReport — o objeto retornado por
+// FundamentalsDetector.getReport() (módulo fundamentalsDetector.js).
+// Também aceita, no lugar de `data`, um report já obtido (chave inequívoca:
+// `byFundamental`) — útil para atualizar o gráfico sob um sub-range obtido
+// por data.global.fundamentalsDetector.getReport({startSec, endSec}).
 //
-// Terceiro argumento `metric`:
-//   'durationSec' (default) — eixo X em segundos, alinhado ao renderOverlapChart
-//   'events'                — eixo X em contagem de eventos discretos (com cooldown)
+// Renderiza bar horizontal simples: 6 fundamentos no eixo Y, uma barra
+// por fundamento colorida pela faixa de presença (dominante/frequente/
+// ocasional/esporádico/ausente) resolvida pela densidade temporal.
+//
+// Terceiro argumento `metric` — escolhe o que a barra mede:
+//   'density'   (default) — fração do trecho em que o fundamento está ativo (0..1)
+//   'activeSec'           — segundos ativos
+//   'events'              — contagem de eventos discretos (com cooldown)
 //
 // Não altera renderOverlapChart nem qualquer estado pré-existente.
 let fundamentalsChartInstance = null;
 
-export function renderFundamentalsChart(data, canvasId = 'fundamentalsChart', metric = 'durationSec') {
-  const summary = data?.global?.fundamentalsSummary;
-  //console.log(data.global.fundamentalsSummary);
+export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsChart', metric = 'density') {
+  // Aceita tanto o payload completo (data.global.fundamentalsReport) quanto
+  // o report puro. `byFundamental` é a chave inequívoca do report.
+  const report = dataOrReport?.byFundamental
+    ? dataOrReport
+    : dataOrReport?.global?.fundamentalsReport;
 
-  if (!summary) {
-    console.warn('Dados de fundamentos (fundamentalsSummary) não encontrados');
+  if (!report || !report.byFundamental) {
+    console.warn('renderFundamentalsChart: report de fundamentos não encontrado (esperado data.global.fundamentalsReport ou report direto).');
     return null;
   }
-  if (metric !== 'durationSec' && metric !== 'events') {
-    console.warn(`renderFundamentalsChart: metric inválido "${metric}" — usando "durationSec"`);
-    metric = 'durationSec';
-  }
-  const node = summary[metric];
-  if (!node) {
-    console.warn(`fundamentalsSummary.${metric} ausente — nada a renderizar`);
-    return null;
+  const validMetrics = new Set(['density', 'activeSec', 'events']);
+  if (!validMetrics.has(metric)) {
+    console.warn(`renderFundamentalsChart: metric inválido "${metric}" — usando "density".`);
+    metric = 'density';
   }
 
   const canvas = document.getElementById(canvasId);
@@ -2506,68 +2510,90 @@ export function renderFundamentalsChart(data, canvasId = 'fundamentalsChart', me
   const fundamentalsLabels = [
     'Pulsos', 'Balanços', 'Circulares', 'Ondulações', 'Isolações', 'Caminhadas'
   ];
-  const bands = ['Explosivo', 'Rápido', 'Pesado', 'Fluidos', 'Leves', 'Minimalista'];
 
-  // Paleta espelhada — mesma semântica cor↔faixa dos outros charts
-  // (renderExplosionChart l.615, renderEffortDoughnut l.911).
-  const levelColors = {
-    'Explosivo':   UDX_PALETTE.bloodRed,
-    'Rápido':      UDX_PALETTE.accentDeep,
-    'Pesado':      UDX_PALETTE.orange,
-    'Fluidos':     UDX_PALETTE.accent,
-    'Leves':       UDX_PALETTE.accentBlue,
-    'Minimalista': UDX_PALETTE.cyan
+  // Paleta própria das faixas de PRESENÇA — NÃO reutiliza levelColors do
+  // sistema de esforço (autonomia do detector). Gradação da mais forte
+  // (dominante) para a mais fraca (ausente), preservando semântica visual.
+  const presenceColors = {
+    dominante:  UDX_PALETTE.bloodRed,
+    frequente:  UDX_PALETTE.orange,
+    ocasional:  UDX_PALETTE.accent,
+    esporadico: UDX_PALETTE.accentBlue,
+    ausente:    UDX_PALETTE.textMuted
   };
 
-  const unitShort = metric === 'events' ? '' : 's';
-  const unitLong  = metric === 'events' ? 'Eventos (contagem)' : 'Duração (s)';
-
-  // ── Datasets: um por faixa, empilhados ───────────────────────────────────
-  // data[i] = participação da faixa `band` no fundamento `fundamentalsKeys[i]`.
-  // Faixa ausente em node[f].byBand é tratada como 0 — nunca fabrica valor.
-  const datasets = bands.map(band => ({
-    label: band,
-    data: fundamentalsKeys.map(f => {
-      const entry = node[f];
-      if (!entry || !entry.byBand) return 0;
-      const v = Number(entry.byBand[band]);
-      return Number.isFinite(v) ? v : 0;
-    }),
-    backgroundColor: levelColors[band] + '99',   // translúcido — coerente com convenção do arquivo
-    borderColor:     levelColors[band],
-    borderWidth:     1.5,
-    borderRadius:    2,
-    stack:           'fundamentos'
-  }));
-
-  // Totais por fundamento (soma da pilha) — usado no cálculo do teto do eixo X
-  // e no tooltip footer. Deriva de node[f].total quando presente; senão soma
-  // as parcelas dos datasets (mesmo resultado por construção do detector).
-  const totals = fundamentalsKeys.map((f, i) => {
-    const declared = Number(node[f]?.total);
-    if (Number.isFinite(declared)) return declared;
-    return datasets.reduce((s, ds) => s + (ds.data[i] || 0), 0);
+  // ── Extração de valores por fundamento ──────────────────────────────────
+  const rows = fundamentalsKeys.map((f, i) => {
+    const entry = report.byFundamental[f] ?? null;
+    let value = 0;
+    if (entry) {
+      if      (metric === 'density')   value = Number(entry.density)   || 0;
+      else if (metric === 'activeSec') value = Number(entry.activeSec) || 0;
+      else                             value = Number(entry.events)    || 0;
+    }
+    return {
+      key: f,
+      label: fundamentalsLabels[i],
+      value,
+      presence: entry?.presence ?? 'ausente',
+      rotulo:   entry?.rotulo   ?? 'ausente',
+      density:  Number(entry?.density) || 0,
+      activeSec: Number(entry?.activeSec) || 0,
+      events:   Number(entry?.events) || 0,
+      bySegment: entry?.bySegment ?? null
+    };
   });
-  const maxTotal = Math.max(...totals, metric === 'events' ? 1 : 5);
-  const xAxisMax = metric === 'events'
-    ? Math.max(1, Math.ceil(maxTotal * 1.10))
-    : (Math.ceil(maxTotal * 1.10 / 5) * 5 || 5);
+
+  // Formatação e teto do eixo por metric
+  let unitLong, formatValue, xAxisMax;
+  if (metric === 'density') {
+    unitLong    = 'Densidade no trecho (fração de 0 a 1)';
+    formatValue = v => `${(v * 100).toFixed(1)}%`;
+    xAxisMax    = 1;
+  } else if (metric === 'activeSec') {
+    unitLong    = 'Tempo ativo (s)';
+    formatValue = v => `${v.toFixed(1)}s`;
+    const maxV  = Math.max(...rows.map(r => r.value), 1);
+    xAxisMax    = Math.ceil(maxV * 1.10 / 5) * 5 || 5;
+  } else {
+    unitLong    = 'Eventos (contagem)';
+    formatValue = v => `${Math.round(v)}`;
+    const maxV  = Math.max(...rows.map(r => r.value), 1);
+    xAxisMax    = Math.max(1, Math.ceil(maxV * 1.10));
+  }
+
+  // ── Dataset único: barras coloridas por faixa de presença ────────────────
+  const dataset = {
+    label: 'Presença',
+    data: rows.map(r => r.value),
+    backgroundColor: rows.map(r => (presenceColors[r.presence] || presenceColors.ausente) + '99'),
+    borderColor:     rows.map(r => (presenceColors[r.presence] || presenceColors.ausente)),
+    borderWidth: 1.5,
+    borderRadius: 2
+  };
 
   // ── Responsividade UDX ───────────────────────────────────────────────────
   const _f = getChartFonts(), _lg = getLegendCfg('top'), _pad = getTitlePadding();
 
+  // Título espelha o range efetivamente relatado pelo detector.
+  const rng = report.meta?.range;
+  const rangeTag = rng
+    ? ` — trecho ${rng.startSec.toFixed(2)}s → ${rng.endSec.toFixed(2)}s (${rng.durationSec.toFixed(2)}s)`
+    : '';
+  const titleByMetric = {
+    density:   'Fundamentos de Movimento — Densidade de Presença',
+    activeSec: 'Fundamentos de Movimento — Tempo Ativo',
+    events:    'Fundamentos de Movimento — Eventos Discretos'
+  };
+
   fundamentalsChartInstance = new Chart(canvas.getContext('2d'), {
     type: 'bar',
-    data: { labels: fundamentalsLabels, datasets },
+    data: { labels: fundamentalsLabels, datasets: [dataset] },
     options: {
       responsive: true,
       maintainAspectRatio: false,
       devicePixelRatio: getDpr(),
       indexAxis: 'y',
-
-      // Bar horizontal empilhado: hit-test varre o eixo Y para pegar a
-      // categoria (fundamento) inteira; 'index' agrupa todas as faixas da
-      // pilha no mesmo tooltip — leitura direta da distribuição por faixa.
       interaction: { mode: 'index', intersect: false, axis: 'y' },
       events: UDX_EVENTS,
       onHover: udxOnHover,
@@ -2575,36 +2601,46 @@ export function renderFundamentalsChart(data, canvasId = 'fundamentalsChart', me
       onClick: (evt, elements, chart) => {
         if (!elements?.length) return;
         const el = elements[0];
-        const label = chart.data.labels?.[el.index];
-        const band  = chart.data.datasets?.[el.datasetIndex]?.label;
-        const value = chart.data.datasets?.[el.datasetIndex]?.data?.[el.index];
+        const row = rows[el.index];
         chart.canvas.dispatchEvent(new CustomEvent('udx:bar-click', {
-          detail: { label, band, value, index: el.index, source: 'fundamentalsChart' },
+          detail: {
+            label: row.label, presence: row.presence, value: row.value,
+            metric, index: el.index, source: 'fundamentalsChart'
+          },
           bubbles: true
         }));
       },
 
       plugins: {
+        // Legenda customizada: mostra a paleta de faixas de PRESENÇA, não o
+        // dataset (que é único). Cada item é informativo, sem toggle de série.
         legend: {
           position: _lg.position,
           labels: {
             font: { size: _lg.fontSize, family: 'Poppins, sans-serif' },
             padding: _lg.padding,
             boxWidth: _lg.boxWidth,
-            color: UDX_PALETTE.text
-          }
+            color: UDX_PALETTE.text,
+            generateLabels: () => (
+              ['dominante', 'frequente', 'ocasional', 'esporadico', 'ausente'].map(id => ({
+                text: id,
+                fillStyle:   presenceColors[id] + '99',
+                strokeStyle: presenceColors[id],
+                lineWidth: 1.5,
+                hidden: false
+              }))
+            )
+          },
+          onClick: () => {}   // legenda informativa — sem toggle
         },
         title: {
           display: true,
-          text: metric === 'events'
-            ? 'Perfil de Fundamentos por Faixa de Esforço (eventos discretos)'
-            : 'Perfil de Fundamentos por Faixa de Esforço (tempo em segundos)',
+          text: (titleByMetric[metric] || titleByMetric.density) + rangeTag,
           font: { size: _f.title, family: 'Poppins, sans-serif' },
           padding: _pad,
           color: UDX_PALETTE.text
         },
         tooltip: {
-          // Tooltip externo (HTML overlay) — contorna o clip do canvas
           ...UDX_TOOLTIP_EXTERNAL,
           backgroundColor: UDX_PALETTE.tooltipBg,
           titleColor: UDX_PALETTE.tooltipTitle,
@@ -2616,42 +2652,47 @@ export function renderFundamentalsChart(data, canvasId = 'fundamentalsChart', me
           callbacks: {
             title: (items) => items?.[0]?.label ?? '',
             label: (ctx) => {
-              const band  = ctx.dataset.label;
-              const raw   = Number(ctx.raw) || 0;
-              const total = totals[ctx.dataIndex] || 0;
-              const pct   = total > 0 ? (raw / total) * 100 : 0;
-              // Formatação: segundos com 1 decimal; eventos como inteiro
-              const val = metric === 'events'
-                ? `${Math.round(raw)}`
-                : `${raw.toFixed(1)}${unitShort}`;
-              return `  ${band}: ${val}  (${pct.toFixed(1)}%)`;
+              const row = rows[ctx.dataIndex];
+              return `  ${formatValue(row.value)}  (${row.rotulo})`;
             },
-            footer: (items) => {
-              if (!items?.length) return '';
-              const total = totals[items[0].dataIndex] || 0;
-              const val = metric === 'events'
-                ? `${Math.round(total)}`
-                : `${total.toFixed(1)}${unitShort}`;
-              return `  Total: ${val}`;
+            afterBody: (items) => {
+              const row = rows[items[0].dataIndex];
+              const parts = [
+                `Densidade: ${(row.density * 100).toFixed(1)}%`,
+                `Tempo ativo: ${row.activeSec.toFixed(1)}s`,
+                `Eventos: ${row.events}`
+              ];
+              // Breakdown por segmento (top 3 por eventos), quando existir
+              if (row.bySegment?.eventsBySegment) {
+                const top = Object.entries(row.bySegment.eventsBySegment)
+                  .filter(([, v]) => Number(v) > 0)
+                  .sort((a, b) => Number(b[1]) - Number(a[1]))
+                  .slice(0, 3)
+                  .map(([seg, v]) => `${seg}: ${Number(v)}`);
+                if (top.length) parts.push(`Segmentos (eventos): ${top.join(' · ')}`);
+              }
+              return parts;
             }
           }
         }
       },
       scales: {
         x: {
-          stacked: true,
           min: 0, max: xAxisMax,
           title: {
             display: true, text: unitLong,
             font: { size: _f.axis, family: 'Poppins, sans-serif' },
             color: UDX_PALETTE.textMuted
           },
-          grid: { color: UDX_PALETTE.gridLine },
-          ticks: { color: UDX_PALETTE.textMuted, font: { size: _f.tick, family: 'Poppins, sans-serif' } }
+          grid:  { color: UDX_PALETTE.gridLine },
+          ticks: {
+            color: UDX_PALETTE.textMuted,
+            font: { size: _f.tick, family: 'Poppins, sans-serif' },
+            callback: (v) => metric === 'density' ? `${(v * 100).toFixed(0)}%` : v
+          }
         },
         y: {
-          stacked: true,
-          grid: { color: UDX_PALETTE.gridLine },
+          grid:  { color: UDX_PALETTE.gridLine },
           ticks: { color: UDX_PALETTE.text, font: { size: _f.tick, family: 'Poppins, sans-serif' } }
         }
       }

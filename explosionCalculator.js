@@ -28,7 +28,7 @@ import {
 } from './motionGuards.js';
 import { SpatialProxyLayer } from './spatialProxyLayer.js';
 import { isRelevantOverlap } from './overlapBands.js';
-import { FundamentalsDetector } from './fundamentalsDetector.js';
+import { FundamentalsDetector } from './fundamentalsDetector-.js';
 
 export function calculateExplosionPicos(processedFrames, frameDuration, config = {}) {
 
@@ -1099,11 +1099,18 @@ function detectLinear(
     Math.max(0, processedFrames.length - 10)
   );
 
-  // ─── DETECTOR DE FUNDAMENTOS (pipeline paralelo, desacoplado) ───────────
+  // ─── DETECTOR DE FUNDAMENTOS (pipeline paralelo, autônomo) ──────────────
   // Consome os mesmos samples cinemáticos que este loop já computa. Não lê
-  // nem escreve nenhum acumulador de esforço; recebe effortLvl por frame
-  // apenas como tag de cross-tabulação. Summary exposto no return final
-  // como global.fundamentalsSummary — consumido por renderFundamentalsChart.
+  // nem escreve nenhum acumulador de esforço; NÃO recebe effortLvl (o
+  // detector desconhece o vocabulário Explosivo/Rápido/Pesado/etc. e
+  // classifica presença por densidade temporal — PRESENCE_BANDS próprias).
+  //
+  // Exposto no return final como:
+  //   global.fundamentalsReport   — relatório sobre o trecho processado
+  //                                  (equivalente a getReport() sem range)
+  //   global.fundamentalsDetector — a instância viva, para o consumidor
+  //                                  emitir getReport({startSec, endSec})
+  //                                  sob demanda em sub-recortes.
   const fundamentalsDetector = new FundamentalsDetector({ fps });
 
   // INSERIR APÓS:
@@ -3650,13 +3657,15 @@ function detectLinear(
       const effortLvl = matchedLevel?.name;
 
       // Snapshot para o fundamentalsDetector — reusa vx/vy/vz/speed já
-      // computados na l.~3316 e effortLvl acabado de resolver. Zero
-      // recomputação. Segmentos fora do vocabulário do detector (sub-
-      // segmentos Pesado: shoulder_left, forearm_left, forelegs_*) são
-      // ignorados silenciosamente por _pushBuffer — gravar todos é seguro.
+      // computados na l.~3316. Zero recomputação. Segmentos fora do
+      // vocabulário do detector (sub-segmentos Pesado: shoulder_left,
+      // forearm_left, forelegs_*) são ignorados silenciosamente por
+      // _pushBuffer — gravar todos é seguro. effortLevel NÃO é mais
+      // injetado: o detector é agora autônomo do vocabulário de esforço
+      // (Explosivo/Rápido/Pesado/Fluidos/Leves/Minimalista) e classifica
+      // fundamentos por densidade temporal (PRESENCE_BANDS próprias).
       _fundamentalsFrameSnapshot.segments[seg] = {
-        vx, vy, vz, speed,
-        effortLevel: effortLvl ?? null
+        vx, vy, vz, speed
       };
 
       // ── ACUMULAÇÃO POR REGIME CINEMÁTICO DO CORE ───────────────────────────
@@ -6826,10 +6835,17 @@ function detectLinear(
         return result;
       })(),
       // ── FUNDAMENTOS DE MOVIMENTO (pipeline paralelo, ver fundamentalsDetector.js) ──
-      // Objeto retornado por FundamentalsDetector.getSummary():
-      // { meta, events: {...×6 fundamentos}, durationSec: {...×6}, fundamentals[], bands[] }
+      // Duas exposições complementares:
+      //  - fundamentalsReport   : snapshot equivalente a getReport() sobre TODO
+      //                           o trecho processado (o range do usuário na
+      //                           timeline principal). Formato:
+      //                           { meta, byFundamental, fundamentals[], presenceBands[] }
+      //  - fundamentalsDetector : a instância viva, para o consumidor pedir
+      //                           relatórios de sub-ranges via
+      //                           getReport({ startSec, endSec }) sem reprocessar.
       // Consumido por renderFundamentalsChart(explosionData, 'fundamentalsChart').
-      fundamentalsSummary: fundamentalsDetector.getSummary()
+      fundamentalsReport: fundamentalsDetector.getReport(),
+      fundamentalsDetector: fundamentalsDetector
     },
     postureAnalysis,
     intensitySeries, 

@@ -1,39 +1,70 @@
 // ============================================================================
-// fundamentalsDetector.js — DETECTOR AUTÔNOMO DE FUNDAMENTOS DE MOVIMENTO
+// fundamentalsDetector.js — SISTEMA AUTÔNOMO DE DETECÇÃO DE FUNDAMENTOS
 // ============================================================================
-// Pipeline PARALELO e DESACOPLADO do explosionCalculator.js. Consome os mesmos
-// samples cinemáticos frame-a-frame, mas NÃO recomputa esforço nem forma. A
-// faixa de esforço ativa (Explosivo/Rápido/Pesado/Fluidos/Leves/Minimalista) é
-// recebida como CONTEXTO por segmento e usada apenas para cross-tabulação.
+// Pipeline INDEPENDENTE do sistema de esforços (explosionCalculator.js,
+// effortFeedback.js, overlapSeries.js). Consome apenas samples cinemáticos
+// frame-a-frame (vx, vy, vz, speed opcional, timestamp) e produz, dentro de um
+// range temporal [startSec, endSec] definido pelo usuário, a detecção e a
+// CLASSIFICAÇÃO POR DENSIDADE TEMPORAL de seis fundamentos:
 //
-// SEIS FUNDAMENTOS:
 //   • pulsos      — micro-oscilação rítmica periódica (autocorrelação da speed)
-//   • balancos    — swing com 1..2 inversões direcionais em janela ~0.5s (eixo dominante)
+//   • balancos    — swing com 1..2 inversões direcionais (eixo dominante)
 //   • circulares  — trajetória curvilínea fechada (ZCR ≥ 2, axisRatio ≥ 0.60)
-//   • ondulacoes  — wave/sinuoso (ZCR ≥ 2, axisRatio < 0.60, sinuosidade axial)
+//   • ondulacoes  — wave/sinuoso (ZCR ≥ 2, axisRatio < 0.60)
 //   • isolacoes   — divergência direcional do segmento vs. pai-anatômico
-//   • caminhadas  — hips+torso translacionam colinearmente e pernas alternam
+//   • caminhadas  — hips+torso translacionam colinearmente com alternância bilateral
 //
 // EXCLUSIVIDADE:
 //   circulares/ondulacoes/balancos são MUTUAMENTE EXCLUSIVOS por frame
 //   (resolvidos por um único classificador de forma). pulsos, isolacoes e
 //   caminhadas são ORTOGONAIS — podem coexistir com a forma no mesmo frame.
 //
+// LIMIARES PRÓPRIOS:
+//   Toda a parametrização (janelas, velocidades mínimas, ZCR, ACF, densidade
+//   de presença) vive em DEFAULTS abaixo e é substituível via `params`. NÃO
+//   há dependência de limiares, vocabulário ou saídas de qualquer módulo do
+//   pipeline de esforços — este detector desconhece Explosivo/Rápido/etc.
+//
+// FAIXAS DE CLASSIFICAÇÃO (PRESENCE_BANDS):
+//   Cada fundamento é classificado, DENTRO DO RANGE selecionado, pela sua
+//   densidade temporal (fração do range em que ele está ativo):
+//     dominante  ≥ 50%   frequente ≥ 25%   ocasional  ≥ 10%
+//     esporádico ≥  2%   ausente    <  2%
+//   Essas faixas são propriedade do detector, não do sistema de esforços.
+//
+// RANGE TEMPORAL:
+//   `getReport({ startSec, endSec })` filtra a timeline interna e recompõe os
+//   contadores APENAS sobre esse intervalo. Sem parâmetros, o range é o vídeo
+//   inteiro processado. Chamadas repetidas com ranges diferentes são
+//   determinísticas — a timeline é preservada até `reset()`.
+//
 // PRESERVAÇÃO:
 //   Este módulo NÃO grava em segments[seg].motionShapeCounts, effortCounts,
 //   fluidCounts, heavyShapeCounts, lightShapeCounts, rapidShapeCounts,
-//   impactCounts, motorIntentProfile, overlapRaw. Buffers próprios.
+//   impactCounts, motorIntentProfile, overlapRaw. Buffers e timeline próprios.
 // ============================================================================
 
 // ---- Constantes públicas ---------------------------------------------------
 
-export const BANDS = Object.freeze([
-  'Explosivo', 'Rápido', 'Pesado', 'Fluidos', 'Leves', 'Minimalista'
-]);
-
 export const FUNDAMENTALS = Object.freeze([
   'pulsos', 'balancos', 'circulares', 'ondulacoes', 'isolacoes', 'caminhadas'
 ]);
+
+// Faixas de presença — classificação intrínseca ao detector, baseada na
+// densidade temporal do fundamento dentro do range. Ordem: min DESC.
+export const PRESENCE_BANDS = Object.freeze([
+  Object.freeze({ id: 'dominante',  min: 0.50, rotulo: 'dominante'  }),
+  Object.freeze({ id: 'frequente',  min: 0.25, rotulo: 'frequente'  }),
+  Object.freeze({ id: 'ocasional',  min: 0.10, rotulo: 'ocasional'  }),
+  Object.freeze({ id: 'esporadico', min: 0.02, rotulo: 'esporádico' }),
+  Object.freeze({ id: 'ausente',    min: 0.00, rotulo: 'ausente'    })
+]);
+
+export function classifyPresence(densidade) {
+  const d = Number(densidade);
+  if (!Number.isFinite(d) || d <= 0) return PRESENCE_BANDS[PRESENCE_BANDS.length - 1];
+  return PRESENCE_BANDS.find(f => d >= f.min) ?? PRESENCE_BANDS[PRESENCE_BANDS.length - 1];
+}
 
 // Segmentos aceitos e seu pai-anatômico (para isolação). Fonte: mesma
 // convenção adotada em motionGuards.js e explosionCalculator.js.
@@ -62,40 +93,45 @@ const DEFAULTS = Object.freeze({
   pulseMinHz:      1.5,
   pulseMaxHz:      5.0,
   pulseMinAcf:     0.35,
-  pulseAmpMod:     0.30,   // (max-min)/max mínima — descarta sinal quase-constante
+  pulseAmpMod:     0.30,
   pulseMinMeanSpd: 0.03,
 
   // balancos — ZCR baixo, eixo dominante
   swingWinSec:     0.5,
   swingMinSpeed:   0.08,
-  swingDominance:  0.55,   // um eixo responde por ≥55% da massa vetorial
+  swingDominance:  0.55,
 
   // circulares — ZCR ≥ 2, X≈Y
   circleWinSec:    0.6,
   circleMinSpeed:  0.05,
   circleAxisMin:   0.60,
-  circleSustain:   0.55,   // finalSpeed / peakSpeed
+  circleSustain:   0.55,
 
   // ondulacoes — ZCR ≥ 2, eixo assimétrico
   waveWinSec:      0.55,
   waveMinSpeed:    0.05,
   waveAxisMin:     0.15,
-  waveAxisMax:     0.60,   // acima disso é circular (mutex)
+  waveAxisMax:     0.60,
 
   // isolacoes — divergência vs. pai
   isoWinSec:       0.30,
-  isoCosMax:       0.85,   // cos(seg, pai) ≥ 0.85 = colinear (não isolado)
+  isoCosMax:       0.85,
   isoMinSpeed:     0.05,
 
   // caminhadas — coerência hips↔torso + alternância bilateral
   walkWinSec:      0.8,
   walkMinHipSpeed: 0.02,
-  walkMaxHipSpeed: 0.30,   // acima disso é corrida/chassé (já capturado por translationRapid)
-  walkCosMin:      0.75,   // hips e torso quase colineares
-  walkLegPhaseMin: 0.35,   // "anti-correlação" mínima entre pernas (sinal oposto)
+  walkMaxHipSpeed: 0.30,
+  walkCosMin:      0.75,
+  walkLegPhaseMin: 0.35,
 
   // cooldown por fundamento (evita contar um mesmo gesto contínuo como N eventos)
-  cooldownSec:     0.30
+  cooldownSec:     0.30,
+
+  // piso de densidade para considerar um fundamento presente no range.
+  // Densidades abaixo disto são reportadas como 'ausente' independentemente
+  // de haver eventos isolados esporádicos. Espelha PRESENCE_BANDS.
+  presenceFloor:   0.02
 });
 
 // ---- Utilitários -----------------------------------------------------------
@@ -110,7 +146,6 @@ function sliceByWindow(buf, windowFrames) {
   return buf.length <= windowFrames ? buf.slice() : buf.slice(-windowFrames);
 }
 
-// Zero-crossing count sobre um vetor 1D (número de mudanças de sinal).
 function zcr(signal) {
   let z = 0;
   for (let i = 1; i < signal.length; i++) {
@@ -121,7 +156,6 @@ function zcr(signal) {
   return z;
 }
 
-// Cosseno entre dois vetores 3D. Retorna 0 quando um deles é degenerado.
 function cosBetween(a, b) {
   const na = Math.hypot(a[0], a[1], a[2]);
   const nb = Math.hypot(b[0], b[1], b[2]);
@@ -129,7 +163,6 @@ function cosBetween(a, b) {
   return (a[0]*b[0] + a[1]*b[1] + a[2]*b[2]) / (na * nb);
 }
 
-// Vetor médio de velocidade de uma janela — mesma direção usada pelos guards.
 function avgVel(slice) {
   if (!slice.length) return [0, 0, 0];
   let sx = 0, sy = 0, sz = 0;
@@ -137,8 +170,6 @@ function avgVel(slice) {
   return [sx / slice.length, sy / slice.length, sz / slice.length];
 }
 
-// Autocorrelação normalizada até maxLag inclusive. Retorna 0 quando o sinal
-// tem variância desprezível (linha reta) — evita divisão por zero.
 function autocorrelation(signal, maxLag) {
   const N = signal.length;
   const mean = signal.reduce((a, b) => a + b, 0) / N;
@@ -173,7 +204,6 @@ function detectPulse(speedBuf, fps, p) {
   if (maxLag <= minLag) return false;
 
   const acf = autocorrelation(slice, maxLag);
-  // Pico local acima do piso, ignorando o zero-lag (que sempre vale 1)
   let peak = 0;
   for (let l = minLag; l <= maxLag; l++) {
     const isLocal = acf[l] > acf[l - 1] && (l === maxLag || acf[l] > acf[l + 1]);
@@ -191,11 +221,9 @@ function classifyShape(velBuf, fps, p) {
   const winW = secToFrames(p.waveWinSec, fps);
   const winB = secToFrames(p.swingWinSec, fps);
 
-  // Precisamos do maior buffer para todos os testes de forma.
   const maxWin = Math.max(winC, winW, winB);
   if (velBuf.length < maxWin) return null;
 
-  // Fatia comum: a maior janela — cada teste re-fatia para sua janela específica.
   const sC = sliceByWindow(velBuf, winC);
   const sW = sliceByWindow(velBuf, winW);
   const sB = sliceByWindow(velBuf, winB);
@@ -244,8 +272,6 @@ function classifyShape(velBuf, fps, p) {
       const zx = zcr(sB.map(f => n(f.vx)));
       const zy = zcr(sB.map(f => n(f.vy)));
       const totalZ = zx + zy;
-      // Balanço = 1..2 inversões (meio ciclo ou ciclo completo). ZCR ≥ 3 seria
-      // vibração/wave — capturada acima como ondulação.
       if (totalZ >= 1 && totalZ <= 2) {
         const absVx = sB.reduce((s, f) => s + Math.abs(n(f.vx)), 0);
         const absVy = sB.reduce((s, f) => s + Math.abs(n(f.vy)), 0);
@@ -265,16 +291,11 @@ function detectIsolation(segBuf, parentBuf, fps, p) {
   const meanSp = sSeg.reduce((s, f) => s + (n(f.speed) || Math.hypot(n(f.vx), n(f.vy), n(f.vz))), 0) / sSeg.length;
   if (meanSp < p.isoMinSpeed) return false;
 
-  // Se não há pai (hips), qualquer movimento do próprio segmento é "isolado
-  // por definição" (não há referência global para negar). Registramos ainda
-  // assim como ocorrência — hips é frequentemente a fonte de isolação em
-  // popping/boogaloo.
   if (!parentBuf || parentBuf.length < win) return true;
 
   const sPar = sliceByWindow(parentBuf, win);
   const parSpeed = sPar.reduce((s, f) => s + (n(f.speed) || Math.hypot(n(f.vx), n(f.vy), n(f.vz))), 0) / sPar.length;
 
-  // Pai quase parado → segmento é claramente isolado.
   if (parSpeed < p.isoMinSpeed * 0.5) return true;
 
   const cos = cosBetween(avgVel(sSeg), avgVel(sPar));
@@ -294,17 +315,11 @@ function detectWalk(hipsBuf, torsoBuf, legLeftBuf, legRightBuf, fps, p) {
 
   const hipMean = sHip.reduce((s, f) => s + (n(f.speed) || Math.hypot(n(f.vx), n(f.vy), n(f.vz))), 0) / sHip.length;
 
-  // Fora da faixa de velocidade típica de caminhada (parado ou correndo).
   if (hipMean < p.walkMinHipSpeed || hipMean > p.walkMaxHipSpeed) return false;
 
-  // Coerência de translação hips↔torso: corpo desloca em bloco.
   const cos = cosBetween(avgVel(sHip), avgVel(sTor));
   if (cos < p.walkCosMin) return false;
 
-  // Alternância bilateral das pernas: correlação de vy DEVE ser negativa
-  // (uma sobe enquanto a outra desce). Sem descontar o hip primeiro, o
-  // deslocamento global do quadril aparece em ambas as pernas com o mesmo
-  // sinal e mascara a alternância — subtraímos vy_hip de cada perna.
   const hipVy = sHip.map(f => n(f.vy));
   const llRel = sLL.map((f, i) => n(f.vy) - (hipVy[i] ?? 0));
   const lrRel = sLR.map((f, i) => n(f.vy) - (hipVy[i] ?? 0));
@@ -318,22 +333,21 @@ function detectWalk(hipsBuf, torsoBuf, legLeftBuf, legRightBuf, fps, p) {
   const denom = Math.sqrt(dL * dR);
   if (denom < 1e-9) return false;
   const corr = num / denom;
-  // Anti-correlação: corr ≤ -phaseMin (queremos negativo com magnitude ≥ limiar).
   return corr <= -p.walkLegPhaseMin;
 }
 
-// ---- Classe: buffers + acumuladores ---------------------------------------
+// ---- Classe: buffers + timeline + relatório por range ---------------------
 
 /**
  * FundamentalsDetector
  *
- * Uso típico (por frame do vídeo):
+ * Uso típico:
  *   const det = new FundamentalsDetector({ fps: 30 });
  *   for (const frame of frames) {
  *     det.processFrame({
- *       timestamp: frame.t,           // segundos
+ *       timestamp: frame.t,      // segundos (mesma escala usada no range)
  *       segments: {
- *         head:       { vx, vy, vz, speed, dt, effortLevel },
+ *         head:       { vx, vy, vz, speed? },
  *         torso:      { ... },
  *         hips:       { ... },
  *         arms_left:  { ... },
@@ -343,10 +357,12 @@ function detectWalk(hipsBuf, torsoBuf, legLeftBuf, legRightBuf, fps, p) {
  *       }
  *     });
  *   }
- *   const report = det.getSummary();
+ *   const total   = det.getReport();                          // vídeo inteiro
+ *   const trecho  = det.getReport({ startSec: 4, endSec: 8 }); // sub-range
  *
- * effortLevel por segmento é INFORMADO pelo caller (produzido pelo pipeline
- * pré-estabelecido). Este módulo não recalcula esforço.
+ * Este módulo NÃO consome effortLevel nem qualquer saída do sistema de
+ * esforços. Chaves extras nos samples (como effortLevel) são silenciosamente
+ * descartadas para compatibilidade de chamada.
  */
 export class FundamentalsDetector {
   constructor({ fps = 30, params = {} } = {}) {
@@ -356,18 +372,22 @@ export class FundamentalsDetector {
     this.bufferFrames = secToFrames(this.params.bufferSec, fps);
     this.cooldownFrames = secToFrames(this.params.cooldownSec, fps);
 
-    // Buffers por segmento — cada entry: { vx, vy, vz, speed, effortLevel }
+    // Buffers cinemáticos por segmento — cada entry: { vx, vy, vz, speed }.
+    // effortLevel NÃO é retido: o detector desconhece o vocabulário de esforço.
     this.buffers = Object.fromEntries(SEGMENTS.map(s => [s, []]));
 
-    // Contadores: eventos (com cooldown) e frames ativos (duração bruta)
-    this.events = this._emptyCounters();
-    this.activeFrames = this._emptyCounters();
+    // Timeline: única fonte de verdade. Uma entrada por frame processado.
+    //   { t: number, active: { fund: Set<seg> }, fired: { fund: Set<seg> } }
+    // active = fundamentos ativos naquele frame (contam para duração/densidade)
+    // fired  = eventos disparados naquele frame (respeitam cooldown)
+    // Caminhada usa segmento nominal 'hips' (âncora da locomoção corporal).
+    this.timeline = [];
 
-    // Cooldown por (fundamento, segmento) — frame do último disparo
+    // Cooldown por (fundamento, chave). Para 'caminhadas', chave é '__body'
+    // (evento corporal único); demais fundamentos usam o próprio segmento.
     this.lastFire = {};
     for (const f of FUNDAMENTALS) {
       this.lastFire[f] = Object.fromEntries(SEGMENTS.map(s => [s, -Infinity]));
-      // caminhadas é evento corporal, chave especial '__body'
       this.lastFire[f].__body = -Infinity;
     }
 
@@ -376,26 +396,18 @@ export class FundamentalsDetector {
     this.lastTs = null;
   }
 
-  _emptyCounters() {
-    // Estrutura { fundamento: { total, byBand: {...}, bySegment: {...} } }
+  _emptyActive() {
     const out = {};
-    for (const f of FUNDAMENTALS) {
-      out[f] = {
-        total: 0,
-        byBand: Object.fromEntries(BANDS.map(b => [b, 0])),
-        bySegment: Object.fromEntries(SEGMENTS.map(s => [s, 0]))
-      };
-    }
+    for (const f of FUNDAMENTALS) out[f] = new Set();
     return out;
   }
 
   _pushBuffer(seg, sample) {
     const buf = this.buffers[seg];
-    if (!buf) return; // segmento fora do vocabulário — ignorado silenciosamente
+    if (!buf) return;
     buf.push({
       vx: n(sample.vx), vy: n(sample.vy), vz: n(sample.vz),
-      speed: n(sample.speed) || Math.hypot(n(sample.vx), n(sample.vy), n(sample.vz)),
-      effortLevel: sample.effortLevel ?? null
+      speed: n(sample.speed) || Math.hypot(n(sample.vx), n(sample.vy), n(sample.vz))
     });
     if (buf.length > this.bufferFrames) buf.splice(0, buf.length - this.bufferFrames);
   }
@@ -404,18 +416,11 @@ export class FundamentalsDetector {
     return this.buffers[seg].map(f => f.speed);
   }
 
-  _tally(fundamento, seg, band, cooldownKey = seg) {
-    // Frame ativo — sempre incrementa (medida de duração)
-    this.activeFrames[fundamento].total++;
-    this.activeFrames[fundamento].bySegment[seg]++;
-    if (BANDS.includes(band)) this.activeFrames[fundamento].byBand[band]++;
-
-    // Evento — com cooldown (medida de ocorrência discreta)
+  _mark(frameEntry, fundamento, seg, cooldownKey = seg) {
+    frameEntry.active[fundamento].add(seg);
     const last = this.lastFire[fundamento][cooldownKey];
     if (this.frameIndex - last >= this.cooldownFrames) {
-      this.events[fundamento].total++;
-      this.events[fundamento].bySegment[seg]++;
-      if (BANDS.includes(band)) this.events[fundamento].byBand[band]++;
+      frameEntry.fired[fundamento].add(seg);
       this.lastFire[fundamento][cooldownKey] = this.frameIndex;
     }
   }
@@ -423,26 +428,25 @@ export class FundamentalsDetector {
   processFrame({ timestamp, segments }) {
     if (!segments || typeof segments !== 'object') return;
 
-    // Atualiza buffers para todos os segmentos informados
     for (const seg of SEGMENTS) {
       if (segments[seg]) this._pushBuffer(seg, segments[seg]);
     }
 
-    // Faixa por segmento — snapshot deste frame
-    const bandOf = seg => segments[seg]?.effortLevel ?? null;
+    const t = Number.isFinite(timestamp) ? Number(timestamp) : this.frameIndex / this.fps;
+    const entry = { t, active: this._emptyActive(), fired: this._emptyActive() };
 
     // ── FORMA (mutex: circulares × ondulacoes × balancos) ─────────────────
     for (const seg of SEGMENTS) {
       if (!segments[seg]) continue;
       const shape = classifyShape(this.buffers[seg], this.fps, this.params);
-      if (shape) this._tally(shape, seg, bandOf(seg));
+      if (shape) this._mark(entry, shape, seg);
     }
 
     // ── PULSOS (ortogonal à forma) ────────────────────────────────────────
     for (const seg of SEGMENTS) {
       if (!segments[seg]) continue;
       if (detectPulse(this._speedSeries(seg), this.fps, this.params)) {
-        this._tally('pulsos', seg, bandOf(seg));
+        this._mark(entry, 'pulsos', seg);
       }
     }
 
@@ -452,33 +456,20 @@ export class FundamentalsDetector {
       const parent = PARENT_MAP[seg];
       const parentBuf = parent ? this.buffers[parent] : null;
       if (detectIsolation(this.buffers[seg], parentBuf, this.fps, this.params)) {
-        this._tally('isolacoes', seg, bandOf(seg));
+        this._mark(entry, 'isolacoes', seg);
       }
     }
 
-    // ── CAMINHADAS (evento corporal — resolvido uma vez por frame) ────────
+    // ── CAMINHADAS (evento corporal — cooldown único '__body') ────────────
     const walking = detectWalk(
       this.buffers.hips, this.buffers.torso,
       this.buffers.legs_left, this.buffers.legs_right,
       this.fps, this.params
     );
-    if (walking) {
-      // Faixa dominante do frame para caminhada: hips (fonte da translação).
-      const band = bandOf('hips') ?? bandOf('torso');
-      // Segmento nominal: 'hips' (âncora da locomoção)
-      this.activeFrames.caminhadas.total++;
-      this.activeFrames.caminhadas.bySegment.hips++;
-      if (BANDS.includes(band)) this.activeFrames.caminhadas.byBand[band]++;
-      const last = this.lastFire.caminhadas.__body;
-      if (this.frameIndex - last >= this.cooldownFrames) {
-        this.events.caminhadas.total++;
-        this.events.caminhadas.bySegment.hips++;
-        if (BANDS.includes(band)) this.events.caminhadas.byBand[band]++;
-        this.lastFire.caminhadas.__body = this.frameIndex;
-      }
-    }
+    if (walking) this._mark(entry, 'caminhadas', 'hips', '__body');
 
-    // ── Bookkeeping ───────────────────────────────────────────────────────
+    this.timeline.push(entry);
+
     if (this.lastTs !== null && Number.isFinite(timestamp)) {
       this.totalDurationSec += Math.max(0, timestamp - this.lastTs);
     }
@@ -486,19 +477,63 @@ export class FundamentalsDetector {
     this.frameIndex++;
   }
 
-  getSummary() {
-    // Conversão de activeFrames → segundos (proxy de duração), respeitando fps.
-    const secFactor = 1 / this.fps;
-    const durationSec = {};
+  /**
+   * Reconstrói contadores e classificação de presença sobre um range temporal
+   * arbitrário. Determinístico: chamadas repetidas com o mesmo range devolvem
+   * a mesma estrutura. Não modifica estado.
+   */
+  getReport({ startSec, endSec } = {}) {
+    const tl = this.timeline;
+    const hasTs = tl.length > 0;
+    const rangeStart = Number.isFinite(startSec)
+      ? Math.max(startSec, hasTs ? tl[0].t : 0)
+      : (hasTs ? tl[0].t : 0);
+    const rangeEnd = Number.isFinite(endSec)
+      ? Math.min(endSec, hasTs ? tl[tl.length - 1].t : 0)
+      : (hasTs ? tl[tl.length - 1].t : 0);
+
+    const framesInRange = tl.filter(e => e.t >= rangeStart && e.t <= rangeEnd);
+    const nFrames = framesInRange.length;
+    const rangeDurationSec = nFrames / this.fps;
+
+    const activeFrames = {};
+    const events = {};
     for (const f of FUNDAMENTALS) {
-      durationSec[f] = {
-        total: parseFloat((this.activeFrames[f].total * secFactor).toFixed(2)),
-        byBand: Object.fromEntries(
-          BANDS.map(b => [b, parseFloat((this.activeFrames[f].byBand[b] * secFactor).toFixed(2))])
-        ),
-        bySegment: Object.fromEntries(
-          SEGMENTS.map(s => [s, parseFloat((this.activeFrames[f].bySegment[s] * secFactor).toFixed(2))])
-        )
+      activeFrames[f] = { total: 0, bySegment: Object.fromEntries(SEGMENTS.map(s => [s, 0])) };
+      events[f]       = { total: 0, bySegment: Object.fromEntries(SEGMENTS.map(s => [s, 0])) };
+    }
+    for (const e of framesInRange) {
+      for (const f of FUNDAMENTALS) {
+        if (e.active[f].size > 0) activeFrames[f].total++;
+        for (const s of e.active[f]) activeFrames[f].bySegment[s]++;
+        for (const s of e.fired[f]) {
+          events[f].total++;
+          events[f].bySegment[s]++;
+        }
+      }
+    }
+
+    const secFactor = 1 / this.fps;
+    const floor = this.params.presenceFloor;
+    const byFundamental = {};
+    for (const f of FUNDAMENTALS) {
+      const activeSec = activeFrames[f].total * secFactor;
+      const density = rangeDurationSec > 0 ? activeFrames[f].total / nFrames : 0;
+      const band = density < floor
+        ? PRESENCE_BANDS[PRESENCE_BANDS.length - 1]
+        : classifyPresence(density);
+      byFundamental[f] = {
+        events:      events[f].total,
+        activeSec:   parseFloat(activeSec.toFixed(3)),
+        density:     parseFloat(density.toFixed(4)),
+        presence:    band.id,
+        rotulo:      band.rotulo,
+        bySegment: {
+          eventsBySegment:    events[f].bySegment,
+          activeSecBySegment: Object.fromEntries(
+            SEGMENTS.map(s => [s, parseFloat((activeFrames[f].bySegment[s] * secFactor).toFixed(3))])
+          )
+        }
       };
     }
 
@@ -506,22 +541,23 @@ export class FundamentalsDetector {
       meta: Object.freeze({
         fps: this.fps,
         framesProcessed: this.frameIndex,
-        totalDurationSec: parseFloat(this.totalDurationSec.toFixed(3))
+        totalDurationSec: parseFloat(this.totalDurationSec.toFixed(3)),
+        range: Object.freeze({
+          startSec: parseFloat(rangeStart.toFixed(3)),
+          endSec:   parseFloat(rangeEnd.toFixed(3)),
+          frames:   nFrames,
+          durationSec: parseFloat(rangeDurationSec.toFixed(3))
+        })
       }),
-      // events: ocorrências discretas (com cooldown de 300ms)
-      events: this.events,
-      // durationSec: duração acumulada em segundos (frames ativos / fps)
-      durationSec,
-      // Rótulos e faixas — expostos para consumidores que precisem iterar
+      byFundamental: Object.freeze(byFundamental),
       fundamentals: FUNDAMENTALS.slice(),
-      bands: BANDS.slice()
+      presenceBands: PRESENCE_BANDS.map(b => ({ id: b.id, min: b.min, rotulo: b.rotulo }))
     });
   }
 
   reset() {
     for (const s of SEGMENTS) this.buffers[s] = [];
-    this.events = this._emptyCounters();
-    this.activeFrames = this._emptyCounters();
+    this.timeline = [];
     for (const f of FUNDAMENTALS) {
       for (const s of SEGMENTS) this.lastFire[f][s] = -Infinity;
       this.lastFire[f].__body = -Infinity;
@@ -532,10 +568,8 @@ export class FundamentalsDetector {
   }
 }
 
-// Exportação nomeada dos detectores puros — permite reuso em testes ou em
-// outros consumidores sem instanciar a classe.
 export const _internals = Object.freeze({
   detectPulse, classifyShape, detectIsolation, detectWalk,
   autocorrelation, zcr, cosBetween, avgVel, secToFrames, sliceByWindow,
-  PARENT_MAP, SEGMENTS, DEFAULTS
+  PARENT_MAP, SEGMENTS, DEFAULTS, PRESENCE_BANDS, classifyPresence
 });

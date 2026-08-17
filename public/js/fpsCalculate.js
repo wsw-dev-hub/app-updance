@@ -4,7 +4,9 @@ import { renderExplosionChart, renderEffortDoughnut, renderOverlapChart, renderE
          renderPostureEventChart/*, renderIntensityChart */, renderOscillationChart, renderFundamentalsChart } from './explosionChart.js';
 import { mountEffortFeedback } from './effortFeedback.js';   // ← NOVO         
 import { mountExplosionFeedback } from './explosionFeedback.js';   // ← feedback por segmento (par do renderExplosionChart) 
-import { FundamentalsDetector } from './fundamentalsDetector.js';  // ← NOVO: detector de fundamentos        
+// FundamentalsDetector NÃO é importado aqui: a instância vive em
+// explosionCalculator.js e é acessível via explosionData.global.fundamentalsDetector
+// quando algum consumidor deste arquivo precisar emitir getReport() sob demanda.        
 
 // ── OBJETIVO ALMEJADO da coreografia ────────────────────────────────────────
 // Fonte de verdade migrou para o <select id="choreoProfileSelect">: o `value`
@@ -829,9 +831,13 @@ async function processVideo() {
   mountEffortFeedback('effortFeedback', explosionData, resolvePerfilFeedback(objetivoAlvo));
   // ── NOVO: feedback por segmento (mesma fonte do explosionChart) ──
   mountExplosionFeedback('explosionFeedback', explosionData, resolvePerfilFeedback(objetivoAlvo));
-  // Fundamentos por faixa de esforço — consome global.fundamentalsSummary
-  // (populado em explosionCalculator.js via FundamentalsDetector).
-  renderFundamentalsChart(explosionData, 'fundamentalsChart');
+  // Fundamentos por densidade de presença no trecho — consome
+  // global.fundamentalsReport (produzido em explosionCalculator.js via
+  // FundamentalsDetector.getReport()). Sub-ranges dentro do trecho já
+  // processado podem ser plotados chamando renderFundamentalsChart passando
+  // explosionData.global.fundamentalsDetector.getReport({startSec, endSec})
+  // no lugar de explosionData.
+  renderFundamentalsChart(explosionData, 'fundamentalsChart', 'density');
   // Depois dos outros renders:
   renderOscillationChart(explosionData, 'oscillationChart');
   // Gráfico de Intensidade de Movimentos 
