@@ -5,7 +5,10 @@
 // transversais assimétricas.
 
 export class SpatialProxyLayer {
-  constructor({ windowFrames = 60, percentile = 90 } = {}) {
+  // postureThreshold: fronteira operacional do guard de postura (l. 15–20 abaixo).
+  // Default 1.5 = razão altura/largura mínima do tronco para considerar o dançarino
+  // ereto. Substituível pelo consumidor via new SpatialProxyLayer({ postureThreshold: X }).
+  constructor({ windowFrames = 60, percentile = 90, postureThreshold = 1.5 } = {}) {
     this.windowFrames = windowFrames;   // baseline sobre ~2s a 30fps
     this.percentile   = percentile;
     // Buffers circulares de distâncias projetadas normalizadas

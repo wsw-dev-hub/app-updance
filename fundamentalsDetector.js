@@ -65,7 +65,14 @@ export const FUNDAMENTALS = Object.freeze([
 //     wave_propagante  — z_dev_ht + z_dev_th cruzam limiar na mesma janela (via SpatialProxyLayer)
 export const FUNDAMENTAL_SUBTYPES = Object.freeze({
   isolacoes:  Object.freeze(['isol_axial', 'isol_pelvica', 'isol_cefalica']),
-  ondulacoes: Object.freeze(['wave_temporal', 'wave_propagante'])
+  ondulacoes: Object.freeze(['wave_temporal', 'wave_propagante']),
+  // Rodada 5 — pulsos: acentuação de energia vertical relativa do par hierárquico.
+  // Aterrado = predomínio de vyRel > 0 (descida no eixo de imagem UDX);
+  // Suspenso  = predomínio de vyRel < 0 (subida). Ver classifyPulseSign.
+  pulsos:     Object.freeze(['pulso_aterrado', 'pulso_suspenso']),
+  // Rodada 5 — caminhadas: partição ternária de hipMean sobre [walkMin, walkMax].
+  // Fronteiras vivem em DEFAULTS.walkSpeedSlowMax / walkSpeedFastMin.
+  caminhadas: Object.freeze(['walk_lenta', 'walk_moderada', 'walk_rapida'])
 });
 
 // Rótulos legíveis dos subtipos e do novo fundamento — usados por tooltips (Rodada 5).
@@ -75,7 +82,13 @@ export const SUBTYPE_LABELS = Object.freeze({
   isol_cefalica:   'isolação cefálica (cabeça / tronco parado)',
   wave_temporal:   'ondulação temporal (intra-segmento)',
   wave_propagante: 'ondulação propagante (body wave sagital)',
-  linear:          'movimentos lineares'
+  linear:          'movimentos lineares',
+  // Rodada 5
+  pulso_aterrado:  'pulso aterrado (acentuação para baixo)',
+  pulso_suspenso:  'pulso suspenso (acentuação para cima)',
+  walk_lenta:      'caminhada lenta',
+  walk_moderada:   'caminhada moderada',
+  walk_rapida:     'caminhada rápida'
 });
 
 // Faixas de presença — classificação intrínseca ao detector, baseada na
@@ -226,7 +239,13 @@ const DEFAULTS = Object.freeze({
   walkMaxHipSpeed: 0.30,
   walkCosMin:      0.75,
   walkLegPhaseMin: 0.35,
-
+  // Rodada 5 — partição ternária da velocidade média do quadril (subtipos).
+  // Fronteiras redondas cobrindo simetricamente a faixa [walkMin, walkMax]:
+  //   lenta     ∈ [walkMinHipSpeed, walkSpeedSlowMax)
+  //   moderada  ∈ [walkSpeedSlowMax, walkSpeedFastMin)
+  //   rápida    ∈ [walkSpeedFastMin, walkMaxHipSpeed]
+  walkSpeedSlowMax: 0.10,
+  walkSpeedFastMin: 0.20,
   // guard de postura (Rodada 4): pula frame quando proxies indicam corpo horizontal.
   // Threshold ereto vive em SpatialProxyLayer.postureThreshold (default 1.5).
   // postureGuardEnabled=true faz processFrame consumir posture_vertical dos proxies;
@@ -366,12 +385,20 @@ function detectPulseRelative(segBuf, parentSlice, fps, p) {
   if (peak < p.pulseMinAcf) return null;
 
   // Métricas para tooltip
+    // Métricas para tooltip + classificação de acentuação (Rodada 5).
+  // classifyPulseSign opera sobre a MESMA série vyRel usada pela ACF, garantindo
+  // coerência entre o pulso detectado e o subtipo reportado. shareDown/shareUp
+  // são expostos para tooltip percentual downstream.
+  const sign = classifyPulseSign(vyRel);
   return {
+    subtipo: sign.subtipo,
     metricas: {
       acfPeak: peak,
       hzEstimated: peakLag > 0 ? fps / peakLag : 0,
       meanAmp: meanAbs,
-      ampMod
+      ampMod,
+      shareDown: sign.shareDown,
+      shareUp:   sign.shareUp
     }
   };
 }
@@ -603,11 +630,45 @@ function detectWavePropagante(proxyHist, fps, p) {
   return { metricas: { htMax, thMax, confHt, confTh, windowFrames: win } };
 }
 
+// Rodada 5 — classifica a acentuação de energia do pulso a partir da série
+// vy_rel signed. Base = ∫ vyRel² sobre amostras positivas vs negativas.
+// Convenção UDX (compartilhada com spatialProxyLayer/kalman6D):
+//   vyRel > 0  ↔  descida no eixo de imagem  → pulso_aterrado
+//   vyRel < 0  ↔  subida                     → pulso_suspenso
+// Empate exato ou série vazia → default 'pulso_aterrado' (sem viés semântico
+// além do fallback determinístico exigido pela timeline).
+function classifyPulseSign(vyRel) {
+  let energyUp = 0, energyDown = 0;
+  for (const v of vyRel) {
+    const e = v * v;
+    if (v > 0)      energyDown += e;
+    else if (v < 0) energyUp   += e;
+  }
+  const total = energyUp + energyDown;
+  if (total < 1e-12) {
+    return { subtipo: 'pulso_aterrado', shareDown: 0.5, shareUp: 0.5 };
+  }
+  const shareDown = energyDown / total;
+  const shareUp   = energyUp   / total;
+  return {
+    subtipo: shareDown >= shareUp ? 'pulso_aterrado' : 'pulso_suspenso',
+    shareDown, shareUp
+  };
+}
+
+// Rodada 5 — partição ternária da caminhada por hipMean, usando fronteiras
+// declarativas de p.walkSpeedSlowMax / p.walkSpeedFastMin (ver DEFAULTS).
+function classifyWalkSpeed(hipMean, p) {
+  if (hipMean < p.walkSpeedSlowMax) return 'walk_lenta';
+  if (hipMean < p.walkSpeedFastMin) return 'walk_moderada';
+  return 'walk_rapida';
+}
+
 function detectWalk(hipsBuf, torsoBuf, legLeftBuf, legRightBuf, fps, p) {
   const win = secToFrames(p.walkWinSec, fps);
-  if (!hipsBuf || !torsoBuf || !legLeftBuf || !legRightBuf) return false;
-  if (hipsBuf.length < win || torsoBuf.length < win) return false;
-  if (legLeftBuf.length < win || legRightBuf.length < win) return false;
+  if (!hipsBuf || !torsoBuf || !legLeftBuf || !legRightBuf) return null;
+  if (hipsBuf.length < win || torsoBuf.length < win) return null;
+  if (legLeftBuf.length < win || legRightBuf.length < win) return null;
 
   const sHip = sliceByWindow(hipsBuf, win);
   const sTor = sliceByWindow(torsoBuf, win);
@@ -616,10 +677,10 @@ function detectWalk(hipsBuf, torsoBuf, legLeftBuf, legRightBuf, fps, p) {
 
   const hipMean = sHip.reduce((s, f) => s + (n(f.speed) || Math.hypot(n(f.vx), n(f.vy), n(f.vz))), 0) / sHip.length;
 
-  if (hipMean < p.walkMinHipSpeed || hipMean > p.walkMaxHipSpeed) return false;
+  if (hipMean < p.walkMinHipSpeed || hipMean > p.walkMaxHipSpeed) return null;
 
   const cos = cosBetween(avgVel(sHip), avgVel(sTor));
-  if (cos < p.walkCosMin) return false;
+  if (cos < p.walkCosMin) return null;
 
   const hipVy = sHip.map(f => n(f.vy));
   const llRel = sLL.map((f, i) => n(f.vy) - (hipVy[i] ?? 0));
@@ -632,9 +693,15 @@ function detectWalk(hipsBuf, torsoBuf, legLeftBuf, legRightBuf, fps, p) {
     num += a * b; dL += a * a; dR += b * b;
   }
   const denom = Math.sqrt(dL * dR);
-  if (denom < 1e-9) return false;
+  if (denom < 1e-9) return null;
   const corr = num / denom;
-  return corr <= -p.walkLegPhaseMin;
+  if (corr > -p.walkLegPhaseMin) return null;
+
+  // Rodada 5 — subtipo por velocidade média do quadril (partição ternária).
+  return {
+    subtipo: classifyWalkSpeed(hipMean, p),
+    metricas: { hipMean, cos, legPhaseCorr: corr }
+  };
 }
 
 // ---- Classe: buffers + timeline + relatório por range ---------------------
@@ -734,19 +801,37 @@ export class FundamentalsDetector {
     return this.buffers[seg].map(f => f.speed);
   }
 
-  _mark(frameEntry, fundamento, seg, cooldownKey = seg) {
+  /*_mark(frameEntry, fundamento, seg, cooldownKey = seg) {
     frameEntry.active[fundamento].add(seg);
     const last = this.lastFire[fundamento][cooldownKey];
     if (this.frameIndex - last >= this.cooldownFrames) {
       frameEntry.fired[fundamento].add(seg);
       this.lastFire[fundamento][cooldownKey] = this.frameIndex;
     }
+  }*/
+
+  // Rodada 5: parâmetro opcional 'metricas' captura tooltip data em entry.metricas.
+  // Backward-compat: chamadas sem o parâmetro continuam funcionando.
+  _mark(frameEntry, fundamento, seg, cooldownKey = seg, metricas = null) {
+    frameEntry.active[fundamento].add(seg);
+    const last = this.lastFire[fundamento][cooldownKey];
+    if (this.frameIndex - last >= this.cooldownFrames) {
+      frameEntry.fired[fundamento].add(seg);
+      this.lastFire[fundamento][cooldownKey] = this.frameIndex;
+    }
+    if (metricas) {
+      if (!frameEntry.metricas.byFundamento[fundamento]) {
+        frameEntry.metricas.byFundamento[fundamento] = {};
+      }
+      frameEntry.metricas.byFundamento[fundamento][seg] = metricas;
+    }
   }
 
   // Rodada 4: marca aggregate + subtype. Cooldown é sempre AGREGADO pelo
   // fundamento raiz (decisão 5): se aggregate já disparou dentro do cooldown,
   // subtype também não dispara (mas ambos entram em active).
-  _markSub(frameEntry, fundamentoRaiz, subtype, seg, cooldownKey = seg) {
+  // Rodada 5: captura de métricas em entry.metricas.bySubtipo (para tooltip).
+  _markSub(frameEntry, fundamentoRaiz, subtype, seg, cooldownKey = seg, metricas = null) {
     // Aggregate active
     frameEntry.active[fundamentoRaiz].add(seg);
     // Subtype active
@@ -757,6 +842,12 @@ export class FundamentalsDetector {
       frameEntry.fired[fundamentoRaiz].add(seg);
       if (frameEntry.firedSub[subtype]) frameEntry.firedSub[subtype].add(seg);
       this.lastFire[fundamentoRaiz][cooldownKey] = this.frameIndex;
+    }
+    if (metricas) {
+      if (!frameEntry.metricas.bySubtipo[subtype]) {
+        frameEntry.metricas.bySubtipo[subtype] = {};
+      }
+      frameEntry.metricas.bySubtipo[subtype][seg] = metricas;
     }
   }
 
@@ -803,6 +894,7 @@ export class FundamentalsDetector {
         fired:  this._emptyActive(),
         activeSub: this._emptyActiveSub(),
         firedSub:  this._emptyActiveSub(),
+        metricas:  { byFundamento: {}, bySubtipo: {} },   // Rodada 5
         skipped: true
       };
       this.timeline.push(skippedEntry);
@@ -814,12 +906,13 @@ export class FundamentalsDetector {
       return;
     }
 
-    const entry = {
+        const entry = {
       t,
       active: this._emptyActive(),
       fired:  this._emptyActive(),
       activeSub: this._emptyActiveSub(),
       firedSub:  this._emptyActiveSub(),
+      metricas:  { byFundamento: {}, bySubtipo: {} },   // Rodada 5
       skipped: false
     };
 
@@ -830,14 +923,17 @@ export class FundamentalsDetector {
       const shape = classifyShape(this.buffers[seg], seg, this.fps, this.params);
       if (!shape) continue;
       if (shape.subtipo) {
-        // Cooldown agregado ('__body') para fundamentos com subtipos (decisão 5)
-        this._markSub(entry, shape.tipo, shape.subtipo, seg, '__body');  // ← DEPOIS
+        this._markSub(entry, shape.tipo, shape.subtipo, seg, '__body', shape.metricas);
       } else {
-        this._mark(entry, shape.tipo, seg);
+        this._mark(entry, shape.tipo, seg, seg, shape.metricas);
       }
     }
 
-    // ── PULSOS (vy relativa via PULSE_PAIRS) ──────────────────────────────
+        // ── PULSOS (vy relativa via PULSE_PAIRS) ──────────────────────────────
+    // Rodada 5: cada par que dispara reporta subtipo (aterrado|suspenso) via
+    // classifyPulseSign na mesma série vyRel usada pela ACF. Cooldown '__body'
+    // agregado (decisão 5): um único evento de pulso por janela de cooldown,
+    // independentemente de par ou subtipo — mas ambos entram em active/activeSub.
     const pulseWin = secToFrames(this.params.pulseWinSec, this.fps);
     for (const pair of PULSE_PAIRS) {
       const segBuf = this.buffers[pair.seg];
@@ -845,7 +941,7 @@ export class FundamentalsDetector {
       const parentSlice = buildPulseParentSlice(pair, this.buffers, pulseWin);
       if (!parentSlice) continue;
       const res = detectPulseRelative(segBuf, parentSlice, this.fps, this.params);
-      if (res) this._mark(entry, 'pulsos', pair.seg, '__body');          // ← DEPOIS
+      if (res) this._markSub(entry, 'pulsos', res.subtipo, pair.seg, '__body');
     }
 
     // ── ISOLAÇÕES AXIAIS (3 subtipos, trio head/torso/hips) ───────────────
@@ -858,7 +954,7 @@ export class FundamentalsDetector {
           sub === 'isol_cefalica' ? 'head' :
           sub === 'isol_pelvica'  ? 'hips' :
                                     'torso';
-        this._markSub(entry, 'isolacoes', sub, seg, '__body');           // ← DEPOIS
+          this._markSub(entry, 'isolacoes', sub, seg, '__body', isoAxial.metricas);
       }
     }
 
@@ -867,16 +963,18 @@ export class FundamentalsDetector {
     // segmento sintético '__body' (a onda é corporal, não segmentada).
     const waveProp = detectWavePropagante(this.proxyHistory, this.fps, this.params);
     if (waveProp) {
-      this._markSub(entry, 'ondulacoes', 'wave_propagante', '__body', '__body');
+      this._markSub(entry, 'ondulacoes', 'wave_propagante', '__body', '__body', waveProp.metricas);
     }
 
     // ── CAMINHADAS (evento corporal — cooldown único '__body') ────────────
-    const walking = detectWalk(
+    // Rodada 5: detectWalk agora devolve { subtipo, metricas } | null.
+    // Segmento nominal 'hips' (âncora da locomoção) — subtipo classifica velocidade.
+    const walkRes = detectWalk(
       this.buffers.hips, this.buffers.torso,
       this.buffers.legs_left, this.buffers.legs_right,
       this.fps, this.params
     );
-    if (walking) this._mark(entry, 'caminhadas', 'hips', '__body');
+    if (walkRes) this._markSub(entry, 'caminhadas', walkRes.subtipo, 'hips', '__body');
 
     this.timeline.push(entry);
 
@@ -892,6 +990,14 @@ export class FundamentalsDetector {
    * arbitrário. Determinístico: chamadas repetidas com o mesmo range devolvem
    * a mesma estrutura. Não modifica estado.
    */
+    /**
+   * Rodada 5: relatório reescrito com:
+   *   • Filtro de frames com skipped:true (posture guard) do denominador de densidade
+   *   • Breakdown por subtipos para isolacoes (3) e ondulacoes (2)
+   *   • Exclusão de arms/legs globais em bySegment (SEGS_EXCLUDE_FROM_DENSITY)
+   *   • Última métrica observada por (fundamento/subtipo, segmento) para tooltip
+   *   • Campo hasSubtypes por fundamento e nova estrutura bySubtype
+   */
   getReport({ startSec, endSec } = {}) {
     const tl = this.timeline;
     const hasTs = tl.length > 0;
@@ -902,49 +1008,169 @@ export class FundamentalsDetector {
       ? Math.min(endSec, hasTs ? tl[tl.length - 1].t : 0)
       : (hasTs ? tl[tl.length - 1].t : 0);
 
+    // Frames no range temporal — separados entre "used" (contam) e "skipped" (metadado)
     const framesInRange = tl.filter(e => e.t >= rangeStart && e.t <= rangeEnd);
-    const nFrames = framesInRange.length;
-    const rangeDurationSec = nFrames / this.fps;
+    const framesUsed = framesInRange.filter(e => !e.skipped);
+    const nFramesUsed = framesUsed.length;
+    const framesSkippedInRange = framesInRange.length - nFramesUsed;
+    const rangeDurationSec = nFramesUsed / this.fps;
 
+    // Aggregate por fundamento
     const activeFrames = {};
     const events = {};
+    const lastMetricsByFund = {};
     for (const f of FUNDAMENTALS) {
       activeFrames[f] = { total: 0, bySegment: Object.fromEntries(SEGMENTS.map(s => [s, 0])) };
       events[f]       = { total: 0, bySegment: Object.fromEntries(SEGMENTS.map(s => [s, 0])) };
+      lastMetricsByFund[f] = {};
     }
-    for (const e of framesInRange) {
+
+    // Aggregate por subtipo (isolacoes: 3, ondulacoes: 2)
+    // Chaves de bySegment incluem '__body' (usado por wave_propagante e caminhadas).
+    /*const allSubs = [
+      ...FUNDAMENTAL_SUBTYPES.isolacoes,
+      ...FUNDAMENTAL_SUBTYPES.ondulacoes
+    ];*/
+    // Aggregate por subtipo — cobre TODAS as famílias declaradas em
+    // FUNDAMENTAL_SUBTYPES (isolacoes, ondulacoes, pulsos, caminhadas).
+    // Iteração dinâmica: resiliente a novas famílias adicionadas em P1
+    // sem exigir alteração aqui. Sem isto, pulsos e caminhadas perdem
+    // acumuladores e ficam com density=null → 'ausente' sempre no chart.
+    // Chaves de bySegment incluem '__body' (wave_propagante, caminhadas).
+    const allSubs = Object.values(FUNDAMENTAL_SUBTYPES).flatMap(arr => [...arr]);
+
+    const subSegKeys = [...SEGMENTS, '__body'];
+    const activeSubFrames = {};
+    const eventsSub = {};
+    const lastMetricsBySub = {};
+    for (const sub of allSubs) {
+      activeSubFrames[sub] = { total: 0, bySegment: Object.fromEntries(subSegKeys.map(s => [s, 0])) };
+      eventsSub[sub]       = { total: 0, bySegment: Object.fromEntries(subSegKeys.map(s => [s, 0])) };
+      lastMetricsBySub[sub] = {};
+    }
+
+    for (const e of framesUsed) {
+      // Aggregate por fundamento
       for (const f of FUNDAMENTALS) {
         if (e.active[f].size > 0) activeFrames[f].total++;
-        for (const s of e.active[f]) activeFrames[f].bySegment[s]++;
+        for (const s of e.active[f]) {
+          if (SEGS_EXCLUDE_FROM_DENSITY.has(s)) continue; // arms/legs excluídos
+          if (activeFrames[f].bySegment[s] !== undefined) activeFrames[f].bySegment[s]++;
+        }
         for (const s of e.fired[f]) {
           events[f].total++;
-          events[f].bySegment[s]++;
+          if (SEGS_EXCLUDE_FROM_DENSITY.has(s)) continue;
+          if (events[f].bySegment[s] !== undefined) events[f].bySegment[s]++;
+        }
+      }
+      // Subtipos
+      if (e.activeSub) {
+        for (const sub of allSubs) {
+          const set = e.activeSub[sub];
+          if (!set || set.size === 0) continue;
+          activeSubFrames[sub].total++;
+          for (const s of set) {
+            if (activeSubFrames[sub].bySegment[s] !== undefined) activeSubFrames[sub].bySegment[s]++;
+          }
+        }
+      }
+      if (e.firedSub) {
+        for (const sub of allSubs) {
+          const set = e.firedSub[sub];
+          if (!set || set.size === 0) continue;
+          for (const s of set) {
+            eventsSub[sub].total++;
+            if (eventsSub[sub].bySegment[s] !== undefined) eventsSub[sub].bySegment[s]++;
+          }
+        }
+      }
+      // Métricas — overwrite com última observação (determinístico dentro do range)
+      if (e.metricas) {
+        if (e.metricas.byFundamento) {
+          for (const f of Object.keys(e.metricas.byFundamento)) {
+            for (const seg of Object.keys(e.metricas.byFundamento[f])) {
+              lastMetricsByFund[f][seg] = e.metricas.byFundamento[f][seg];
+            }
+          }
+        }
+        if (e.metricas.bySubtipo) {
+          for (const sub of Object.keys(e.metricas.bySubtipo)) {
+            for (const seg of Object.keys(e.metricas.bySubtipo[sub])) {
+              lastMetricsBySub[sub][seg] = e.metricas.bySubtipo[sub][seg];
+            }
+          }
         }
       }
     }
 
     const secFactor = 1 / this.fps;
     const floor = this.params.presenceFloor;
+    const fundsWithSubs = new Set(Object.keys(FUNDAMENTAL_SUBTYPES));
+
     const byFundamental = {};
     for (const f of FUNDAMENTALS) {
       const activeSec = activeFrames[f].total * secFactor;
-      const density = rangeDurationSec > 0 ? activeFrames[f].total / nFrames : 0;
-      const band = density < floor
-        ? PRESENCE_BANDS[PRESENCE_BANDS.length - 1]
-        : classifyPresence(density);
-      byFundamental[f] = {
-        events:      events[f].total,
-        activeSec:   parseFloat(activeSec.toFixed(3)),
-        density:     parseFloat(density.toFixed(4)),
-        presence:    band.id,
-        rotulo:      band.rotulo,
+      const density = nFramesUsed > 0 ? activeFrames[f].total / nFramesUsed : 0;
+      const hasSubtypes = fundsWithSubs.has(f);
+
+      let band = null;
+      if (!hasSubtypes) {
+        band = density < floor
+          ? PRESENCE_BANDS[PRESENCE_BANDS.length - 1]
+          : classifyPresence(density);
+      }
+
+      const metricasFund = Object.keys(lastMetricsByFund[f]).length > 0
+        ? lastMetricsByFund[f]
+        : null;
+
+      const fundEntry = {
+        hasSubtypes,
+        events:    events[f].total,
+        activeSec: parseFloat(activeSec.toFixed(3)),
+        // density/presence/rotulo suprimidos para fundamentos com subtipos (decisão D)
+        density:  hasSubtypes ? null : parseFloat(density.toFixed(4)),
+        presence: hasSubtypes ? null : band.id,
+        rotulo:   hasSubtypes ? null : band.rotulo,
         bySegment: {
           eventsBySegment:    events[f].bySegment,
           activeSecBySegment: Object.fromEntries(
             SEGMENTS.map(s => [s, parseFloat((activeFrames[f].bySegment[s] * secFactor).toFixed(3))])
           )
-        }
+        },
+        metricas: metricasFund,
+        bySubtype: null
       };
+
+      if (hasSubtypes) {
+        const bySubtype = {};
+        for (const sub of FUNDAMENTAL_SUBTYPES[f]) {
+          const subActiveSec = activeSubFrames[sub].total * secFactor;
+          const subDensity   = nFramesUsed > 0 ? activeSubFrames[sub].total / nFramesUsed : 0;
+          const subBand = subDensity < floor
+            ? PRESENCE_BANDS[PRESENCE_BANDS.length - 1]
+            : classifyPresence(subDensity);
+          bySubtype[sub] = {
+            events:    eventsSub[sub].total,
+            activeSec: parseFloat(subActiveSec.toFixed(3)),
+            density:   parseFloat(subDensity.toFixed(4)),
+            presence:  subBand.id,
+            rotulo:    subBand.rotulo,
+            rotuloSubtipo: SUBTYPE_LABELS[sub] ?? sub,
+            bySegment: {
+              eventsBySegment:    eventsSub[sub].bySegment,
+              activeSecBySegment: Object.fromEntries(
+                subSegKeys.map(s =>
+                  [s, parseFloat((activeSubFrames[sub].bySegment[s] * secFactor).toFixed(3))])
+              )
+            },
+            metricas: Object.keys(lastMetricsBySub[sub]).length > 0 ? lastMetricsBySub[sub] : null
+          };
+        }
+        fundEntry.bySubtype = bySubtype;
+      }
+
+      byFundamental[f] = fundEntry;
     }
 
     return Object.freeze({
@@ -952,15 +1178,29 @@ export class FundamentalsDetector {
         fps: this.fps,
         framesProcessed: this.frameIndex,
         totalDurationSec: parseFloat(this.totalDurationSec.toFixed(3)),
+        framesSkippedByPostureGuard: this.framesSkippedByPostureGuard,
+        excludedFromDensity: [...SEGS_EXCLUDE_FROM_DENSITY],
         range: Object.freeze({
-          startSec: parseFloat(rangeStart.toFixed(3)),
-          endSec:   parseFloat(rangeEnd.toFixed(3)),
-          frames:   nFrames,
-          durationSec: parseFloat(rangeDurationSec.toFixed(3))
+          startSec:      parseFloat(rangeStart.toFixed(3)),
+          endSec:        parseFloat(rangeEnd.toFixed(3)),
+          frames:        framesInRange.length,
+          framesUsed:    nFramesUsed,
+          framesSkipped: framesSkippedInRange,
+          durationSec:   parseFloat(rangeDurationSec.toFixed(3))
         })
       }),
       byFundamental: Object.freeze(byFundamental),
       fundamentals: FUNDAMENTALS.slice(),
+      /*subtypes: {
+        isolacoes:  [...FUNDAMENTAL_SUBTYPES.isolacoes],
+        ondulacoes: [...FUNDAMENTAL_SUBTYPES.ondulacoes]
+      },*/
+      // Exportação dinâmica — espelha FUNDAMENTAL_SUBTYPES integralmente.
+      // Consumidores podem iterar Object.keys(report.subtypes) sem hardcode.
+      subtypes: Object.fromEntries(
+        Object.entries(FUNDAMENTAL_SUBTYPES).map(([k, v]) => [k, [...v]])
+      ),
+      subtypeLabels: { ...SUBTYPE_LABELS },
       presenceBands: PRESENCE_BANDS.map(b => ({ id: b.id, min: b.min, rotulo: b.rotulo }))
     });
   }
