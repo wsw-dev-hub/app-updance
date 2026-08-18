@@ -1148,7 +1148,7 @@ export class FundamentalsDetector {
       // reportados no agregado; density/presence/rotulo passam a acompanhar,
       // restaurando coerência do fundEntry. bySubtype segue como o breakdown
       // fino; agora ambos coexistem.
-      const band = density < floor
+      band = density < floor
         ? PRESENCE_BANDS[PRESENCE_BANDS.length - 1]
         : classifyPresence(density);
 
