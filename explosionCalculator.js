@@ -950,21 +950,34 @@ function detectLinear(
     forearm_right:  [14, 16],   // cotovelo dir + punho dir — antebraço dir
     forelegs_left:  [25, 27],   // joelho esq + tornozelo esq — tíbia esq
     forelegs_right: [26, 28],   // joelho dir + tornozelo dir — tíbia dir
+    // ── Sub-segmentos Fundamentos — pontos terminais dos membros superiores ───
+    // Usados exclusivamente pelo fundamentalsDetector (balanços/arcos de mão).
+    // Subconjuntos de arms_left/right (kps 15/17/19/21 e 16/18/20/22).
+    // Igualmente excluídos de totalEffort e density counts para evitar
+    // tripla contagem com arms_left/right e forearm_left/right.
+    hand_left:  [15, 17, 19, 21],   // punho esq + dedos esq (mindinho/indicador/polegar)
+    hand_right: [16, 18, 20, 22],   // punho dir + dedos dir
   };
-  // Sub-segmentos de Pesado: recebem detecção específica (isolamento/antebraço/tíbia)
-  // mas são excluídos de: totalEffort, densityCounts, LEVELS_GLOBAL_EXCLUDE.
+  // Sub-segmentos: recebem detecção específica no pipeline de esforço (isolamento/
+  // antebraço/tíbia) OU no de fundamentos (mãos para balanços/arcos), mas em ambos
+  // os casos são excluídos de: totalEffort, densityCounts, LEVELS_GLOBAL_EXCLUDE.
   // Também excluem arms e legs globais de densityCounts para evitar dupla contagem
-  // com arms_left/right e legs_left/right.
+  // com arms_left/right e legs_left/right. hand_left/right são subconjuntos de
+  // arms_left/right (kps 15/17/19/21 e 16/18/20/22) e por isso entram no mesmo
+  // guard: caso contrário, um mesmo frame acumularia esforço 3× (arms_left +
+  // forearm_left + hand_left compartilham kp 15).
   const HEAVY_SUBSEG_SEGS = new Set([
     'shoulder_left', 'shoulder_right',
     'forearm_left',  'forearm_right',
     'forelegs_left', 'forelegs_right',
+    'hand_left',     'hand_right',
   ]);
   const DENSITY_EXCLUDE_SEGS = new Set([
     'arms', 'legs',                                   // globais: já cobertos pelos laterais
     'shoulder_left', 'shoulder_right',                // isolamento: não geram density
     'forearm_left',  'forearm_right',                 // sub-braço: não geram density
-    'forelegs_left', 'forelegs_right',                   // sub-perna: não geram density
+    'forelegs_left', 'forelegs_right',                // sub-perna: não geram density
+    'hand_left',     'hand_right',                    // fundamentos-only: não geram density
   ]);
 
   const HEAVY_ISOLATION_RATIO   = 3.0;  // limiar de isolamento: ratio efetivo para ombro puro ≈ 3:1
@@ -2693,10 +2706,13 @@ function detectLinear(
     const curr = processedFrames[i];
     const dt   = curr.time - prev.time || frameDuration;
 
-    // Snapshot cinemático deste frame — populado no forEach principal de
+        // Snapshot cinemático deste frame — populado no forEach principal de
     // segmentos e consumido pelo fundamentalsDetector logo após o forEach.
     // Reset por frame garante que nenhum segmento carregue valor obsoleto.
-    const _fundamentalsFrameSnapshot = { timestamp: curr.time, segments: {} };
+    // Rodada 6: campo 'proxies' inicializado como null; anexado após a
+    // atualização do SpatialProxyLayer abaixo (permanece null se visibilidade
+    // insuficiente — detector trata graciosamente via guard interno).
+    const _fundamentalsFrameSnapshot = { timestamp: curr.time, segments: {}, proxies: null };
 
     // ── ATUALIZAÇÃO DA CAMADA ESPACIAL COMPLEMENTAR ───────────────────────
     // Executa UMA vez por frame, antes de qualquer iteração por segmento,
@@ -2730,10 +2746,17 @@ function detectLinear(
         //const maxHist = Math.max(30, Math.round((config.fps || 30) * 2));
         const maxHist = Math.max(30, secToFrames(2.0));
         if (proxyHistory.length > maxHist) proxyHistory.shift();
-      } else {
+            } else {
         lastProxies = null;   // visibilidade insuficiente — downstream deve ignorar
       }
     }
+
+    // Rodada 6: anexa proxies ao snapshot do fundamentalsDetector. Executa
+    // UMA vez por frame após a atualização do SpatialProxyLayer, antes do
+    // loop de segmentos. Se lastProxies é null (visibilidade poor), o snapshot
+    // mantém proxies:null e o detector pula silenciosamente detectWavePropagante
+    // e postureGuard (backward compat via guard interno em processFrame).
+    _fundamentalsFrameSnapshot.proxies = lastProxies;
 
     // Candidato a hit do frame — o segmento de maior jerk vira a origem da contração.
     // Resetado a cada frame; consumido após o loop de segmentos.

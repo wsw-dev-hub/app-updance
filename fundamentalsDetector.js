@@ -44,11 +44,39 @@
 //   impactCounts, motorIntentProfile, overlapRaw. Buffers e timeline próprios.
 // ============================================================================
 
-// ---- Constantes públicas ---------------------------------------------------
 
+// ---- Constantes públicas ---------------------------------------------------
 export const FUNDAMENTALS = Object.freeze([
-  'pulsos', 'balancos', 'circulares', 'ondulacoes', 'isolacoes', 'caminhadas'
+  'pulsos', 'balancos', 'circulares', 'ondulacoes', 'isolacoes', 'caminhadas',
+  'linear'  // ← Rodada 3: movimento retilíneo (dominance ≥ linearDominance)
 ]);
+
+// Subtipos declarativos — quando um fundamento é reportado por subtipos (Rodada 5),
+// o fundamento raiz NÃO recebe densidade/presence agregada; cada subtipo é
+// classificado individualmente pelas PRESENCE_BANDS. Cooldowns são agregados
+// pelo fundamento raiz (decisão do usuário 5): um único timer compartilhado.
+//
+//   isolacoes:
+//     isol_axial     — cabeça+tronco em fase, quadril parado
+//     isol_pelvica   — quadril ativo, tronco parado
+//     isol_cefalica  — cabeça ativa, tronco parado
+//   ondulacoes:
+//     wave_temporal    — ZCR ≥ 2 no eixo dominante do próprio segmento (intra-segmento)
+//     wave_propagante  — z_dev_ht + z_dev_th cruzam limiar na mesma janela (via SpatialProxyLayer)
+export const FUNDAMENTAL_SUBTYPES = Object.freeze({
+  isolacoes:  Object.freeze(['isol_axial', 'isol_pelvica', 'isol_cefalica']),
+  ondulacoes: Object.freeze(['wave_temporal', 'wave_propagante'])
+});
+
+// Rótulos legíveis dos subtipos e do novo fundamento — usados por tooltips (Rodada 5).
+export const SUBTYPE_LABELS = Object.freeze({
+  isol_axial:      'isolação axial (cabeça+tronco / quadril parado)',
+  isol_pelvica:    'isolação pélvica (quadril / tronco parado)',
+  isol_cefalica:   'isolação cefálica (cabeça / tronco parado)',
+  wave_temporal:   'ondulação temporal (intra-segmento)',
+  wave_propagante: 'ondulação propagante (body wave sagital)',
+  linear:          'movimentos lineares'
+});
 
 // Faixas de presença — classificação intrínseca ao detector, baseada na
 // densidade temporal do fundamento dentro do range. Ordem: min DESC.
@@ -66,21 +94,74 @@ export function classifyPresence(densidade) {
   return PRESENCE_BANDS.find(f => d >= f.min) ?? PRESENCE_BANDS[PRESENCE_BANDS.length - 1];
 }
 
-// Segmentos aceitos e seu pai-anatômico (para isolação). Fonte: mesma
-// convenção adotada em motionGuards.js e explosionCalculator.js.
+// Segmentos aceitos e seu pai-anatômico (para isolação legada e para uso
+// estrutural na alocação de buffers). Fonte: mesma convenção adotada em
+// motionGuards.js e explosionCalculator.js.
+//
+// Rodada 4: expandido com shoulder_left/right (pai: torso, ombros isolados)
+// e hand_left/right (pai: arms_left/right respectivos, pontos terminais dos
+// membros superiores). Esses novos segmentos ENTRAM em SEGS_BALANCOS mas
+// NÃO são usados por detectIsolation legado nem por isolação axial (que
+// opera só sobre head/torso/hips).
 const PARENT_MAP = Object.freeze({
-  head:        'torso',
-  torso:       'hips',
-  hips:        null,
-  arms:        'torso',
-  arms_left:   'torso',
-  arms_right:  'torso',
-  legs:        'hips',
-  legs_left:   'hips',
-  legs_right:  'hips'
+  head:           'torso',
+  torso:          'hips',
+  hips:           null,
+  arms:           'torso',
+  arms_left:      'torso',
+  arms_right:     'torso',
+  legs:           'hips',
+  legs_left:      'hips',
+  legs_right:     'hips',
+  // Rodada 4 — novos segmentos para balanços (arcos)
+  shoulder_left:  'torso',
+  shoulder_right: 'torso',
+  hand_left:      'arms_left',
+  hand_right:     'arms_right'
 });
 
 const SEGMENTS = Object.freeze(Object.keys(PARENT_MAP));
+
+// ── PARES DE PULSOS (Rodada 3) ───────────────────────────────────────────────
+// Pulsos são medidos como oscilação VERTICAL RELATIVA (vy_seg − vy_pai) entre
+// pares hierárquicos. O par (hips ↔ joelhos) usa a MÉDIA dos vy de legs_left e
+// legs_right — sinalizado pelo sentinela '__legs_avg' (resolvido em runtime na
+// Rodada 4). Autocorrelação da série vy_relativa detecta periodicidade em
+// 1.5–5 Hz. Cooldown é AGREGADO ao fundamento 'pulsos' (decisão 5): os 3 pares
+// compartilham um único timer.
+const PULSE_PAIRS = Object.freeze([
+  Object.freeze({ seg: 'head',  parent: 'torso',       parentMode: 'single' }),
+  Object.freeze({ seg: 'torso', parent: 'hips',        parentMode: 'single' }),
+  Object.freeze({ seg: 'hips',  parent: '__legs_avg',  parentMode: 'legs_avg' })
+]);
+
+// ── PARTIÇÃO DE SEGMENTOS POR FUNDAMENTO (Rodada 3) ──────────────────────────
+// Cada fundamento opera apenas sobre um subconjunto declarativo de segmentos.
+// Consumido pelos detectores refatorados na Rodada 4.
+//
+// Balanços (arcos): axiais + pontos terminais dos membros superiores.
+// Segmentos shoulder_*, hand_* serão adicionados a PARENT_MAP na Rodada 4.
+const SEGS_BALANCOS = Object.freeze([
+  'head', 'torso', 'hips',
+  'shoulder_left', 'shoulder_right',
+  'hand_left', 'hand_right'
+]);
+
+// Movimentos lineares: apenas membros inteiros (arms_*, legs_*).
+// Explicitamente EXCLUI axiais (head/torso/hips) — decisão de escopo.
+const SEGS_LINEAR = Object.freeze([
+  'arms_left', 'arms_right',
+  'legs_left', 'legs_right'
+]);
+
+// Isolações: apenas trio axial (3 subtipos coexistindo). Membros excluídos.
+const SEGS_ISOLACOES_AXIAL = Object.freeze(['head', 'torso', 'hips']);
+
+// Segmentos globais que NÃO devem gerar densidade (evita dupla contagem com
+// laterais). Espelha DENSITY_EXCLUDE_SEGS do explosionCalculator.js.
+const SEGS_EXCLUDE_FROM_DENSITY = Object.freeze(new Set(['arms', 'legs']));
+
+// Parâmetros default — todos em unidades físicas (segundos, magnitudes de
 
 // Parâmetros default — todos em unidades físicas (segundos, magnitudes de
 // velocidade normalizada por bodyScale, cosseno). fps converte para frames em
@@ -88,7 +169,7 @@ const SEGMENTS = Object.freeze(Object.keys(PARENT_MAP));
 const DEFAULTS = Object.freeze({
   bufferSec:       2.5,   // horizonte máximo de retenção — cobre janela do pulso
 
-  // pulsos — autocorrelação da speed
+  // pulsos — autocorrelação da série vy_relativa (Rodada 4 substituirá speed por vy_rel)
   pulseWinSec:     1.5,
   pulseMinHz:      1.5,
   pulseMaxHz:      5.0,
@@ -96,10 +177,18 @@ const DEFAULTS = Object.freeze({
   pulseAmpMod:     0.30,
   pulseMinMeanSpd: 0.03,
 
-  // balancos — ZCR baixo, eixo dominante
+  // balancos — curvatura (dominance ∈ [swingDominance, linearDominance)) + ida-e-volta
+  // Fronteira superior com 'linear' introduzida na Rodada 3 via linearDominance.
   swingWinSec:     0.5,
   swingMinSpeed:   0.08,
   swingDominance:  0.55,
+
+  // linear — movimento retilíneo: dominance ≥ linearDominance E ZCR ≤ linearZcrMax
+  // no eixo dominante. Opera apenas em SEGS_LINEAR (membros inteiros).
+  linearWinSec:    0.5,
+  linearMinSpeed:  0.08,
+  linearDominance: 0.90,
+  linearZcrMax:    0,      // Rodada 4: sem inversões no eixo dominante (retilíneo estrito)
 
   // circulares — ZCR ≥ 2, X≈Y
   circleWinSec:    0.6,
@@ -107,16 +196,29 @@ const DEFAULTS = Object.freeze({
   circleAxisMin:   0.60,
   circleSustain:   0.55,
 
-  // ondulacoes — ZCR ≥ 2, eixo assimétrico
+  // ondulacoes canal temporal — ZCR ≥ 2, eixo assimétrico (intra-segmento)
   waveWinSec:      0.55,
   waveMinSpeed:    0.05,
   waveAxisMin:     0.15,
   waveAxisMax:     0.60,
 
-  // isolacoes — divergência vs. pai
+  // ondulacoes canal propagante — body wave sagital via SpatialProxyLayer (Rodada 4)
+  // Ambos z_dev_ht e z_dev_th devem cruzar propMagMin dentro de uma janela de
+  // propWinSec, com confiança mínima propConfMin em ambos.
+  propWinSec:      0.80,
+  propMagMin:      0.06,
+  propConfMin:     0.40,
+
+  // isolacoes — 3 subtipos axiais (Rodada 4). Cooldown agregado (decisão 5).
+  // Critérios individuais:
+  //   isol_axial:    cos(vHead, vTorso) ≥ isolAxialCosMin AND hipsSpeed < isolSpeedFloor
+  //   isol_pelvica:  hipsSpeed ≥ isoMinSpeed AND torsoSpeed < isolSpeedFloor
+  //   isol_cefalica: headSpeed ≥ isoMinSpeed AND torsoSpeed < isolSpeedFloor
   isoWinSec:       0.30,
-  isoCosMax:       0.85,
+  isoCosMax:       0.85,      // legado; usado por detectIsolation atual até Rodada 4
   isoMinSpeed:     0.05,
+  isolAxialCosMin: 0.85,      // cos mínimo entre vHead e vTorso para "em fase"
+  isolSpeedFloor:  0.025,     // "parado" = speed < isolSpeedFloor (metade de isoMinSpeed)
 
   // caminhadas — coerência hips↔torso + alternância bilateral
   walkWinSec:      0.8,
@@ -124,6 +226,12 @@ const DEFAULTS = Object.freeze({
   walkMaxHipSpeed: 0.30,
   walkCosMin:      0.75,
   walkLegPhaseMin: 0.35,
+
+  // guard de postura (Rodada 4): pula frame quando proxies indicam corpo horizontal.
+  // Threshold ereto vive em SpatialProxyLayer.postureThreshold (default 1.5).
+  // postureGuardEnabled=true faz processFrame consumir posture_vertical dos proxies;
+  // false ignora o guard (para testes/backward compat quando proxies não são passados).
+  postureGuardEnabled: true,
 
   // cooldown por fundamento (evita contar um mesmo gesto contínuo como N eventos)
   cooldownSec:     0.30,
@@ -185,24 +293,103 @@ function autocorrelation(signal, maxLag) {
   return acf;
 }
 
+// Rodada 4: escala de amplitude para sinais signed (usada em detectPulseRelative,
+// substituindo o antigo "mean speed" que exigia sinal não-negativo).
+function rms(arr) {
+  if (!arr.length) return 0;
+  let s = 0;
+  for (const v of arr) s += v * v;
+  return Math.sqrt(s / arr.length);
+}
+
+// Rodada 4: constrói um slice de pai alinhado frame-a-frame para pulsos,
+// tratando dois modos:
+//   - 'single': slice direto do buffer do pai nomeado
+//   - 'legs_avg': média elemento-a-elemento de legs_left e legs_right
+// Retorna null se buffers insuficientes.
+function buildPulseParentSlice(pair, buffers, win) {
+  if (pair.parentMode === 'single') {
+    const buf = buffers[pair.parent];
+    if (!buf || buf.length < win) return null;
+    return sliceByWindow(buf, win);
+  }
+  if (pair.parentMode === 'legs_avg') {
+    const bL = buffers.legs_left, bR = buffers.legs_right;
+    if (!bL || !bR || bL.length < win || bR.length < win) return null;
+    const sL = sliceByWindow(bL, win);
+    const sR = sliceByWindow(bR, win);
+    return sL.map((f, i) => ({
+      vx: (n(f.vx) + n(sR[i]?.vx)) / 2,
+      vy: (n(f.vy) + n(sR[i]?.vy)) / 2,
+      vz: (n(f.vz) + n(sR[i]?.vz)) / 2,
+      speed: (n(f.speed) + n(sR[i]?.speed)) / 2
+    }));
+  }
+  return null;
+}
+
 // ---- Detectores puros (sem estado) ----------------------------------------
 
-function detectPulse(speedBuf, fps, p) {
+// Rodada 4: pulso agora é oscilação VERTICAL RELATIVA entre pares hierárquicos.
+// A ACF opera sobre vy_rel SIGNED (evita duplicação de frequência que ocorreria
+// com |vy|). O gate de amplitude usa mean(|vy_rel|) e a modulação usa (max-min)/max
+// de |vy_rel|. Legacy detectPulse(speed) foi renomeado para detectPulseLegacy
+// e mantido para retrocompatibilidade de _internals; não é mais chamado por processFrame.
+function detectPulseRelative(segBuf, parentSlice, fps, p) {
+  const win = secToFrames(p.pulseWinSec, fps);
+  if (segBuf.length < win) return null;
+  if (!parentSlice || parentSlice.length !== win) return null;
+
+  const segSlice = sliceByWindow(segBuf, win);
+  // vy_relativa: componente vertical do segmento menos componente vertical do pai
+  const vyRel = segSlice.map((f, i) => n(f.vy) - n(parentSlice[i]?.vy));
+  const absVyRel = vyRel.map(Math.abs);
+  const meanAbs = absVyRel.reduce((a, b) => a + b, 0) / absVyRel.length;
+  if (meanAbs < p.pulseMinMeanSpd) return null;
+
+  const maxAbs = Math.max(...absVyRel);
+  const minAbs = Math.min(...absVyRel);
+  const ampMod = (maxAbs - minAbs) / (maxAbs + 1e-9);
+  if (ampMod < p.pulseAmpMod) return null;
+
+  const minLag = Math.max(1, Math.round(fps / p.pulseMaxHz));
+  const maxLag = Math.min(vyRel.length - 2, Math.round(fps / p.pulseMinHz));
+  if (maxLag <= minLag) return null;
+
+  // ACF sobre vy_rel SIGNED — preserva a frequência real do movimento.
+  const acf = autocorrelation(vyRel, maxLag);
+  let peak = 0, peakLag = -1;
+  for (let l = minLag; l <= maxLag; l++) {
+    const isLocal = acf[l] > acf[l - 1] && (l === maxLag || acf[l] > acf[l + 1]);
+    if (isLocal && acf[l] > peak) { peak = acf[l]; peakLag = l; }
+  }
+  if (peak < p.pulseMinAcf) return null;
+
+  // Métricas para tooltip
+  return {
+    metricas: {
+      acfPeak: peak,
+      hzEstimated: peakLag > 0 ? fps / peakLag : 0,
+      meanAmp: meanAbs,
+      ampMod
+    }
+  };
+}
+
+// Legacy — mantido para retrocompat de _internals (não usado por processFrame).
+function detectPulseLegacy(speedBuf, fps, p) {
   const win = secToFrames(p.pulseWinSec, fps);
   if (speedBuf.length < win) return false;
   const slice = sliceByWindow(speedBuf, win);
   const meanSp = slice.reduce((a, b) => a + b, 0) / slice.length;
   if (meanSp < p.pulseMinMeanSpd) return false;
-
   const maxSp = Math.max(...slice);
   const minSp = Math.min(...slice);
   const ampMod = (maxSp - minSp) / (maxSp + 1e-9);
   if (ampMod < p.pulseAmpMod) return false;
-
   const minLag = Math.max(1, Math.round(fps / p.pulseMaxHz));
   const maxLag = Math.min(slice.length - 2, Math.round(fps / p.pulseMinHz));
   if (maxLag <= minLag) return false;
-
   const acf = autocorrelation(slice, maxLag);
   let peak = 0;
   for (let l = minLag; l <= maxLag; l++) {
@@ -212,27 +399,38 @@ function detectPulse(speedBuf, fps, p) {
   return peak >= p.pulseMinAcf;
 }
 
-// Classificador único de forma. Mutex garantido: retorna EXATAMENTE uma
-// categoria ou null. Ordem de teste importa — precedência de rejeição:
-// primeiro CIRCULAR (mais restritivo em axisRatio), depois ONDULAÇÃO
-// (mesmo ZCR, axisRatio menor), por fim BALANÇO (ZCR menor).
-function classifyShape(velBuf, fps, p) {
+// Rodada 4: classificador de forma agora retorna { tipo, metricas } | null
+// (para tooltips em Rodada 5). Adiciona roteamento balanço × linear via
+// SEGS_BALANCOS / SEGS_LINEAR — cada segmento compete apenas na partição
+// à qual pertence. circulares e ondulacoes (temporal) permanecem
+// aplicáveis a qualquer segmento processável.
+//
+// Ordem do mutex: circulares → ondulacoes → (balancos OU linear).
+// balancos: dominance ∈ [swingDominance, linearDominance).
+// linear:   dominance ≥ linearDominance AND zDom ≤ linearZcrMax.
+// Para ondulacoes retornadas aqui, o subtipo é 'wave_temporal'.
+const _SET_SEGS_BALANCOS = new Set(SEGS_BALANCOS);
+const _SET_SEGS_LINEAR   = new Set(SEGS_LINEAR);
+
+function classifyShape(velBuf, seg, fps, p) {
   const winC = secToFrames(p.circleWinSec, fps);
   const winW = secToFrames(p.waveWinSec, fps);
   const winB = secToFrames(p.swingWinSec, fps);
+  const winL = secToFrames(p.linearWinSec, fps);
 
-  const maxWin = Math.max(winC, winW, winB);
+  const maxWin = Math.max(winC, winW, winB, winL);
   if (velBuf.length < maxWin) return null;
 
   const sC = sliceByWindow(velBuf, winC);
   const sW = sliceByWindow(velBuf, winW);
   const sB = sliceByWindow(velBuf, winB);
+  const sL = sliceByWindow(velBuf, winL);
 
-  const speed = f => n(f.speed) || Math.hypot(n(f.vx), n(f.vy), n(f.vz));
+  const speedOf = f => n(f.speed) || Math.hypot(n(f.vx), n(f.vy), n(f.vz));
 
   // --- CIRCULAR ---
   {
-    const speeds = sC.map(speed);
+    const speeds = sC.map(speedOf);
     const peakSp = Math.max(...speeds);
     const finalSp = speeds[speeds.length - 1];
     if (peakSp >= p.circleMinSpeed) {
@@ -243,14 +441,17 @@ function classifyShape(velBuf, fps, p) {
         const absVy = sC.reduce((s, f) => s + Math.abs(n(f.vy)), 0);
         const axisRatio = Math.min(absVx, absVy) / (Math.max(absVx, absVy) + 1e-9);
         const sustain = finalSp / (peakSp + 1e-9);
-        if (axisRatio >= p.circleAxisMin && sustain >= p.circleSustain) return 'circulares';
+        if (axisRatio >= p.circleAxisMin && sustain >= p.circleSustain) {
+          return { tipo: 'circulares', subtipo: null,
+            metricas: { zx, zy, axisRatio, sustain, peakSpeed: peakSp } };
+        }
       }
     }
   }
 
-  // --- ONDULAÇÃO ---
+  // --- ONDULAÇÃO (canal temporal — intra-segmento) ---
   {
-    const speeds = sW.map(speed);
+    const speeds = sW.map(speedOf);
     const meanSp = speeds.reduce((a, b) => a + b, 0) / speeds.length;
     if (meanSp >= p.waveMinSpeed) {
       const zx = zcr(sW.map(f => n(f.vx)));
@@ -259,14 +460,20 @@ function classifyShape(velBuf, fps, p) {
         const absVx = sW.reduce((s, f) => s + Math.abs(n(f.vx)), 0);
         const absVy = sW.reduce((s, f) => s + Math.abs(n(f.vy)), 0);
         const axisRatio = Math.min(absVx, absVy) / (Math.max(absVx, absVy) + 1e-9);
-        if (axisRatio >= p.waveAxisMin && axisRatio < p.waveAxisMax) return 'ondulacoes';
+        if (axisRatio >= p.waveAxisMin && axisRatio < p.waveAxisMax) {
+          return { tipo: 'ondulacoes', subtipo: 'wave_temporal',
+            metricas: { zx, zy, axisRatio, meanSpeed: meanSp } };
+        }
       }
     }
   }
 
-  // --- BALANÇO ---
-  {
-    const speeds = sB.map(speed);
+  // --- BALANÇO OU LINEAR (partição por segmento) ---
+  const isBalSeg = _SET_SEGS_BALANCOS.has(seg);
+  const isLinSeg = _SET_SEGS_LINEAR.has(seg);
+
+  if (isBalSeg) {
+    const speeds = sB.map(speedOf);
     const meanSp = speeds.reduce((a, b) => a + b, 0) / speeds.length;
     if (meanSp >= p.swingMinSpeed) {
       const zx = zcr(sB.map(f => n(f.vx)));
@@ -276,7 +483,27 @@ function classifyShape(velBuf, fps, p) {
         const absVx = sB.reduce((s, f) => s + Math.abs(n(f.vx)), 0);
         const absVy = sB.reduce((s, f) => s + Math.abs(n(f.vy)), 0);
         const dominance = Math.max(absVx, absVy) / (absVx + absVy + 1e-9);
-        if (dominance >= p.swingDominance) return 'balancos';
+        // Fronteira: [swingDominance, linearDominance)
+        if (dominance >= p.swingDominance && dominance < p.linearDominance) {
+          return { tipo: 'balancos', subtipo: null,
+            metricas: { zx, zy, dominance, meanSpeed: meanSp } };
+        }
+      }
+    }
+  } else if (isLinSeg) {
+    const speeds = sL.map(speedOf);
+    const meanSp = speeds.reduce((a, b) => a + b, 0) / speeds.length;
+    if (meanSp >= p.linearMinSpeed) {
+      const absVx = sL.reduce((s, f) => s + Math.abs(n(f.vx)), 0);
+      const absVy = sL.reduce((s, f) => s + Math.abs(n(f.vy)), 0);
+      const dominance = Math.max(absVx, absVy) / (absVx + absVy + 1e-9);
+      if (dominance >= p.linearDominance) {
+        const dominantAxis = absVx >= absVy ? 'vx' : 'vy';
+        const zDom = zcr(sL.map(f => n(f[dominantAxis])));
+        if (zDom <= p.linearZcrMax) {
+          return { tipo: 'linear', subtipo: null,
+            metricas: { dominance, dominantAxis, zDom, meanSpeed: meanSp } };
+        }
       }
     }
   }
@@ -300,6 +527,80 @@ function detectIsolation(segBuf, parentBuf, fps, p) {
 
   const cos = cosBetween(avgVel(sSeg), avgVel(sPar));
   return cos < p.isoCosMax;
+}
+
+// Rodada 4: nova detecção axial de isolações com 3 subtipos.
+// Casos 1 e 2 mutuamente exclusivos (hips parado × hips ativo).
+// Casos 1 e 3 mutuamente exclusivos (torso ativo em fase × torso parado).
+// Casos 2 e 3 podem coexistir (tronco parado + hips e cabeça ativos).
+// Retorna { subtypes: Set<string>, metricas } ou null se buffers insuficientes.
+function detectIsolationAxial(buffers, fps, p) {
+  const win = secToFrames(p.isoWinSec, fps);
+  const bH = buffers.head, bT = buffers.torso, bHp = buffers.hips;
+  if (!bH || !bT || !bHp) return null;
+  if (bH.length < win || bT.length < win || bHp.length < win) return null;
+
+  const sH  = sliceByWindow(bH,  win);
+  const sT  = sliceByWindow(bT,  win);
+  const sHp = sliceByWindow(bHp, win);
+
+  const speedOf = f => n(f.speed) || Math.hypot(n(f.vx), n(f.vy), n(f.vz));
+  const meanSpd = arr => arr.reduce((s, f) => s + speedOf(f), 0) / arr.length;
+
+  const headSpd  = meanSpd(sH);
+  const torsoSpd = meanSpd(sT);
+  const hipsSpd  = meanSpd(sHp);
+
+  const subtypes = new Set();
+  const cosHT = cosBetween(avgVel(sH), avgVel(sT));
+
+  // Caso 1 — cabeça+tronco em fase, quadril parado (isol_axial)
+  if (hipsSpd < p.isolSpeedFloor
+      && Math.max(headSpd, torsoSpd) >= p.isoMinSpeed
+      && cosHT >= p.isolAxialCosMin) {
+    subtypes.add('isol_axial');
+  }
+
+  // Caso 2 — quadril ativo, tronco parado (isol_pelvica)
+  if (hipsSpd >= p.isoMinSpeed && torsoSpd < p.isolSpeedFloor) {
+    subtypes.add('isol_pelvica');
+  }
+
+  // Caso 3 — cabeça ativa, tronco parado (isol_cefalica)
+  if (headSpd >= p.isoMinSpeed && torsoSpd < p.isolSpeedFloor) {
+    subtypes.add('isol_cefalica');
+  }
+
+  return {
+    subtypes,
+    metricas: { headSpd, torsoSpd, hipsSpd, cosHT }
+  };
+}
+
+// Rodada 4: detecção de onda propagante sagital (body wave).
+// Consome histórico de proxies do SpatialProxyLayer. Ambos z_dev_ht e z_dev_th
+// devem cruzar propMagMin na mesma janela, com confiança média ≥ propConfMin.
+// Retorna { metricas } | null.
+function detectWavePropagante(proxyHist, fps, p) {
+  const win = secToFrames(p.propWinSec, fps);
+  if (!proxyHist || proxyHist.length < win) return null;
+  const slice = sliceByWindow(proxyHist, win);
+
+  let htMax = 0, thMax = 0, confHt = 0, confTh = 0;
+  for (const pr of slice) {
+    const zh = n(pr.z_dev_ht), zt = n(pr.z_dev_th);
+    if (zh > htMax) htMax = zh;
+    if (zt > thMax) thMax = zt;
+    confHt += n(pr.conf_z_ht);
+    confTh += n(pr.conf_z_th);
+  }
+  confHt /= slice.length;
+  confTh /= slice.length;
+
+  if (htMax < p.propMagMin || thMax < p.propMagMin) return null;
+  if (confHt < p.propConfMin || confTh < p.propConfMin) return null;
+
+  return { metricas: { htMax, thMax, confHt, confTh, windowFrames: win } };
 }
 
 function detectWalk(hipsBuf, torsoBuf, legLeftBuf, legRightBuf, fps, p) {
@@ -394,11 +695,28 @@ export class FundamentalsDetector {
     this.frameIndex = 0;
     this.totalDurationSec = 0;
     this.lastTs = null;
+
+    // ── Rodada 4: histórico de proxies do SpatialProxyLayer (para wave_propagante)
+    // e contador de frames descartados pelo posture guard.
+    this.proxyHistory = [];
+    this.proxyBufferFrames = secToFrames(this.params.propWinSec, fps);
+    this.framesSkippedByPostureGuard = 0;
   }
 
   _emptyActive() {
     const out = {};
     for (const f of FUNDAMENTALS) out[f] = new Set();
+    return out;
+  }
+
+  // Rodada 4: estrutura paralela para subtipos. Chaves são os IDs dos subtipos
+  // declarados em FUNDAMENTAL_SUBTYPES (isol_axial, isol_pelvica, isol_cefalica,
+  // wave_temporal, wave_propagante).
+  _emptyActiveSub() {
+    const out = {};
+    for (const parent of Object.keys(FUNDAMENTAL_SUBTYPES)) {
+      for (const sub of FUNDAMENTAL_SUBTYPES[parent]) out[sub] = new Set();
+    }
     return out;
   }
 
@@ -425,39 +743,131 @@ export class FundamentalsDetector {
     }
   }
 
-  processFrame({ timestamp, segments }) {
+  // Rodada 4: marca aggregate + subtype. Cooldown é sempre AGREGADO pelo
+  // fundamento raiz (decisão 5): se aggregate já disparou dentro do cooldown,
+  // subtype também não dispara (mas ambos entram em active).
+  _markSub(frameEntry, fundamentoRaiz, subtype, seg, cooldownKey = seg) {
+    // Aggregate active
+    frameEntry.active[fundamentoRaiz].add(seg);
+    // Subtype active
+    if (frameEntry.activeSub[subtype]) frameEntry.activeSub[subtype].add(seg);
+    // Cooldown pelo raiz
+    const last = this.lastFire[fundamentoRaiz][cooldownKey];
+    if (this.frameIndex - last >= this.cooldownFrames) {
+      frameEntry.fired[fundamentoRaiz].add(seg);
+      if (frameEntry.firedSub[subtype]) frameEntry.firedSub[subtype].add(seg);
+      this.lastFire[fundamentoRaiz][cooldownKey] = this.frameIndex;
+    }
+  }
+
+  processFrame({ timestamp, segments, proxies }) {
     if (!segments || typeof segments !== 'object') return;
 
+    // Buffers cinemáticos sempre populados (mesmo em frames skipped, para que
+    // a série temporal permaneça contínua e detectores tenham janela válida
+    // no primeiro frame após um período horizontal).
     for (const seg of SEGMENTS) {
       if (segments[seg]) this._pushBuffer(seg, segments[seg]);
     }
 
+    // Histórico de proxies (para wave propagante). Anexado mesmo em frames
+    // skipped para preservar continuidade da onda sagital.
+    if (proxies && typeof proxies === 'object') {
+      this.proxyHistory.push({
+        z_dev_ht:   n(proxies.z_dev_ht),
+        z_dev_th:   n(proxies.z_dev_th),
+        conf_z_ht:  n(proxies.conf_z_ht),
+        conf_z_th:  n(proxies.conf_z_th)
+      });
+      if (this.proxyHistory.length > this.proxyBufferFrames) {
+        this.proxyHistory.splice(0, this.proxyHistory.length - this.proxyBufferFrames);
+      }
+    }
+
     const t = Number.isFinite(timestamp) ? Number(timestamp) : this.frameIndex / this.fps;
-    const entry = { t, active: this._emptyActive(), fired: this._emptyActive() };
 
-    // ── FORMA (mutex: circulares × ondulacoes × balancos) ─────────────────
-    for (const seg of SEGMENTS) {
-      if (!segments[seg]) continue;
-      const shape = classifyShape(this.buffers[seg], this.fps, this.params);
-      if (shape) this._mark(entry, shape, seg);
+    // ── GUARD DE POSTURA ──────────────────────────────────────────────────
+    // Se ativado e o proxy indica corpo horizontal, marca o frame como skipped
+    // (entra na timeline com flag; getReport na Rodada 5 filtrará do denominador
+    // via metadado framesSkippedByPostureGuard, sem alterar totalDurationSec).
+    const postureBlocks =
+      this.params.postureGuardEnabled === true
+      && proxies
+      && proxies.posture_vertical === false;
+
+    if (postureBlocks) {
+      this.framesSkippedByPostureGuard++;
+      const skippedEntry = {
+        t,
+        active: this._emptyActive(),
+        fired:  this._emptyActive(),
+        activeSub: this._emptyActiveSub(),
+        firedSub:  this._emptyActiveSub(),
+        skipped: true
+      };
+      this.timeline.push(skippedEntry);
+      if (this.lastTs !== null && Number.isFinite(timestamp)) {
+        this.totalDurationSec += Math.max(0, timestamp - this.lastTs);
+      }
+      this.lastTs = Number.isFinite(timestamp) ? timestamp : this.lastTs;
+      this.frameIndex++;
+      return;
     }
 
-    // ── PULSOS (ortogonal à forma) ────────────────────────────────────────
+    const entry = {
+      t,
+      active: this._emptyActive(),
+      fired:  this._emptyActive(),
+      activeSub: this._emptyActiveSub(),
+      firedSub:  this._emptyActiveSub(),
+      skipped: false
+    };
+
+    // ── FORMA (mutex: circulares × ondulacoes_temporal × (balancos | linear)) ─
+    // classifyShape agora recebe seg e retorna { tipo, subtipo, metricas } | null.
     for (const seg of SEGMENTS) {
       if (!segments[seg]) continue;
-      if (detectPulse(this._speedSeries(seg), this.fps, this.params)) {
-        this._mark(entry, 'pulsos', seg);
+      const shape = classifyShape(this.buffers[seg], seg, this.fps, this.params);
+      if (!shape) continue;
+      if (shape.subtipo) {
+        // Cooldown agregado ('__body') para fundamentos com subtipos (decisão 5)
+        this._markSub(entry, shape.tipo, shape.subtipo, seg, '__body');  // ← DEPOIS
+      } else {
+        this._mark(entry, shape.tipo, seg);
       }
     }
 
-    // ── ISOLAÇÕES (ortogonal à forma) ─────────────────────────────────────
-    for (const seg of SEGMENTS) {
-      if (!segments[seg]) continue;
-      const parent = PARENT_MAP[seg];
-      const parentBuf = parent ? this.buffers[parent] : null;
-      if (detectIsolation(this.buffers[seg], parentBuf, this.fps, this.params)) {
-        this._mark(entry, 'isolacoes', seg);
+    // ── PULSOS (vy relativa via PULSE_PAIRS) ──────────────────────────────
+    const pulseWin = secToFrames(this.params.pulseWinSec, this.fps);
+    for (const pair of PULSE_PAIRS) {
+      const segBuf = this.buffers[pair.seg];
+      if (!segBuf || segBuf.length < pulseWin) continue;
+      const parentSlice = buildPulseParentSlice(pair, this.buffers, pulseWin);
+      if (!parentSlice) continue;
+      const res = detectPulseRelative(segBuf, parentSlice, this.fps, this.params);
+      if (res) this._mark(entry, 'pulsos', pair.seg, '__body');          // ← DEPOIS
+    }
+
+    // ── ISOLAÇÕES AXIAIS (3 subtipos, trio head/torso/hips) ───────────────
+    const isoAxial = detectIsolationAxial(this.buffers, this.fps, this.params);
+    if (isoAxial && isoAxial.subtypes.size > 0) {
+      for (const sub of isoAxial.subtypes) {
+        // Segmento reportado: 'head' para cefalica, 'hips' para pelvica,
+        // 'torso' para axial (âncora do gesto).
+        const seg =
+          sub === 'isol_cefalica' ? 'head' :
+          sub === 'isol_pelvica'  ? 'hips' :
+                                    'torso';
+        this._markSub(entry, 'isolacoes', sub, seg, '__body');           // ← DEPOIS
       }
+    }
+
+    // ── ONDULAÇÃO PROPAGANTE (body wave sagital via proxies) ──────────────
+    // Marcada sob 'ondulacoes' aggregate + subtype 'wave_propagante' no
+    // segmento sintético '__body' (a onda é corporal, não segmentada).
+    const waveProp = detectWavePropagante(this.proxyHistory, this.fps, this.params);
+    if (waveProp) {
+      this._markSub(entry, 'ondulacoes', 'wave_propagante', '__body', '__body');
     }
 
     // ── CAMINHADAS (evento corporal — cooldown único '__body') ────────────
@@ -565,11 +975,20 @@ export class FundamentalsDetector {
     this.frameIndex = 0;
     this.totalDurationSec = 0;
     this.lastTs = null;
+    // Rodada 4: reset dos novos buffers de proxy e contador de posture guard.
+    this.proxyHistory = [];
+    this.framesSkippedByPostureGuard = 0;
   }
 }
 
 export const _internals = Object.freeze({
-  detectPulse, classifyShape, detectIsolation, detectWalk,
+  // Legados preservados para retrocompat
+  detectPulse: detectPulseLegacy, classifyShape, detectIsolation, detectWalk,
   autocorrelation, zcr, cosBetween, avgVel, secToFrames, sliceByWindow,
-  PARENT_MAP, SEGMENTS, DEFAULTS, PRESENCE_BANDS, classifyPresence
+  PARENT_MAP, SEGMENTS, DEFAULTS, PRESENCE_BANDS, classifyPresence,
+  PULSE_PAIRS, SEGS_BALANCOS, SEGS_LINEAR, SEGS_ISOLACOES_AXIAL,
+  SEGS_EXCLUDE_FROM_DENSITY, FUNDAMENTAL_SUBTYPES, SUBTYPE_LABELS,
+  // Rodada 4: novos detectores e utilitários
+  detectPulseRelative, detectIsolationAxial, detectWavePropagante,
+  detectPulseLegacy, rms, buildPulseParentSlice
 });

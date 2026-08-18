@@ -2693,7 +2693,7 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
         },
         y: {
           grid:  { color: UDX_PALETTE.gridLine },
-          ticks: { color: UDX_PALETTE.textMuted, font: { size: _f.tick, family: 'Poppins, sans-serif' } }
+          ticks: { color: UDX_PALETTE.text, font: { size: _f.tick, family: 'Poppins, sans-serif' } }
         }
       }
     }

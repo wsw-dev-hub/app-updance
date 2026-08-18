@@ -12,6 +12,14 @@ export class SpatialProxyLayer {
     this._buf = { d_ht: [], d_th: [], w_sh: [], w_hp: [] };
     // Piso de ruído XY esperado (normalizado por bodyScale) — calibrado empiricamente
     this.xyNoiseFloor = 0.005;
+    // ── GUARD DE POSTURA ──────────────────────────────────────────────────────
+    // Razão altura/largura mínima da bounding box do tronco para o frame ser
+    // considerado ereto. Frames abaixo do limiar são marcados como não-verticais
+    // (posture_vertical=false) e o consumidor deve puláos na detecção de fundamentos.
+    // Ereto típico: ratio ≈ 3.0 a 5.0. Deitado: ratio ≈ 0.3 a 1.2.
+    // Default 1.5 escolhido como fronteira operacional: acima disso, o dançarino
+    // está inequivocamente em pé; abaixo, está em ground move / freeze horizontal.
+    this.postureThreshold = postureThreshold;
   }
 
   _push(key, value) {
@@ -86,12 +94,30 @@ export class SpatialProxyLayer {
     // Bloco/contrarotação já dão twist_asymmetry≈0, então passar no gate é inócuo.
     const conf_twist = Math.max(conf_rot_sh, conf_rot_hp);
 
+    // ── GUARD DE POSTURA (bounding box do tronco) ────────────────────────────
+    // Altura: span vertical head↔hips (proxy do tronco, já que não temos pés no kp).
+    // Largura: máximo entre largura de ombros e largura de quadris (o cíngulo mais
+    // largo domina — evita subestimar largura quando um dos cíngulos está encurtado
+    // por rotação axial). Bodyscale cancela-se na razão (grandezas dimensionais iguais).
+    // Ereto típico: ratio ≈ 3.0–5.0. Deitado: ratio ≈ 0.3–1.2.
+    const posture_h = Math.abs(kp.head.y - kp.hips.y);
+    const posture_w = Math.max(
+      Math.hypot(kp.shoulderR.x - kp.shoulderL.x, kp.shoulderR.y - kp.shoulderL.y),
+      Math.hypot(kp.hipR.x - kp.hipL.x, kp.hipR.y - kp.hipL.y)
+    );
+    const posture_ratio = posture_h / Math.max(posture_w, 1e-9);
+    const posture_vertical = posture_ratio >= this.postureThreshold;
+
     return {
       z_dev_ht, z_dev_th,
       rot_mag_sh, rot_mag_hp,
       twist_asymmetry,
       conf_z_ht, conf_z_th,
       conf_rot_sh, conf_rot_hp, conf_twist,
+      // ── Guard de postura (Rodada 2) ────────────────────────────────────────
+      // Consumidor deve pular a detecção de fundamentos quando posture_vertical=false.
+      // posture_ratio exposto para tooltips / diagnóstico / metadado de report.
+      posture_ratio, posture_vertical,
     };
   }
 }
