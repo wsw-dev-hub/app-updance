@@ -143,9 +143,13 @@ const SEGMENTS = Object.freeze(Object.keys(PARENT_MAP));
 // 1.5–5 Hz. Cooldown é AGREGADO ao fundamento 'pulsos' (decisão 5): os 3 pares
 // compartilham um único timer.
 const PULSE_PAIRS = Object.freeze([
-  Object.freeze({ seg: 'head',  parent: 'torso',       parentMode: 'single' }),
-  Object.freeze({ seg: 'torso', parent: 'hips',        parentMode: 'single' }),
-  Object.freeze({ seg: 'hips',  parent: '__legs_avg',  parentMode: 'legs_avg' })
+  // Rodada 5.2 — par superior refinado: cabeça oscila contra a MÉDIA dos ombros
+  // (linha do cíngulo escapular), não contra o tronco médio. Captura pulsos
+  // cervicais e head-bob com maior fidelidade anatômica. Requer buffers de
+  // shoulder_left/shoulder_right alimentados pelo consumidor.
+  Object.freeze({ seg: 'head',  parent: '__shoulders_avg', parentMode: 'shoulders_avg' }),
+  Object.freeze({ seg: 'torso', parent: 'hips',            parentMode: 'single' }),
+  Object.freeze({ seg: 'hips',  parent: '__legs_avg',      parentMode: 'legs_avg' })
 ]);
 
 // ── PARTIÇÃO DE SEGMENTOS POR FUNDAMENTO (Rodada 3) ──────────────────────────
@@ -190,18 +194,25 @@ const DEFAULTS = Object.freeze({
   pulseAmpMod:     0.30,
   pulseMinMeanSpd: 0.03,
 
-  // balancos — curvatura (dominance ∈ [swingDominance, linearDominance)) + ida-e-volta
-  // Fronteira superior com 'linear' introduzida na Rodada 3 via linearDominance.
+  // balancos — ARCO: eixo secundário contribui significativamente (trajetória
+  // curvilínea) + 1..2 inversões direcionais totais (ida-e-volta pendular).
+  // Discriminação vs linear feita por axisRatio = min(|vx|,|vy|)/max(|vx|,|vy|),
+  // NÃO por dominance. Rodada 5.2. Escopo: SEGS_BALANCOS.
   swingWinSec:     0.5,
   swingMinSpeed:   0.08,
-  swingDominance:  0.55,
+  swingAxisMin:    0.15,   // eixo secundário ≥ 15% do dominante (exige curvatura)
+  swingAxisMax:    0.55,   // eixo secundário < 55% do dominante (evita círculo/onda)
+  swingDominance:  0.55,   // legado — preservado p/ retrocompat de params externos
 
-  // linear — movimento retilíneo: dominance ≥ linearDominance E ZCR ≤ linearZcrMax
-  // no eixo dominante. Opera apenas em SEGS_LINEAR (membros inteiros).
+  // linear — TRANSLAÇÃO retilínea: eixo secundário desprezível (axisRatio pequeno).
+  // Aceita ida-e-volta ao longo do eixo dominante (chassé, glide, side-step).
+  // Rodada 5.2 — escopo AMPLIADO para SEGS_BALANCOS ∪ SEGS_LINEAR: qualquer
+  // segmento processável que translade retilineamente cai em linear.
   linearWinSec:    0.5,
   linearMinSpeed:  0.08,
-  linearDominance: 0.90,
-  linearZcrMax:    0,      // Rodada 4: sem inversões no eixo dominante (retilíneo estrito)
+  linearAxisMax:   0.15,   // gate principal: eixo secundário < 15% do dominante
+  linearDominance: 0.90,   // legado — preservado p/ retrocompat de params externos
+  linearZcrMax:    0,      // legado — não usado no gate; disponível como metadado     // Rodada 4: sem inversões no eixo dominante (retilíneo estrito)
 
   // circulares — ZCR ≥ 2, X≈Y
   circleWinSec:    0.6,
@@ -332,8 +343,23 @@ function buildPulseParentSlice(pair, buffers, win) {
     if (!buf || buf.length < win) return null;
     return sliceByWindow(buf, win);
   }
-  if (pair.parentMode === 'legs_avg') {
+    if (pair.parentMode === 'legs_avg') {
     const bL = buffers.legs_left, bR = buffers.legs_right;
+    if (!bL || !bR || bL.length < win || bR.length < win) return null;
+    const sL = sliceByWindow(bL, win);
+    const sR = sliceByWindow(bR, win);
+    return sL.map((f, i) => ({
+      vx: (n(f.vx) + n(sR[i]?.vx)) / 2,
+      vy: (n(f.vy) + n(sR[i]?.vy)) / 2,
+      vz: (n(f.vz) + n(sR[i]?.vz)) / 2,
+      speed: (n(f.speed) + n(sR[i]?.speed)) / 2
+    }));
+  }
+  // Rodada 5.2 — média elemento-a-elemento de shoulder_left e shoulder_right
+  // (linha do cíngulo escapular). Usado por PULSE_PAIRS[0] para medir vy_rel
+  // da cabeça contra os ombros. Simétrico ao branch 'legs_avg'.
+  if (pair.parentMode === 'shoulders_avg') {
+    const bL = buffers.shoulder_left, bR = buffers.shoulder_right;
     if (!bL || !bR || bL.length < win || bR.length < win) return null;
     const sL = sliceByWindow(bL, win);
     const sR = sliceByWindow(bR, win);
@@ -495,7 +521,15 @@ function classifyShape(velBuf, seg, fps, p) {
     }
   }
 
-  // --- BALANÇO OU LINEAR (partição por segmento) ---
+  // --- BALANÇO OU LINEAR (Rodada 5.2 — critério por axisRatio) ---
+  // Balanço = ARCO: axisRatio ∈ [swingAxisMin, swingAxisMax) + 1..2 inversões.
+  //   Exige contribuição não-desprezível do eixo secundário (trajetória curva).
+  //   Escopo: SEGS_BALANCOS (axiais + shoulder_* + hand_*).
+  // Linear = TRANSLAÇÃO: axisRatio < linearAxisMax (eixo secundário desprezível).
+  //   Aceita ida-e-volta no eixo dominante (deslocamento lateral, chassé, glide).
+  //   Escopo AMPLIADO: SEGS_BALANCOS ∪ SEGS_LINEAR.
+  // Ordem: tenta balanço primeiro (se elegível); se falhar, tenta linear.
+  // dominance mantido nas métricas para retrocompat de consumidores.
   const isBalSeg = _SET_SEGS_BALANCOS.has(seg);
   const isLinSeg = _SET_SEGS_LINEAR.has(seg);
 
@@ -509,28 +543,33 @@ function classifyShape(velBuf, seg, fps, p) {
       if (totalZ >= 1 && totalZ <= 2) {
         const absVx = sB.reduce((s, f) => s + Math.abs(n(f.vx)), 0);
         const absVy = sB.reduce((s, f) => s + Math.abs(n(f.vy)), 0);
-        const dominance = Math.max(absVx, absVy) / (absVx + absVy + 1e-9);
-        // Fronteira: [swingDominance, linearDominance)
-        if (dominance >= p.swingDominance && dominance < p.linearDominance) {
+        const maxAxis = Math.max(absVx, absVy);
+        const minAxis = Math.min(absVx, absVy);
+        const axisRatio = minAxis / (maxAxis + 1e-9);
+        const dominance = maxAxis / (absVx + absVy + 1e-9);
+        if (axisRatio >= p.swingAxisMin && axisRatio < p.swingAxisMax) {
           return { tipo: 'balancos', subtipo: null,
-            metricas: { zx, zy, dominance, meanSpeed: meanSp } };
+            metricas: { zx, zy, axisRatio, dominance, meanSpeed: meanSp } };
         }
       }
     }
-  } else if (isLinSeg) {
+  }
+
+  if (isBalSeg || isLinSeg) {
     const speeds = sL.map(speedOf);
     const meanSp = speeds.reduce((a, b) => a + b, 0) / speeds.length;
     if (meanSp >= p.linearMinSpeed) {
       const absVx = sL.reduce((s, f) => s + Math.abs(n(f.vx)), 0);
       const absVy = sL.reduce((s, f) => s + Math.abs(n(f.vy)), 0);
-      const dominance = Math.max(absVx, absVy) / (absVx + absVy + 1e-9);
-      if (dominance >= p.linearDominance) {
+      const maxAxis = Math.max(absVx, absVy);
+      const minAxis = Math.min(absVx, absVy);
+      const axisRatio = minAxis / (maxAxis + 1e-9);
+      const dominance = maxAxis / (absVx + absVy + 1e-9);
+      if (axisRatio < p.linearAxisMax) {
         const dominantAxis = absVx >= absVy ? 'vx' : 'vy';
         const zDom = zcr(sL.map(f => n(f[dominantAxis])));
-        if (zDom <= p.linearZcrMax) {
-          return { tipo: 'linear', subtipo: null,
-            metricas: { dominance, dominantAxis, zDom, meanSpeed: meanSp } };
-        }
+        return { tipo: 'linear', subtipo: null,
+          metricas: { axisRatio, dominance, dominantAxis, zDom, meanSpeed: meanSp } };
       }
     }
   }
