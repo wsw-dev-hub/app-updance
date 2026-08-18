@@ -613,6 +613,15 @@ function detectWavePropagante(proxyHist, fps, p) {
   if (!proxyHist || proxyHist.length < win) return null;
   const slice = sliceByWindow(proxyHist, win);
 
+  // Rodada 5.1 — se QUALQUER amostra da janela é não-vertical (posture guard
+  // bloqueou o frame), a detecção é abortada: mesmo amostras verticais
+  // convivem com z_dev inflado logo após bloqueio horizontal, e propagar
+  // isso violaria a exclusão do guard. Amostras legadas sem o campo são
+  // tratadas como verticais (default true no push) para retrocompat.
+  for (const pr of slice) {
+    if (pr.posture_vertical === false) return null;
+  }
+
   let htMax = 0, thMax = 0, confHt = 0, confTh = 0;
   for (const pr of slice) {
     const zh = n(pr.z_dev_ht), zt = n(pr.z_dev_th);
@@ -861,14 +870,18 @@ export class FundamentalsDetector {
       if (segments[seg]) this._pushBuffer(seg, segments[seg]);
     }
 
-    // Histórico de proxies (para wave propagante). Anexado mesmo em frames
-    // skipped para preservar continuidade da onda sagital.
     if (proxies && typeof proxies === 'object') {
       this.proxyHistory.push({
         z_dev_ht:   n(proxies.z_dev_ht),
         z_dev_th:   n(proxies.z_dev_th),
         conf_z_ht:  n(proxies.conf_z_ht),
-        conf_z_th:  n(proxies.conf_z_th)
+        conf_z_th:  n(proxies.conf_z_th),
+        // Rodada 5.1 — retido para filtro do detectWavePropagante: amostras
+        // com posture_vertical=false podem inflar z_dev_ht/z_dev_th (cabeça
+        // e quadril projetivamente próximos com o corpo horizontal), gerando
+        // falso positivo de onda propagante ~propWinSec após retorno à
+        // vertical. Sem este campo, o guard de postura vaza para a detecção.
+        posture_vertical: proxies.posture_vertical !== false
       });
       if (this.proxyHistory.length > this.proxyBufferFrames) {
         this.proxyHistory.splice(0, this.proxyHistory.length - this.proxyBufferFrames);
@@ -918,8 +931,15 @@ export class FundamentalsDetector {
 
     // ── FORMA (mutex: circulares × ondulacoes_temporal × (balancos | linear)) ─
     // classifyShape agora recebe seg e retorna { tipo, subtipo, metricas } | null.
+    // Rodada 5.1 — segmentos globais 'arms'/'legs' são pulados: circulares e
+    // ondulacoes_temporal não são particionados por SEGS_BALANCOS/SEGS_LINEAR,
+    // então sem este skip eles disparariam nesses segmentos e entrariam em
+    // active[f], inflando activeFrames[f].total (que ainda é size>0) mesmo
+    // com bySegment excluindo-os depois. Alinha o loop com a intenção
+    // declarada de SEGS_EXCLUDE_FROM_DENSITY.
     for (const seg of SEGMENTS) {
       if (!segments[seg]) continue;
+      if (SEGS_EXCLUDE_FROM_DENSITY.has(seg)) continue;
       const shape = classifyShape(this.buffers[seg], seg, this.fps, this.params);
       if (!shape) continue;
       if (shape.subtipo) {
@@ -941,7 +961,9 @@ export class FundamentalsDetector {
       const parentSlice = buildPulseParentSlice(pair, this.buffers, pulseWin);
       if (!parentSlice) continue;
       const res = detectPulseRelative(segBuf, parentSlice, this.fps, this.params);
-      if (res) this._markSub(entry, 'pulsos', res.subtipo, pair.seg, '__body');
+      // Rodada 5.1 — res.metricas propagado para tooltip (era omitido, deixando
+      // pulsos sem métricas no chart, inconsistente com isolações/wave_propagante).
+      if (res) this._markSub(entry, 'pulsos', res.subtipo, pair.seg, '__body', res.metricas);
     }
 
     // ── ISOLAÇÕES AXIAIS (3 subtipos, trio head/torso/hips) ───────────────
@@ -974,7 +996,8 @@ export class FundamentalsDetector {
       this.buffers.legs_left, this.buffers.legs_right,
       this.fps, this.params
     );
-    if (walkRes) this._markSub(entry, 'caminhadas', walkRes.subtipo, 'hips', '__body');
+    // Rodada 5.1 — walkRes.metricas propagado para tooltip (mesmo motivo do patch M1).
+    if (walkRes) this._markSub(entry, 'caminhadas', walkRes.subtipo, 'hips', '__body', walkRes.metricas);
 
     this.timeline.push(entry);
 
@@ -1058,8 +1081,12 @@ export class FundamentalsDetector {
           if (activeFrames[f].bySegment[s] !== undefined) activeFrames[f].bySegment[s]++;
         }
         for (const s of e.fired[f]) {
-          events[f].total++;
+          // Rodada 5.1 — total incrementa APÓS o filtro de exclusão, para que
+          // events[f].total === Σ eventsBySegment[s]. Antes, se arms/legs
+          // globais disparassem circulares/ondulacoes_temporal, total contava
+          // e bySegment não, quebrando a invariante de auditoria.
           if (SEGS_EXCLUDE_FROM_DENSITY.has(s)) continue;
+          events[f].total++;
           if (events[f].bySegment[s] !== undefined) events[f].bySegment[s]++;
         }
       }
@@ -1114,11 +1141,16 @@ export class FundamentalsDetector {
       const hasSubtypes = fundsWithSubs.has(f);
 
       let band = null;
-      if (!hasSubtypes) {
-        band = density < floor
-          ? PRESENCE_BANDS[PRESENCE_BANDS.length - 1]
-          : classifyPresence(density);
-      }
+      // Rodada 5.1 — banda calculada SEMPRE (inclusive para fundamentos com
+      // subtipos). A supressão anterior (decisão D) impedia o chart de plotar
+      // barra/cor para pulsos, caminhadas, isolações e ondulações — que hoje
+      // são justamente os quatro com subtipos. activeSec e events já eram
+      // reportados no agregado; density/presence/rotulo passam a acompanhar,
+      // restaurando coerência do fundEntry. bySubtype segue como o breakdown
+      // fino; agora ambos coexistem.
+      const band = density < floor
+        ? PRESENCE_BANDS[PRESENCE_BANDS.length - 1]
+        : classifyPresence(density);
 
       const metricasFund = Object.keys(lastMetricsByFund[f]).length > 0
         ? lastMetricsByFund[f]
@@ -1128,10 +1160,9 @@ export class FundamentalsDetector {
         hasSubtypes,
         events:    events[f].total,
         activeSec: parseFloat(activeSec.toFixed(3)),
-        // density/presence/rotulo suprimidos para fundamentos com subtipos (decisão D)
-        density:  hasSubtypes ? null : parseFloat(density.toFixed(4)),
-        presence: hasSubtypes ? null : band.id,
-        rotulo:   hasSubtypes ? null : band.rotulo,
+        density:   parseFloat(density.toFixed(4)),
+        presence:  band.id,
+        rotulo:    band.rotulo,
         bySegment: {
           eventsBySegment:    events[f].bySegment,
           activeSecBySegment: Object.fromEntries(

@@ -2504,11 +2504,14 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
   }
 
   // ── Rótulos, chaves e cores ──────────────────────────────────────────────
+  // Rodada 5.1 — 'linear' incluído (Rodada 3 do detector: dominance ≥
+  // linearDominance E ZCR ≤ linearZcrMax, opera em SEGS_LINEAR). Sem esta
+  // entrada, report.byFundamental.linear era gerado mas nunca plotado.
   const fundamentalsKeys = [
-    'pulsos', 'balancos', 'circulares', 'ondulacoes', 'isolacoes', 'caminhadas'
+    'pulsos', 'balancos', 'circulares', 'ondulacoes', 'isolacoes', 'caminhadas', 'linear'
   ];
   const fundamentalsLabels = [
-    'Pulsos', 'Balanços', 'Circulares', 'Ondulações', 'Isolações', 'Caminhadas'
+    'Pulsos', 'Balanços', 'Circulares', 'Ondulações', 'Isolações', 'Caminhadas', 'Lineares'
   ];
 
   // Paleta própria das faixas de PRESENÇA — NÃO reutiliza levelColors do
@@ -2531,7 +2534,7 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
       else if (metric === 'activeSec') value = Number(entry.activeSec) || 0;
       else                             value = Number(entry.events)    || 0;
     }
-    return {
+        return {
       key: f,
       label: fundamentalsLabels[i],
       value,
@@ -2540,7 +2543,13 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
       density:  Number(entry?.density) || 0,
       activeSec: Number(entry?.activeSec) || 0,
       events:   Number(entry?.events) || 0,
-      bySegment: entry?.bySegment ?? null
+      bySegment: entry?.bySegment ?? null,
+      // Rodada 5.1 — bySubtype e hasSubtypes propagados: o afterBody consumia
+      // row.bySubtype (l. ~2714) que nunca era populado, invalidando o
+      // breakdown percentual por subtipo de pulsos/caminhadas/isolações/
+      // ondulações. Agora o tooltip enxerga o breakdown fino do detector.
+      hasSubtypes: Boolean(entry?.hasSubtypes),
+      bySubtype:   entry?.bySubtype ?? null
     };
   });
 
