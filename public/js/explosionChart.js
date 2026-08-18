@@ -2621,11 +2621,24 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
             padding: _lg.padding,
             boxWidth: _lg.boxWidth,
             color: UDX_PALETTE.text,
+            /*generateLabels: () => (
+              ['dominante', 'frequente', 'ocasional', 'esporadico', 'ausente'].map(id => ({
+                text: id,
+                fillStyle:   presenceColors[id] + '99',
+                strokeStyle: presenceColors[id],
+                lineWidth: 1.5,
+                hidden: false
+              }))*/
+            // fontColor explícito em cada item — evita queda para o default preto
+            // do Chart.js quando labels.color não é herdado dentro de generateLabels.
+            // Labels ('dominante'…'ausente') permanecem inalterados (paleta original
+            // dos swatches preservada em presenceColors).
             generateLabels: () => (
               ['dominante', 'frequente', 'ocasional', 'esporadico', 'ausente'].map(id => ({
                 text: id,
                 fillStyle:   presenceColors[id] + '99',
                 strokeStyle: presenceColors[id],
+                fontColor:   UDX_PALETTE.text,
                 lineWidth: 1.5,
                 hidden: false
               }))
@@ -2655,7 +2668,7 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
               const row = rows[ctx.dataIndex];
               return `  ${formatValue(row.value)}  (${row.rotulo})`;
             },
-            afterBody: (items) => {
+            /*afterBody: (items) => {
               const row = rows[items[0].dataIndex];
               const parts = [
                 `Densidade: ${(row.density * 100).toFixed(1)}%`,
@@ -2670,6 +2683,92 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
                   .slice(0, 3)
                   .map(([seg, v]) => `${seg}: ${Number(v)}`);
                 if (top.length) parts.push(`Segmentos (eventos): ${top.join(' · ')}`);
+              }
+              return parts;
+            }*/
+                       // Rodada 5 — breakdown percentual por fundamento.
+            // Fonte:
+            //   • pulsos/caminhadas/isolações/ondulações → row.bySubtype (activeSec)
+            //   • balanços/circulares                    → row.bySegment.activeSecBySegment
+            // Percentual = activeSec_item / Σ activeSec do grupo × 100.
+            afterBody: (items) => {
+              const row = rows[items[0].dataIndex];
+              const parts = [
+                `Densidade: ${(row.density * 100).toFixed(1)}%`,
+                `Tempo ativo: ${row.activeSec.toFixed(1)}s`,
+                `Eventos: ${row.events}`
+              ];
+
+              const fmtPct = v => `${(Number(v) || 0).toFixed(1)}%`;
+
+              // Deriva shares a partir de pares [nome, valor].
+              const derive = pairs => {
+                const total = pairs.reduce((s, [, v]) => s + (Number(v) || 0), 0);
+                return pairs.map(([nome, v]) => [
+                  nome,
+                  total > 0 ? ((Number(v) || 0) / total) * 100 : 0
+                ]);
+              };
+
+              // Sub-fundamento (subtipo) — precedência sobre bySegment.
+              const bySub = row.bySubtype;
+              let breakdown = null;
+
+              if (bySub) {
+                const secOf = sub => Number(bySub[sub]?.activeSec) || 0;
+                switch (row.key) {
+                  case 'pulsos':
+                    breakdown = derive([
+                      ['aterrado', secOf('pulso_aterrado')],
+                      ['suspenso', secOf('pulso_suspenso')]
+                    ]);
+                    break;
+                  case 'caminhadas':
+                    breakdown = derive([
+                      ['lenta',    secOf('walk_lenta')],
+                      ['moderada', secOf('walk_moderada')],
+                      ['rápida',   secOf('walk_rapida')]
+                    ]);
+                    break;
+                  case 'isolacoes':
+                    breakdown = derive([
+                      ['cabeça',  secOf('isol_cefalica')],
+                      ['tronco',  secOf('isol_axial')],
+                      ['quadril', secOf('isol_pelvica')]
+                    ]);
+                    break;
+                  case 'ondulacoes':
+                    breakdown = derive([
+                      ['corporal',  secOf('wave_propagante')],
+                      ['segmentos', secOf('wave_temporal')]
+                    ]);
+                    break;
+                }
+              } else if (row.bySegment?.activeSecBySegment) {
+                const seg = row.bySegment.activeSecBySegment;
+                const secOf = k => Number(seg[k]) || 0;
+                const pair = (a, b) => secOf(a) + secOf(b);
+                if (row.key === 'balancos') {
+                  breakdown = derive([
+                    ['cabeça',  secOf('head')],
+                    ['tronco',  secOf('torso')],
+                    ['quadril', secOf('hips')]
+                  ]);
+                } else if (row.key === 'circulares') {
+                  breakdown = derive([
+                    ['cabeça',  secOf('head')],
+                    ['ombros',  pair('shoulder_left', 'shoulder_right')],
+                    ['tronco',  secOf('torso')],
+                    ['quadril', secOf('hips')]
+                  ]);
+                }
+              }
+
+              if (breakdown && breakdown.length) {
+                parts.push('— Influência —');
+                for (const [nome, pct] of breakdown) {
+                  parts.push(`  ${nome}: ${fmtPct(pct)}`);
+                }
               }
               return parts;
             }
