@@ -237,11 +237,19 @@ const DEFAULTS = Object.freeze({
   circleAxisMin:   0.60,
   circleSustain:   0.55,
 
-  // ondulacoes canal temporal — ZCR ≥ 2, eixo assimétrico (intra-segmento)
+  // ondulacoes canal temporal — INFLEXÃO ESPACIAL (sinal da curvatura 2D),
+  // eixo assimétrico (intra-segmento). Rodada 5.x — refinamento semântico:
+  // arco (concavidade constante) = balanço; 'S' (curvatura muda de sinal) = ondulação.
   waveWinSec:      0.55,
   waveMinSpeed:    0.05,
   waveAxisMin:     0.15,
   waveAxisMax:     0.60,
+  waveCurvFlipMin: 2,     // ≥2 inversões de sinal em κ_signal para caracterizar 'S'
+                          // (1 é permissivo demais — reversões temporais residuais podem
+                          // gerar 1 flip mesmo em arcos; ≥2 exige inflexão sustentada)
+  waveCurvGateFrac: 0.35, // frames com |v| < gate·meanSp são ignorados no cross product
+                          // (curvatura mal-definida perto de reversões — evita ruído)
+  
 
   // ondulacoes canal propagante — body wave sagital via SpatialProxyLayer (Rodada 4)
   // Ambos z_dev_ht e z_dev_th devem cruzar propMagMin dentro de uma janela de
@@ -457,11 +465,36 @@ function detectPulseLegacy(speedBuf, fps, p) {
   if (maxLag <= minLag) return false;
   const acf = autocorrelation(slice, maxLag);
   let peak = 0;
-  for (let l = minLag; l <= maxLag; l++) {
+    for (let l = minLag; l <= maxLag; l++) {
     const isLocal = acf[l] > acf[l - 1] && (l === maxLag || acf[l] > acf[l + 1]);
     if (isLocal && acf[l] > peak) peak = acf[l];
   }
   return peak >= p.pulseMinAcf;
+}
+
+// Rodada 5.x — sinal da curvatura 2D para distinguir arco (concavidade constante)
+// de 'S' (curvatura alterna sinal). Retorna número de inversões de sinal do cross
+// product (vx·Δvy − vy·Δvx), ignorando frames com |v| abaixo de `gateFrac · meanSp`
+// (curvatura mal-definida em reversões; evita falsos positivos de inflexão).
+// Uma ida-e-volta pelo mesmo caminho NÃO gera inversão de sinal — tanto v quanto
+// Δv invertem juntos e o cross preserva sinal. Portanto o critério discrimina
+// concavidade ESPACIAL, não reversão TEMPORAL.
+function countCurvatureSignFlips(slice, gateFrac) {
+  if (slice.length < 3) return 0;
+  const speeds = slice.map(f => Math.hypot(n(f.vx), n(f.vy)));
+  const meanSp = speeds.reduce((a, b) => a + b, 0) / speeds.length;
+  const gate = gateFrac * meanSp;
+  let flips = 0, prevSign = 0;
+  for (let i = 0; i < slice.length - 1; i++) {
+    if (speeds[i] < gate) { prevSign = 0; continue; }
+    const cross = n(slice[i].vx) * (n(slice[i+1].vy) - n(slice[i].vy))
+                - n(slice[i].vy) * (n(slice[i+1].vx) - n(slice[i].vx));
+    if (cross === 0) continue;
+    const sign = cross > 0 ? 1 : -1;
+    if (prevSign !== 0 && sign !== prevSign) flips++;
+    prevSign = sign;
+  }
+  return flips;
 }
 
 // Rodada 4: classificador de forma agora retorna { tipo, metricas } | null
@@ -520,20 +553,26 @@ function classifyShape(velBuf, seg, fps, p, vetoBalancos = null) {
     }
   }
 
-  // --- ONDULAÇÃO (canal temporal — intra-segmento) ---
+    // --- ONDULAÇÃO (canal temporal — intra-segmento) ---
+  // Rodada 5.x — critério de INFLEXÃO ESPACIAL:
+  // curvatura 2D (cross product) deve inverter de sinal ≥ waveCurvFlipMin vezes,
+  // caracterizando trajetória em 'S' (não arco simples ida-e-volta).
+  // Substitui `max(zx,zy) >= 2` que confundia reversão temporal com inflexão.
+  // zx/zy mantidos nas métricas para retrocompat de tooltips.
   {
     const speeds = sW.map(speedOf);
     const meanSp = speeds.reduce((a, b) => a + b, 0) / speeds.length;
     if (meanSp >= p.waveMinSpeed) {
-      const zx = zcr(sW.map(f => n(f.vx)));
-      const zy = zcr(sW.map(f => n(f.vy)));
-      if (Math.max(zx, zy) >= 2) {
+      const curvFlips = countCurvatureSignFlips(sW, p.waveCurvGateFrac);
+      if (curvFlips >= p.waveCurvFlipMin) {
+        const zx = zcr(sW.map(f => n(f.vx)));
+        const zy = zcr(sW.map(f => n(f.vy)));
         const absVx = sW.reduce((s, f) => s + Math.abs(n(f.vx)), 0);
         const absVy = sW.reduce((s, f) => s + Math.abs(n(f.vy)), 0);
         const axisRatio = Math.min(absVx, absVy) / (Math.max(absVx, absVy) + 1e-9);
         if (axisRatio >= p.waveAxisMin && axisRatio < p.waveAxisMax) {
           return { tipo: 'ondulacoes', subtipo: 'wave_temporal',
-            metricas: { zx, zy, axisRatio, meanSpeed: meanSp } };
+            metricas: { zx, zy, curvFlips, axisRatio, meanSpeed: meanSp } };
         }
       }
     }
@@ -546,21 +585,25 @@ function classifyShape(velBuf, seg, fps, p, vetoBalancos = null) {
   const isBalSeg = _SET_SEGS_BALANCOS.has(seg) && !(vetoBalancos && vetoBalancos.has(seg));
   const isLinSeg = _SET_SEGS_LINEAR.has(seg);
 
-  if (isBalSeg) {
+    if (isBalSeg) {
     const speeds = sB.map(speedOf);
     const meanSp = speeds.reduce((a, b) => a + b, 0) / speeds.length;
     if (meanSp >= p.swingMinSpeed) {
-      const zx = zcr(sB.map(f => n(f.vx)));
-      const zy = zcr(sB.map(f => n(f.vy)));
-      const totalZ = zx + zy;
-      if (totalZ >= 1 && totalZ <= 2) {
+      // Rodada 5.x — balanço agora exige CONCAVIDADE CONSTANTE (curvFlips < waveCurvFlipMin).
+      // A restrição totalZ ∈ [1,2] era proxy indireto e admitia arcos ida-e-volta
+      // com componente bi-axial; a nova guarda por sinal de curvatura é intrínseca
+      // ao formato espacial e simétrica ao critério de ondulação (mutex geométrico).
+      const curvFlips = countCurvatureSignFlips(sB, p.waveCurvGateFrac);
+      if (curvFlips < p.waveCurvFlipMin) {
+        const zx = zcr(sB.map(f => n(f.vx)));
+        const zy = zcr(sB.map(f => n(f.vy)));
         const absVx = sB.reduce((s, f) => s + Math.abs(n(f.vx)), 0);
         const absVy = sB.reduce((s, f) => s + Math.abs(n(f.vy)), 0);
         const dominance = Math.max(absVx, absVy) / (absVx + absVy + 1e-9);
         // Fronteira: [swingDominance, linearDominance)
         if (dominance >= p.swingDominance && dominance < p.linearDominance) {
           return { tipo: 'balancos', subtipo: null,
-            metricas: { zx, zy, dominance, meanSpeed: meanSp } };
+            metricas: { zx, zy, curvFlips, dominance, meanSpeed: meanSp } };
         }
       }
     }
