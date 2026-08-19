@@ -48,7 +48,8 @@
 // ---- Constantes públicas ---------------------------------------------------
 export const FUNDAMENTALS = Object.freeze([
   'pulsos', 'balancos', 'circulares', 'ondulacoes', 'isolacoes', 'caminhadas',
-  'linear'  // ← Rodada 3: movimento retilíneo (dominance ≥ linearDominance)
+  'linear',  // ← Rodada 3: movimento retilíneo (dominance ≥ linearDominance)
+  'torcoes'  // ← Rodada 5.2: torção transversal (via SpatialProxyLayer)
 ]);
 
 // Subtipos declarativos — quando um fundamento é reportado por subtipos (Rodada 5),
@@ -72,7 +73,15 @@ export const FUNDAMENTAL_SUBTYPES = Object.freeze({
   pulsos:     Object.freeze(['pulso_aterrado', 'pulso_suspenso']),
   // Rodada 5 — caminhadas: partição ternária de hipMean sobre [walkMin, walkMax].
   // Fronteiras vivem em DEFAULTS.walkSpeedSlowMax / walkSpeedFastMin.
-  caminhadas: Object.freeze(['walk_lenta', 'walk_moderada', 'walk_rapida'])
+  caminhadas: Object.freeze(['walk_lenta', 'walk_moderada', 'walk_rapida']),
+  // Rodada 5.2 — torções axiais transversais, alimentadas pelo SpatialProxyLayer.
+  //   torc_escapular — rot_mag_sh dominante; segmento reportado: 'torso'
+  //   torc_pelvica   — rot_mag_hp dominante; segmento reportado: 'hips'
+  //   torc_bloco     — ambos rot_mag_* ≥ piso E |twist_asymmetry| < torcBlocoTwistMax
+  //                    (rótulo honesto: giro sincronizado — bloco OU contrarotação
+  //                     pura são projetivamente indistinguíveis em câmera monocular).
+  //                    Segmento reportado: 'torso' E 'hips' (dois _markSub no frame).
+  torcoes:    Object.freeze(['torc_escapular', 'torc_pelvica', 'torc_bloco'])
 });
 
 // Rótulos legíveis dos subtipos e do novo fundamento — usados por tooltips (Rodada 5).
@@ -88,7 +97,11 @@ export const SUBTYPE_LABELS = Object.freeze({
   pulso_suspenso:  'pulso suspenso (acentuação para cima)',
   walk_lenta:      'caminhada lenta',
   walk_moderada:   'caminhada moderada',
-  walk_rapida:     'caminhada rápida'
+  walk_rapida:     'caminhada rápida',
+  // Rodada 5.2 — torções
+  torc_escapular:  'torção escapular (ombros giram, quadris parados)',
+  torc_pelvica:    'torção pélvica (quadris giram, ombros parados)',
+  torc_bloco:      'torção sincronizada (bloco ou contrarotação)'
 });
 
 // Faixas de presença — classificação intrínseca ao detector, baseada na
@@ -169,6 +182,21 @@ const SEGS_LINEAR = Object.freeze([
 
 // Isolações: apenas trio axial (3 subtipos coexistindo). Membros excluídos.
 const SEGS_ISOLACOES_AXIAL = Object.freeze(['head', 'torso', 'hips']);
+
+// ── VETO DE BALANÇOS SOB TORÇÃO ATIVA (Rodada 5.2) ──────────────────────────
+// Quando o fundamento 'torcoes' dispara no frame, estes segmentos são vetados
+// APENAS para o ramo 'balancos' de classifyShape (circulares / ondulacoes_temporal
+// / linear seguem competindo normalmente — decisão 4 do usuário).
+// Justificativa: numa torção do tronco, ombros/mãos/braços são translacionalmente
+// carregados sem que o próprio movimento seja um balanço genuíno; sua assinatura
+// vx/vy é indistinguível de um swing real olhando só o buffer segmentar.
+// Nota: 'arms_left'/'arms_right' entram no set por completude semântica (decisão 3),
+// mas na prática nunca receberiam 'balancos' porque não pertencem a SEGS_BALANCOS.
+const SEGS_TORCAO_VETO_BALANCOS = Object.freeze(new Set([
+  'shoulder_left', 'shoulder_right',
+  'hand_left', 'hand_right',
+  'arms_left', 'arms_right'
+]));
 
 // Segmentos globais que NÃO devem gerar densidade (evita dupla contagem com
 // laterais). Espelha DENSITY_EXCLUDE_SEGS do explosionCalculator.js.
@@ -251,6 +279,16 @@ const DEFAULTS = Object.freeze({
   // postureGuardEnabled=true faz processFrame consumir posture_vertical dos proxies;
   // false ignora o guard (para testes/backward compat quando proxies não são passados).
   postureGuardEnabled: true,
+
+  // torcoes (Rodada 5.2) — detecção via rot_mag_sh/rot_mag_hp/twist_asymmetry
+  // do SpatialProxyLayer. Gate: max(magSh, magHp) ≥ torcMagMin AND
+  // mean(conf_twist) ≥ torcConfMin ao longo da janela. Subtipo 'torc_bloco'
+  // requer ambos mags acima do piso E |twistMax| < torcBlocoTwistMax (estrito).
+  // Cooldown agregado em '__body' (compartilha timer com todo o fundamento).
+  torcWinSec:        0.50,
+  torcMagMin:        0.15,
+  torcConfMin:       0.40,
+  torcBlocoTwistMax: 0.05,
 
   // cooldown por fundamento (evita contar um mesmo gesto contínuo como N eventos)
   cooldownSec:     0.30,
@@ -439,7 +477,13 @@ function detectPulseLegacy(speedBuf, fps, p) {
 const _SET_SEGS_BALANCOS = new Set(SEGS_BALANCOS);
 const _SET_SEGS_LINEAR   = new Set(SEGS_LINEAR);
 
-function classifyShape(velBuf, seg, fps, p) {
+// Rodada 5.2 — assinatura estendida com `vetoBalancos` opcional (Set<string> | null).
+// Quando o consumidor detecta torção ativa no frame, passa SEGS_TORCAO_VETO_BALANCOS;
+// classifyShape então SUPRIME apenas o ramo 'balancos' para segmentos no set.
+// Circulares / ondulacoes_temporal / linear seguem competindo normalmente
+// (decisão 4 do usuário: veto restrito a balanços). Chamadas sem o 4º arg extra
+// mantêm 100% retrocompat (default null = nenhum veto).
+function classifyShape(velBuf, seg, fps, p, vetoBalancos = null) {
   const winC = secToFrames(p.circleWinSec, fps);
   const winW = secToFrames(p.waveWinSec, fps);
   const winB = secToFrames(p.swingWinSec, fps);
@@ -496,7 +540,10 @@ function classifyShape(velBuf, seg, fps, p) {
   }
 
   // --- BALANÇO OU LINEAR (partição por segmento) ---
-  const isBalSeg = _SET_SEGS_BALANCOS.has(seg);
+  // Rodada 5.2 — veto de balanços quando torção está ativa. Aplicado ANTES da
+  // avaliação de dominance/ZCR para evitar computação supérflua. isLinSeg
+  // permanece inalterado (decisão 4: veto restrito a balanços).
+  const isBalSeg = _SET_SEGS_BALANCOS.has(seg) && !(vetoBalancos && vetoBalancos.has(seg));
   const isLinSeg = _SET_SEGS_LINEAR.has(seg);
 
   if (isBalSeg) {
@@ -636,7 +683,72 @@ function detectWavePropagante(proxyHist, fps, p) {
   if (htMax < p.propMagMin || thMax < p.propMagMin) return null;
   if (confHt < p.propConfMin || confTh < p.propConfMin) return null;
 
-  return { metricas: { htMax, thMax, confHt, confTh, windowFrames: win } };
+    return { metricas: { htMax, thMax, confHt, confTh, windowFrames: win } };
+}
+
+// Rodada 5.2 — detecção de torções transversais.
+// Consome histórico de proxies do SpatialProxyLayer (rot_mag_sh, rot_mag_hp,
+// twist_asymmetry, conf_twist). Coerência com detectWavePropagante: qualquer
+// amostra não-vertical na janela aborta a detecção (o guard de postura vaza
+// senão, e projeções horizontais inflam artificialmente rot_mag_*).
+// Retorna { subtypes: Set<string>, metricas } | null.
+// Subtipos NÃO são mutex — contrarotação assimétrica emite {torc_escapular,
+// torc_pelvica} coexistindo (o mesmo padrão adotado por isol_pelvica +
+// isol_cefalica). Cooldown '__body' agregado a jusante trata a semântica.
+function detectTorcao(proxyHist, fps, p) {
+  const win = secToFrames(p.torcWinSec, fps);
+  if (!proxyHist || proxyHist.length < win) return null;
+  const slice = sliceByWindow(proxyHist, win);
+
+  for (const pr of slice) {
+    if (pr.posture_vertical === false) return null;
+  }
+
+  let magShMax = 0, magHpMax = 0, twistAbsMax = 0, twistSignedAtMax = 0, confSum = 0;
+  for (const pr of slice) {
+    const ms = n(pr.rot_mag_sh);
+    const mh = n(pr.rot_mag_hp);
+    const tw = n(pr.twist_asymmetry);
+    if (ms > magShMax) magShMax = ms;
+    if (mh > magHpMax) magHpMax = mh;
+    const twAbs = Math.abs(tw);
+    if (twAbs > twistAbsMax) { twistAbsMax = twAbs; twistSignedAtMax = tw; }
+    confSum += n(pr.conf_twist);
+  }
+  const confMean = confSum / slice.length;
+
+  if (Math.max(magShMax, magHpMax) < p.torcMagMin) return null;
+  if (confMean < p.torcConfMin) return null;
+
+  const bothActive = magShMax >= p.torcMagMin && magHpMax >= p.torcMagMin;
+  const shOnly     = magShMax >= p.torcMagMin && magHpMax <  p.torcMagMin;
+  const hpOnly     = magHpMax >= p.torcMagMin && magShMax <  p.torcMagMin;
+  const twistSmall = twistAbsMax < p.torcBlocoTwistMax;
+
+  const subtypes = new Set();
+  if (bothActive && twistSmall) {
+    // Bloco (ou contrarotação pura — projetivamente indistinguíveis).
+    subtypes.add('torc_bloco');
+  } else if (bothActive) {
+    // Ambos cíngulos ativos com assimetria significativa: contrarotação
+    // assimétrica. Emite os dois subtipos; cooldown '__body' a jusante
+    // arbitra qual entra em 'fired' (herança de isol_pelvica + isol_cefalica).
+    subtypes.add('torc_escapular');
+    subtypes.add('torc_pelvica');
+  } else if (shOnly) {
+    subtypes.add('torc_escapular');
+  } else if (hpOnly) {
+    subtypes.add('torc_pelvica');
+  }
+  if (subtypes.size === 0) return null;
+
+  return {
+    subtypes,
+    metricas: {
+      magShMax, magHpMax, twistAbsMax, twistSignedAtMax, confMean,
+      windowFrames: win
+    }
+  };
 }
 
 // Rodada 5 — classifica a acentuação de energia do pulso a partir da série
@@ -870,12 +982,20 @@ export class FundamentalsDetector {
       if (segments[seg]) this._pushBuffer(seg, segments[seg]);
     }
 
-    if (proxies && typeof proxies === 'object') {
+        if (proxies && typeof proxies === 'object') {
       this.proxyHistory.push({
         z_dev_ht:   n(proxies.z_dev_ht),
         z_dev_th:   n(proxies.z_dev_th),
         conf_z_ht:  n(proxies.conf_z_ht),
         conf_z_th:  n(proxies.conf_z_th),
+        // Rodada 5.2 — canais de torção do SpatialProxyLayer.
+        // Consumidos exclusivamente por detectTorcao. Retidos aqui porque
+        // proxyHistory é a única série cronológica de proxies preservada
+        // no detector; sem este push, detectTorcao não teria janela para operar.
+        rot_mag_sh:      n(proxies.rot_mag_sh),
+        rot_mag_hp:      n(proxies.rot_mag_hp),
+        twist_asymmetry: n(proxies.twist_asymmetry),
+        conf_twist:      n(proxies.conf_twist),
         // Rodada 5.1 — retido para filtro do detectWavePropagante: amostras
         // com posture_vertical=false podem inflar z_dev_ht/z_dev_th (cabeça
         // e quadril projetivamente próximos com o corpo horizontal), gerando
@@ -929,6 +1049,35 @@ export class FundamentalsDetector {
       skipped: false
     };
 
+        // ── TORÇÕES (Rodada 5.2) ──────────────────────────────────────────────
+    // Roda ANTES da forma para que o Set de veto esteja disponível a classifyShape.
+    // Segmentos reportados por subtipo:
+    //   torc_escapular → 'torso'
+    //   torc_pelvica   → 'hips'
+    //   torc_bloco     → 'torso' E 'hips' (dois _markSub sequenciais)
+    // Cooldown '__body' agregado: contrarotação assimétrica e bloco produzem
+    // active/activeSub em múltiplos segmentos, mas apenas o PRIMEIRO segmento
+    // marcado no frame entra em fired/firedSub (herança semântica de
+    // isol_pelvica + isol_cefalica). Consistência: events[torcoes].total ==
+    // Σ eventsBySegment garantida por getReport (Rodada 5.1).
+    let vetoBalancos = null;
+    const torc = detectTorcao(this.proxyHistory, this.fps, this.params);
+    if (torc && torc.subtypes.size > 0) {
+      vetoBalancos = SEGS_TORCAO_VETO_BALANCOS;
+      for (const sub of torc.subtypes) {
+        if (sub === 'torc_escapular') {
+          this._markSub(entry, 'torcoes', sub, 'torso', '__body', torc.metricas);
+        } else if (sub === 'torc_pelvica') {
+          this._markSub(entry, 'torcoes', sub, 'hips',  '__body', torc.metricas);
+        } else if (sub === 'torc_bloco') {
+          // Ordem torso → hips: torso entra em fired; hips entra apenas em active
+          // (cooldown '__body' bloqueia a segunda marcação — comportamento herdado).
+          this._markSub(entry, 'torcoes', sub, 'torso', '__body', torc.metricas);
+          this._markSub(entry, 'torcoes', sub, 'hips',  '__body', torc.metricas);
+        }
+      }
+    }
+
     // ── FORMA (mutex: circulares × ondulacoes_temporal × (balancos | linear)) ─
     // classifyShape agora recebe seg e retorna { tipo, subtipo, metricas } | null.
     // Rodada 5.1 — segmentos globais 'arms'/'legs' são pulados: circulares e
@@ -937,10 +1086,11 @@ export class FundamentalsDetector {
     // active[f], inflando activeFrames[f].total (que ainda é size>0) mesmo
     // com bySegment excluindo-os depois. Alinha o loop com a intenção
     // declarada de SEGS_EXCLUDE_FROM_DENSITY.
+    // Rodada 5.2 — vetoBalancos passa adiante (null se torcoes não disparou).
     for (const seg of SEGMENTS) {
       if (!segments[seg]) continue;
       if (SEGS_EXCLUDE_FROM_DENSITY.has(seg)) continue;
-      const shape = classifyShape(this.buffers[seg], seg, this.fps, this.params);
+      const shape = classifyShape(this.buffers[seg], seg, this.fps, this.params, vetoBalancos);
       if (!shape) continue;
       if (shape.subtipo) {
         this._markSub(entry, shape.tipo, shape.subtipo, seg, '__body', shape.metricas);
@@ -1261,5 +1411,7 @@ export const _internals = Object.freeze({
   SEGS_EXCLUDE_FROM_DENSITY, FUNDAMENTAL_SUBTYPES, SUBTYPE_LABELS,
   // Rodada 4: novos detectores e utilitários
   detectPulseRelative, detectIsolationAxial, detectWavePropagante,
-  detectPulseLegacy, rms, buildPulseParentSlice
+  detectPulseLegacy, rms, buildPulseParentSlice,
+  // Rodada 5.2: torções transversais
+  detectTorcao, SEGS_TORCAO_VETO_BALANCOS
 });
