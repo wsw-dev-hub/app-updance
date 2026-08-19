@@ -1,8 +1,12 @@
 // Import dos módulos de explosão
 import { calculateExplosionPicos } from './explosionCalculator.js';
 import { renderExplosionChart, renderEffortDoughnut, renderOverlapChart, renderEffortRadar,
-         renderPostureEventChart/*, renderIntensityChart */, renderOscillationChart } from './explosionChart.js';
+         renderPostureEventChart/*, renderIntensityChart */, renderOscillationChart, renderFundamentalsChart } from './explosionChart.js';
 import { mountEffortFeedback } from './effortFeedback.js';   // ← NOVO         
+import { mountExplosionFeedback } from './explosionFeedback.js';   // ← feedback por segmento (par do renderExplosionChart) 
+// FundamentalsDetector NÃO é importado aqui: a instância vive em
+// explosionCalculator.js e é acessível via explosionData.global.fundamentalsDetector
+// quando algum consumidor deste arquivo precisar emitir getReport() sob demanda.        
 
 // ── OBJETIVO ALMEJADO da coreografia ────────────────────────────────────────
 // Fonte de verdade migrou para o <select id="choreoProfileSelect">: o `value`
@@ -16,7 +20,8 @@ const PERFIS_FEEDBACK = new Set([
   'percussivo',
   'fluido_lirico',
   'contido_minimal',
-  'denso_dramatico'
+  'denso_dramatico', 
+  'agil'
 ]);
 
 // Ponte para perfis expostos na UI antes de existirem no catálogo.
@@ -26,7 +31,7 @@ const PERFIS_FEEDBACK = new Set([
 // idêntica à da opção Equilibrado). Remover a entrada assim que a chave for
 // implementada — e incluí-la em PERFIS_FEEDBACK acima.
 const ALIAS_PERFIL = {
-  agil_leve: 'percussivo'
+  agil_leve: 'agil'
 };
 
 const PERFIL_PADRAO      = 'equilibrado';   // precisa casar com o <option selected>
@@ -106,13 +111,17 @@ sideColorToggle.onchange = e => {
 // Resolve a escolha da UI para uma chave que EXISTE no catálogo de feedback.
 // Ordem: chave direta → alias declarado → padrão. Nunca devolve undefined,
 // então mountEffortFeedback jamais recebe um objetivo inexistente.
+// Log: resolução via alias declarado é comportamento esperado (correspondência
+// UI ↔ catálogo permanente) e sai como debug. Só o cair no padrão — chave
+// desconhecida SEM ponte — permanece como warn, por ser sintoma de divergência
+// entre HTML e catálogo que auditPerfilOptions() deveria ter capturado no boot.
 function resolvePerfilFeedback(valor) {
   if (PERFIS_FEEDBACK.has(valor)) return valor;
 
   const alias = ALIAS_PERFIL[valor];
   if (alias && PERFIS_FEEDBACK.has(alias)) {
-    console.warn(
-      `[perfil] "${valor}" ainda não existe em effortFeedback.js; usando "${alias}".`
+    console.debug(
+      `[perfil] "${valor}" resolvido por alias declarado para "${alias}".`
     );
     return alias;
   }
@@ -177,6 +186,8 @@ function initChoreoProfile() {
     try {
       mountEffortFeedback('effortFeedback', lastExplosionData,
                           resolvePerfilFeedback(objetivoAlvo));
+      mountExplosionFeedback('explosionFeedback', lastExplosionData,
+                             resolvePerfilFeedback(objetivoAlvo));
     } catch (err) {
       console.error('[perfil] falha ao remontar o feedback:', err?.message ?? err);
     }
@@ -818,6 +829,15 @@ async function processVideo() {
   renderEffortDoughnut(explosionData, 'effortDoughnut');
   // ── NOVO: feedback textual por objetivo (mesma fonte do doughnut) ──
   mountEffortFeedback('effortFeedback', explosionData, resolvePerfilFeedback(objetivoAlvo));
+  // ── NOVO: feedback por segmento (mesma fonte do explosionChart) ──
+  mountExplosionFeedback('explosionFeedback', explosionData, resolvePerfilFeedback(objetivoAlvo));
+  // Fundamentos por densidade de presença no trecho — consome
+  // global.fundamentalsReport (produzido em explosionCalculator.js via
+  // FundamentalsDetector.getReport()). Sub-ranges dentro do trecho já
+  // processado podem ser plotados chamando renderFundamentalsChart passando
+  // explosionData.global.fundamentalsDetector.getReport({startSec, endSec})
+  // no lugar de explosionData.
+  renderFundamentalsChart(explosionData, 'fundamentalsChart', 'density');
   // Depois dos outros renders:
   renderOscillationChart(explosionData, 'oscillationChart');
   // Gráfico de Intensidade de Movimentos 
@@ -830,6 +850,7 @@ async function processVideo() {
   renderOverlapChart(explosionData, 'overlapChart');
   // Nova funcionalidade: Postura, Saltos e Giros
   renderPostureEventChart(explosionData, 'postureEventChart');
+  
 }
 
 // ================= PLAYBACK =================

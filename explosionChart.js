@@ -227,6 +227,14 @@ export function udxExternalTooltip(context) {
     return;
   }
 
+  // ── DIAGNÓSTICO TEMPORÁRIO — remover após confirmação ──
+  console.debug('[udxExternalTooltip] modelo:', {
+    hasBeforeBody: Array.isArray(tooltip.beforeBody) && tooltip.beforeBody.length,
+    hasAfterBody:  Array.isArray(tooltip.afterBody)  && tooltip.afterBody.length,
+    afterBodySample: tooltip.afterBody?.slice(0, 3)
+  });
+  // ────────────────────────────────────────────────────────
+  
   // ── Monta o conteúdo a partir do MODELO do tooltip ────────────────
   // tooltip.title  → array de linhas do título
   // tooltip.body   → array de { before, lines, after }
@@ -244,6 +252,15 @@ export function udxExternalTooltip(context) {
 
     if (bodyItems.length) {
       html += '<div class="udx-tt-body">';
+
+      // ── beforeBody (top-level): linhas globais renderizadas ANTES dos itens.
+      // Chart.js armazena o retorno da callback tooltip.callbacks.beforeBody
+      // aqui, não em body[i].before. Sem swatch (não pertence a nenhum item).
+      const beforeBodyLines = tooltip.beforeBody || [];
+      beforeBodyLines.forEach(line => {
+        html += `<div class="udx-tt-row"><span class="udx-tt-swatch udx-tt-swatch--ghost"></span><span class="udx-tt-text">${_esc(line)}</span></div>`;
+      });
+
       bodyItems.forEach((body, i) => {
         const c   = tooltip.labelColors?.[i] || {};
         const bg  = c.backgroundColor || 'transparent';
@@ -260,6 +277,17 @@ export function udxExternalTooltip(context) {
           html += `<div class="udx-tt-row">${sw}<span class="udx-tt-text">${_esc(line)}</span></div>`;
         });
       });
+
+      // ── afterBody (top-level): linhas globais renderizadas APÓS os itens.
+      // Consome o retorno de tooltip.callbacks.afterBody — que em
+      // renderFundamentalsChart carrega Densidade / Tempo ativo / Eventos +
+      // breakdown "— Influência por subtipo —" (ou "por segmento"). Sem essa
+      // leitura, todo o detalhamento fino era descartado pelo renderer.
+      const afterBodyLines = tooltip.afterBody || [];
+      afterBodyLines.forEach(line => {
+        html += `<div class="udx-tt-row"><span class="udx-tt-swatch udx-tt-swatch--ghost"></span><span class="udx-tt-text">${_esc(line)}</span></div>`;
+      });
+
       html += '</div>';
     }
 
@@ -2630,14 +2658,6 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
             padding: _lg.padding,
             boxWidth: _lg.boxWidth,
             color: UDX_PALETTE.text,
-            /*generateLabels: () => (
-              ['dominante', 'frequente', 'ocasional', 'esporadico', 'ausente'].map(id => ({
-                text: id,
-                fillStyle:   presenceColors[id] + '99',
-                strokeStyle: presenceColors[id],
-                lineWidth: 1.5,
-                hidden: false
-              }))*/
             // fontColor explícito em cada item — evita queda para o default preto
             // do Chart.js quando labels.color não é herdado dentro de generateLabels.
             // Labels ('dominante'…'ausente') permanecem inalterados (paleta original
@@ -2677,37 +2697,21 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
               const row = rows[ctx.dataIndex];
               return `  ${formatValue(row.value)}  (${row.rotulo})`;
             },
-            /*afterBody: (items) => {
-              const row = rows[items[0].dataIndex];
-              const parts = [
-                `Densidade: ${(row.density * 100).toFixed(1)}%`,
-                `Tempo ativo: ${row.activeSec.toFixed(1)}s`,
-                `Eventos: ${row.events}`
-              ];
-              // Breakdown por segmento (top 3 por eventos), quando existir
-              if (row.bySegment?.eventsBySegment) {
-                const top = Object.entries(row.bySegment.eventsBySegment)
-                  .filter(([, v]) => Number(v) > 0)
-                  .sort((a, b) => Number(b[1]) - Number(a[1]))
-                  .slice(0, 3)
-                  .map(([seg, v]) => `${seg}: ${Number(v)}`);
-                if (top.length) parts.push(`Segmentos (eventos): ${top.join(' · ')}`);
-              }
-              return parts;
-            }*/
-                       // Rodada 5 — breakdown percentual por fundamento.
+            // Rodada 5 — breakdown percentual por fundamento.
             // Fonte:
             //   • pulsos/caminhadas/isolações/ondulações → row.bySubtype (activeSec)
             //   • balanços/circulares                    → row.bySegment.activeSecBySegment
             // Percentual = activeSec_item / Σ activeSec do grupo × 100.
-                        afterBody: (items) => {
+            afterBody: (items) => {
               const row = rows[items[0].dataIndex];
               const parts = [
                 `Densidade: ${(row.density * 100).toFixed(1)}%`,
                 `Tempo ativo: ${row.activeSec.toFixed(1)}s`,
                 `Eventos: ${row.events}`
               ];
-
+              // ── DIAGNÓSTICO TEMPORÁRIO — remover após confirmação ──
+              console.debug('[fundamentalsChart.afterBody] invocada para', row.key, '→ parts=', parts);
+              // ────────────────────────────────────────────────────────
               const fmtPct = v => `${(Number(v) || 0).toFixed(1)}%`;
 
               // Deriva shares a partir de pares [nome, valor].

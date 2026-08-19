@@ -73,7 +73,7 @@ const APELIDO = Object.freeze({
   'Fluidos': 'suave', 'Leves': 'leve', 'Minimalista': 'minimalista'
 });
 const LEIGO = Object.freeze({
-  Impacto: 'força e explosão', Agilidade: 'rapidez', Densidade: 'peso e sustentação',
+  Impacto: 'energia e explosão', Agilidade: 'rapidez', Densidade: 'peso e sustentação',
   Fluidez: 'continuidade', Leveza: 'leveza', Detalhamento: 'detalhe e controle'
 });
 const SUGESTAO = Object.freeze({
@@ -183,28 +183,38 @@ function alvo(min, a2, a3, a4) {
 export const OBJETIVOS = Object.freeze({
   equilibrado: Object.freeze({ id: 'equilibrado', nome: 'Equilibrado / Versátil',
     descricao: 'Repertório técnico balanceado, sem qualidade dominante.',
-    alvos: Object.freeze({ Impacto: alvo(12,17,22), Agilidade: alvo(12,17,22), Densidade: alvo(12,16,22),
-                           Fluidez: alvo(12,17,22), Leveza: alvo(12,17,22), Detalhamento: alvo(12,16,22) }) }),
+    alvos: Object.freeze({ Impacto: alvo(12,17,22), Agilidade: alvo(12,17,22), Densidade: alvo(12,17,22),
+                           Fluidez: alvo(12,17,22), Leveza: alvo(12,17,22), Detalhamento: alvo(12,17,22) }) }),
+
+  agil: Object.freeze({ id: 'agil', nome: 'Agilidade / Flúido',
+    descricao: 'Agilidade/Fluidez: velocidade, fluxo e suavidade dão o tom.',
+    alvos: Object.freeze({ Impacto: alvo(4,8,10), Agilidade: alvo(29,34,46), Densidade: alvo(5,10,15),
+                           Fluidez: alvo(26,30,39), Leveza: alvo(6,10,14), Detalhamento: alvo(6,10,16) }),
+    pesos: Object.freeze({ Agilidade: 1.5, Fluidez: 1.3, Leveza: 1 }) }),
+
   percussivo: Object.freeze({ id: 'percussivo', nome: 'Percussivo / Explosivo',
     descricao: 'Urbano/percussivo: acento, ataque e rapidez em primeiro plano.',
-    alvos: Object.freeze({ Impacto: alvo(22,30,38), Agilidade: alvo(20,26,32), Densidade: alvo(10,14,20),
+    alvos: Object.freeze({ Impacto: alvo(28,35,40), Agilidade: alvo(20,26,32), Densidade: alvo(10,14,20),
                            Fluidez: alvo(6,10,16), Leveza: alvo(6,10,14), Detalhamento: alvo(6,10,16) }),
-    pesos: Object.freeze({ Impacto: 1.5, Agilidade: 1.3 }) }),
+    pesos: Object.freeze({ Impacto: 1.5, Agilidade: 1.3, Densidade: 1 }) }),
+
   fluido_lirico: Object.freeze({ id: 'fluido_lirico', nome: 'Fluido / Lírico',
     descricao: 'Contemporâneo/lírico: continuidade e leveza sustentadas.',
-    alvos: Object.freeze({ Impacto: alvo(4,8,12), Agilidade: alvo(8,12,18), Densidade: alvo(8,12,18),
-                           Fluidez: alvo(26,34,42), Leveza: alvo(18,24,30), Detalhamento: alvo(6,10,16) }),
-    pesos: Object.freeze({ Fluidez: 1.5, Leveza: 1.3 }) }),
+    alvos: Object.freeze({ Impacto: alvo(4,8,12), Agilidade: alvo(6,10,14), Densidade: alvo(6,10,14),
+                           Fluidez: alvo(26,34,42), Leveza: alvo(22,27,32), Detalhamento: alvo(6,10,14) }),
+    pesos: Object.freeze({ Fluidez: 1.5, Leveza: 1.3,Agilidade: 1 }) }),
+
   contido_minimal: Object.freeze({ id: 'contido_minimal', nome: 'Contido / Minimalista',
     descricao: 'Minimalismo controlado: micro-amplitude e contenção expressiva.',
-    alvos: Object.freeze({ Impacto: alvo(3,6,10), Agilidade: alvo(6,10,14), Densidade: alvo(12,18,24),
-                           Fluidez: alvo(12,16,24), Leveza: alvo(14,20,26), Detalhamento: alvo(22,30,40) }),
-    pesos: Object.freeze({ Leveza: 1.2, Detalhamento: 1.5 }) }),
+    alvos: Object.freeze({ Impacto: alvo(4,8,12), Agilidade: alvo(6,10,14), Densidade: alvo(8,12,18),
+                           Fluidez: alvo(10,14,20), Leveza: alvo(22,27,32), Detalhamento: alvo(28,34,42) }),
+    pesos: Object.freeze({ Detalhamento: 1.5, Leveza: 1.3, Densidade: 1 }) }),
+
   denso_dramatico: Object.freeze({ id: 'denso_dramatico', nome: 'Denso / Dramático',
     descricao: 'Peso e drama: sustentação carregada com acentos de impacto.',
-    alvos: Object.freeze({ Impacto: alvo(14,20,26), Agilidade: alvo(6,10,16), Densidade: alvo(26,34,42),
-                           Fluidez: alvo(10,14,20), Leveza: alvo(6,10,16), Detalhamento: alvo(6,12,16) }),
-    pesos: Object.freeze({ Impacto: 1.2, Densidade: 1.5 }) })
+    alvos: Object.freeze({ Impacto: alvo(20,26,32), Agilidade: alvo(4,8,12), Densidade: alvo(28,34,42),
+                           Fluidez: alvo(6,10,16), Leveza: alvo(4,8,12), Detalhamento: alvo(8,12,16) }),
+    pesos: Object.freeze({ Densidade: 1.5, Impacto: 1.3, Detalhamento: 1 }) })
 });
 
 export function validarObjetivo(o) {
@@ -239,7 +249,8 @@ const LIMIARES = Object.freeze({
 const num = v => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
 const r1  = v => Math.round(num(v) * 10) / 10;
 
-function aderenciaDe(pct, a) {
+//function aderenciaDe(pct, a) {
+export function aderenciaDe(pct, a) {
   const min = a.min ?? a.lo, max = a.max ?? a.hi;
   const iMin = a.idealMin ?? a.ideal, iMax = a.idealMax ?? a.ideal;
   const larg = Math.max(max - min, 1e-6);

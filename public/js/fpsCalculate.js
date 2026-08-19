@@ -1,7 +1,7 @@
 // Import dos módulos de explosão
 import { calculateExplosionPicos } from './explosionCalculator--.js';
 import { renderExplosionChart, renderEffortDoughnut, renderOverlapChart, renderEffortRadar,
-         renderPostureEventChart/*, renderIntensityChart */, renderOscillationChart, renderFundamentalsChart } from './explosionChart.js';
+         renderPostureEventChart/*, renderIntensityChart */, renderOscillationChart, renderFundamentalsChart } from './explosionChart--.js';
 import { mountEffortFeedback } from './effortFeedback.js';   // ← NOVO         
 import { mountExplosionFeedback } from './explosionFeedback.js';   // ← feedback por segmento (par do renderExplosionChart) 
 // FundamentalsDetector NÃO é importado aqui: a instância vive em
