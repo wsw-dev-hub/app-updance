@@ -226,14 +226,6 @@ export function udxExternalTooltip(context) {
     el.classList.remove('is-visible');
     return;
   }
-
-  // ── DIAGNÓSTICO TEMPORÁRIO — remover após confirmação ──
-  console.debug('[udxExternalTooltip] modelo:', {
-    hasBeforeBody: Array.isArray(tooltip.beforeBody) && tooltip.beforeBody.length,
-    hasAfterBody:  Array.isArray(tooltip.afterBody)  && tooltip.afterBody.length,
-    afterBodySample: tooltip.afterBody?.slice(0, 3)
-  });
-  // ────────────────────────────────────────────────────────
   
   // ── Monta o conteúdo a partir do MODELO do tooltip ────────────────
   // tooltip.title  → array de linhas do título
@@ -2709,9 +2701,7 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
                 `Tempo ativo: ${row.activeSec.toFixed(1)}s`,
                 `Eventos: ${row.events}`
               ];
-              // ── DIAGNÓSTICO TEMPORÁRIO — remover após confirmação ──
-              console.debug('[fundamentalsChart.afterBody] invocada para', row.key, '→ parts=', parts);
-              // ────────────────────────────────────────────────────────
+              
               const fmtPct = v => `${(Number(v) || 0).toFixed(1)}%`;
 
               // Deriva shares a partir de pares [nome, valor].
@@ -2767,7 +2757,8 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
                     breakdown = derive([
                       ['escapular (ombros / quadris parados)', secOf('torc_escapular')],
                       ['pélvica (quadris / ombros parados)',   secOf('torc_pelvica')],
-                      ['sincronizada (bloco / contrarotação)', secOf('torc_bloco')]
+                      //['sincronizada (bloco / contrarotação)', secOf('torc_bloco')]
+                      ['sincronizada (giros)', secOf('torc_bloco')]
                     ]);
                     break;
                 }
