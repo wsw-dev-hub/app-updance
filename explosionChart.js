@@ -2508,10 +2508,10 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
   // linearDominance E ZCR ≤ linearZcrMax, opera em SEGS_LINEAR). Sem esta
   // entrada, report.byFundamental.linear era gerado mas nunca plotado.
   const fundamentalsKeys = [
-    'pulsos', 'balancos', 'circulares', 'ondulacoes', 'isolacoes', 'caminhadas', 'linear'
+  'pulsos', 'balancos', 'circulares', 'ondulacoes', 'isolacoes', 'caminhadas', 'linear', 'torcoes'
   ];
   const fundamentalsLabels = [
-    'Pulsos', 'Balanços', 'Circulares', 'Ondulações', 'Isolações', 'Caminhadas', 'Lineares'
+    'Pulsos', 'Balanços', 'Circulares', 'Ondulações', 'Isolações', 'Caminhadas', 'Lineares', 'Torções'
   ];
 
   // Paleta própria das faixas de PRESENÇA — NÃO reutiliza levelColors do
@@ -2700,7 +2700,7 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
             //   • pulsos/caminhadas/isolações/ondulações → row.bySubtype (activeSec)
             //   • balanços/circulares                    → row.bySegment.activeSecBySegment
             // Percentual = activeSec_item / Σ activeSec do grupo × 100.
-            afterBody: (items) => {
+                        afterBody: (items) => {
               const row = rows[items[0].dataIndex];
               const parts = [
                 `Densidade: ${(row.density * 100).toFixed(1)}%`,
@@ -2711,25 +2711,32 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
               const fmtPct = v => `${(Number(v) || 0).toFixed(1)}%`;
 
               // Deriva shares a partir de pares [nome, valor].
+              // Ordena decrescente por percentual para leitura imediata do dominante.
+              // Omite entradas com 0% quando pelo menos uma > 0, mantendo o tooltip enxuto.
               const derive = pairs => {
                 const total = pairs.reduce((s, [, v]) => s + (Number(v) || 0), 0);
-                return pairs.map(([nome, v]) => [
+                const shares = pairs.map(([nome, v]) => [
                   nome,
                   total > 0 ? ((Number(v) || 0) / total) * 100 : 0
                 ]);
+                const anyPositive = shares.some(([, p]) => p > 0);
+                return (anyPositive ? shares.filter(([, p]) => p > 0) : shares)
+                  .sort((a, b) => b[1] - a[1]);
               };
 
               // Sub-fundamento (subtipo) — precedência sobre bySegment.
+              // Rótulos alinhados a SUBTYPE_LABELS (fundamentalsDetector.js).
               const bySub = row.bySubtype;
               let breakdown = null;
+              let breakdownTitle = '— Influência por subtipo —';
 
               if (bySub) {
                 const secOf = sub => Number(bySub[sub]?.activeSec) || 0;
                 switch (row.key) {
                   case 'pulsos':
                     breakdown = derive([
-                      ['aterrado', secOf('pulso_aterrado')],
-                      ['suspenso', secOf('pulso_suspenso')]
+                      ['aterrado (acentuação p/ baixo)', secOf('pulso_aterrado')],
+                      ['suspenso (acentuação p/ cima)',  secOf('pulso_suspenso')]
                     ]);
                     break;
                   case 'caminhadas':
@@ -2741,15 +2748,22 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
                     break;
                   case 'isolacoes':
                     breakdown = derive([
-                      ['cabeça',  secOf('isol_cefalica')],
-                      ['tronco',  secOf('isol_axial')],
-                      ['quadril', secOf('isol_pelvica')]
+                      ['cefálica (cabeça / tronco parado)',     secOf('isol_cefalica')],
+                      ['axial (cabeça+tronco / quadril parado)', secOf('isol_axial')],
+                      ['pélvica (quadril / tronco parado)',     secOf('isol_pelvica')]
                     ]);
                     break;
                   case 'ondulacoes':
                     breakdown = derive([
-                      ['corporal',  secOf('wave_propagante')],
-                      ['segmentos', secOf('wave_temporal')]
+                      ['propagante (body wave sagital)', secOf('wave_propagante')],
+                      ['temporal (intra-segmento)',      secOf('wave_temporal')]
+                    ]);
+                    break;
+                  case 'torcoes':
+                    breakdown = derive([
+                      ['escapular (ombros / quadris parados)', secOf('torc_escapular')],
+                      ['pélvica (quadris / ombros parados)',   secOf('torc_pelvica')],
+                      ['sincronizada (bloco / contrarotação)', secOf('torc_bloco')]
                     ]);
                     break;
                 }
@@ -2757,24 +2771,41 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
                 const seg = row.bySegment.activeSecBySegment;
                 const secOf = k => Number(seg[k]) || 0;
                 const pair = (a, b) => secOf(a) + secOf(b);
+                breakdownTitle = '— Influência por segmento —';
+
                 if (row.key === 'balancos') {
+                  // SEGS_BALANCOS = head, torso, hips, shoulder_L/R, hand_L/R
                   breakdown = derive([
                     ['cabeça',  secOf('head')],
                     ['tronco',  secOf('torso')],
-                    ['quadril', secOf('hips')]
+                    ['quadril', secOf('hips')],
+                    ['ombros',  pair('shoulder_left', 'shoulder_right')],
+                    ['mãos',    pair('hand_left', 'hand_right')]
                   ]);
                 } else if (row.key === 'circulares') {
+                  // circulares operam sobre todos SEGMENTS exceto arms/legs globais.
                   breakdown = derive([
                     ['cabeça',  secOf('head')],
-                    ['ombros',  pair('shoulder_left', 'shoulder_right')],
                     ['tronco',  secOf('torso')],
-                    ['quadril', secOf('hips')]
+                    ['quadril', secOf('hips')],
+                    ['ombros',  pair('shoulder_left', 'shoulder_right')],
+                    ['mãos',    pair('hand_left', 'hand_right')],
+                    ['braços',  pair('arms_left', 'arms_right')],
+                    ['pernas',  pair('legs_left', 'legs_right')]
+                  ]);
+                } else if (row.key === 'linear') {
+                  // SEGS_LINEAR = arms_left/right, legs_left/right (axiais excluídos por escopo).
+                  breakdown = derive([
+                    ['braço esq.',  secOf('arms_left')],
+                    ['braço dir.',  secOf('arms_right')],
+                    ['perna esq.',  secOf('legs_left')],
+                    ['perna dir.',  secOf('legs_right')]
                   ]);
                 }
               }
 
               if (breakdown && breakdown.length) {
-                parts.push('— Influência —');
+                parts.push(breakdownTitle);
                 for (const [nome, pct] of breakdown) {
                   parts.push(`  ${nome}: ${fmtPct(pct)}`);
                 }
