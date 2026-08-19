@@ -6867,7 +6867,24 @@ function detectLinear(
       //                           relatórios de sub-ranges via
       //                           getReport({ startSec, endSec }) sem reprocessar.
       // Consumido por renderFundamentalsChart(explosionData, 'fundamentalsChart').
-      fundamentalsReport: fundamentalsDetector.getReport(),
+      //
+      // startSec/endSec passados EXPLICITAMENTE — sem eles, o detector infere
+      // range a partir de tl[0].t / tl[last].t, que começam em WARMUP_FRAMES+1
+      // (loop L2704 desta função) e podem excluir frames sem pose (fpsCalculate
+      // L772) ou frames pulados pela posture guard. Isso deslocaria startSec
+      // exibido no fundamentalsChart em ~(WARMUP_FRAMES+1)/fps (≈0,53 s a 30 fps
+      // com o default) contra os indicadores da timeline principal. Usar
+      // processedFrames[0].time e processedFrames[last].time reflete a janela
+      // real analisada pelo pipeline (startTime/endTime snappados em CFR;
+      // pares VFR-snappados em VFR).
+      fundamentalsReport: fundamentalsDetector.getReport(
+        processedFrames.length > 0
+          ? {
+              startSec: processedFrames[0].time,
+              endSec:   processedFrames[processedFrames.length - 1].time
+            }
+          : {}
+      ),
       fundamentalsDetector: fundamentalsDetector
     },
     postureAnalysis,

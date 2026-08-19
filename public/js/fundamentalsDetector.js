@@ -1171,14 +1171,23 @@ export class FundamentalsDetector {
    *   • Última métrica observada por (fundamento/subtipo, segmento) para tooltip
    *   • Campo hasSubtypes por fundamento e nova estrutura bySubtype
    */
-  getReport({ startSec, endSec } = {}) {
+      getReport({ startSec, endSec } = {}) {
     const tl = this.timeline;
     const hasTs = tl.length > 0;
+    // Range REQUISITADO — honra os limites do consumidor verbatim quando finitos.
+    // A clampagem anterior contra tl[0].t / tl[last].t confundia "range solicitado"
+    // com "range observado", escondendo a diferença entre a janela que o usuário
+    // selecionou na timeline principal e a janela que efetivamente entrou na
+    // timeline do detector (warm-up de análise em explosionCalculator.js L2704,
+    // frames sem pose descartados em fpsCalculate.js L772, frames pulados pela
+    // posture guard em L1032 deste arquivo). O consumidor precisa saber "o que
+    // foi pedido"; a cobertura efetivamente analisada é reportada abaixo em
+    // framesUsed / effectiveDurationSec.
     const rangeStart = Number.isFinite(startSec)
-      ? Math.max(startSec, hasTs ? tl[0].t : 0)
+      ? startSec
       : (hasTs ? tl[0].t : 0);
     const rangeEnd = Number.isFinite(endSec)
-      ? Math.min(endSec, hasTs ? tl[tl.length - 1].t : 0)
+      ? endSec
       : (hasTs ? tl[tl.length - 1].t : 0);
 
     // Frames no range temporal — separados entre "used" (contam) e "skipped" (metadado)
@@ -1186,7 +1195,12 @@ export class FundamentalsDetector {
     const framesUsed = framesInRange.filter(e => !e.skipped);
     const nFramesUsed = framesUsed.length;
     const framesSkippedInRange = framesInRange.length - nFramesUsed;
-    const rangeDurationSec = nFramesUsed / this.fps;
+    // durationSec = janela wall-clock do usuário (rangeEnd - rangeStart).
+    // effectiveDurationSec = tempo efetivamente amostrado pelo detector
+    // (nFramesUsed / fps). Coincidem quando não há warm-up, perda de pose nem
+    // posture guard; divergem proporcionalmente às exclusões.
+    const rangeDurationSec = Math.max(0, rangeEnd - rangeStart);
+    const effectiveDurationSec = nFramesUsed / this.fps;
 
     // Aggregate por fundamento
     const activeFrames = {};
@@ -1362,12 +1376,17 @@ export class FundamentalsDetector {
         framesSkippedByPostureGuard: this.framesSkippedByPostureGuard,
         excludedFromDensity: [...SEGS_EXCLUDE_FROM_DENSITY],
         range: Object.freeze({
-          startSec:      parseFloat(rangeStart.toFixed(3)),
-          endSec:        parseFloat(rangeEnd.toFixed(3)),
-          frames:        framesInRange.length,
-          framesUsed:    nFramesUsed,
-          framesSkipped: framesSkippedInRange,
-          durationSec:   parseFloat(rangeDurationSec.toFixed(3))
+          startSec:             parseFloat(rangeStart.toFixed(3)),
+          endSec:               parseFloat(rangeEnd.toFixed(3)),
+          frames:               framesInRange.length,
+          framesUsed:           nFramesUsed,
+          framesSkipped:        framesSkippedInRange,
+          durationSec:          parseFloat(rangeDurationSec.toFixed(3)),
+          // Duração efetivamente amostrada (frames que produziram densidade),
+          // distinta de durationSec (janela wall-clock do usuário). Útil para
+          // consumidores que exibem cobertura, e para diagnosticar quando a
+          // razão effectiveDurationSec/durationSec cai muito abaixo de 1.0.
+          effectiveDurationSec: parseFloat(effectiveDurationSec.toFixed(3))
         })
       }),
       byFundamental: Object.freeze(byFundamental),
