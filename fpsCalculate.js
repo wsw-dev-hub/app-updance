@@ -805,7 +805,7 @@ async function processVideo() {
   // =================================================================
   // ALTERAÇÃO PRINCIPAL: Passa o config para o cálculo
   // =================================================================
-  const explosionData = calculateExplosionPicos(
+    const explosionData = calculateExplosionPicos(
     processedFrames,
     frameDuration,
     //{}   // ← agora usa os valores calibrados dinamicamente
@@ -813,7 +813,17 @@ async function processVideo() {
     ...detectedConfig,   // ← agora passa de fato o config calibrado por FPS
     // Offset do intervalo selecionado — usado no tooltip do oscillationChart
     // para exibir o tempo absoluto do vídeo além do tempo relativo ao trecho.
-    analysisOffsetTime: startTime   // ← segundos; 0 se análise do vídeo completo
+    analysisOffsetTime:   startTime,  // ← segundos; 0 se análise do vídeo completo
+    // Marcador FINAL do usuário (pós-snap à grade de frames). Consumido pelo
+    // calculator EXCLUSIVAMENTE para delimitar o range reportado em
+    // fundamentalsReport (getReport({startSec, endSec})). Sem este campo, o
+    // calculator caía em processedFrames[0].time / processedFrames[last].time,
+    // que divergem do que o usuário vê nos indicadores da timeline por causa
+    // de: (a) frames sem pose descartados em L773 desta função; (b) warm-up
+    // de análise em L2704 do calculator, que exclui os primeiros
+    // WARMUP_FRAMES+1 frames de processFrame(). Nenhum outro consumidor no
+    // calculator lê este campo — semântica isolada, sem risco de regressão.
+    analysisRangeEndTime: endTime
     }
   );
 

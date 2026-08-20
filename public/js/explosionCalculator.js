@@ -28,7 +28,7 @@ import {
 } from './motionGuards.js';
 import { SpatialProxyLayer } from './spatialProxyLayer.js';
 import { isRelevantOverlap } from './overlapBands.js';
-import { FundamentalsDetector } from './fundamentalsDetector.js';
+import { FundamentalsDetector } from './fundamentalsDetector-.js';
 
 export function calculateExplosionPicos(processedFrames, frameDuration, config = {}) {
 
@@ -6859,32 +6859,52 @@ function detectLinear(
       })(),
       // ── FUNDAMENTOS DE MOVIMENTO (pipeline paralelo, ver fundamentalsDetector.js) ──
       // Duas exposições complementares:
-      //  - fundamentalsReport   : snapshot equivalente a getReport() sobre TODO
-      //                           o trecho processado (o range do usuário na
-      //                           timeline principal). Formato:
+      //  - fundamentalsReport   : snapshot equivalente a getReport() sobre a
+      //                           JANELA SELECIONADA pelo usuário (marcadores
+      //                           inicial/final da timeline principal, pós-snap
+      //                           à grade de frames). Formato:
       //                           { meta, byFundamental, fundamentals[], presenceBands[] }
       //  - fundamentalsDetector : a instância viva, para o consumidor pedir
       //                           relatórios de sub-ranges via
       //                           getReport({ startSec, endSec }) sem reprocessar.
       // Consumido por renderFundamentalsChart(explosionData, 'fundamentalsChart').
       //
-      // startSec/endSec passados EXPLICITAMENTE — sem eles, o detector infere
-      // range a partir de tl[0].t / tl[last].t, que começam em WARMUP_FRAMES+1
-      // (loop L2704 desta função) e podem excluir frames sem pose (fpsCalculate
-      // L772) ou frames pulados pela posture guard. Isso deslocaria startSec
-      // exibido no fundamentalsChart em ~(WARMUP_FRAMES+1)/fps (≈0,53 s a 30 fps
-      // com o default) contra os indicadores da timeline principal. Usar
-      // processedFrames[0].time e processedFrames[last].time reflete a janela
-      // real analisada pelo pipeline (startTime/endTime snappados em CFR;
-      // pares VFR-snappados em VFR).
-      fundamentalsReport: fundamentalsDetector.getReport(
-        processedFrames.length > 0
-          ? {
-              startSec: processedFrames[0].time,
-              endSec:   processedFrames[processedFrames.length - 1].time
-            }
-          : {}
-      ),
+      // FONTE DE VERDADE = MARCADORES DO USUÁRIO (config.analysisOffsetTime /
+      // config.analysisRangeEndTime), propagados por fpsCalculate.js após o
+      // snap à grade nativa de frames. Alternativas descartadas e o motivo:
+      //   • getReport() sem argumentos → cai em tl[0].t / tl[last].t, que
+      //     começam em WARMUP_FRAMES+1 (loop L2704) — desloca startSec em
+      //     ~0,53 s a 30 fps contra os indicadores.
+      //   • processedFrames[0].time / processedFrames[last].time → divergem
+      //     dos marcadores quando frames-borda não têm pose (fpsCalculate
+      //     L772-773 pula com `continue`).
+      // A janela do usuário reflete o intervalo semanticamente selecionado;
+      // durationSec (janela wall-clock) e effectiveDurationSec (nFramesUsed
+      // / fps) coexistem no report.meta.range e permitem ao consumidor
+      // diagnosticar cobertura efetiva quando warm-up ou drops reduzem a
+      // amostragem.
+      // Fallback (apenas quando analysisRangeEndTime é undefined —
+      // retrocompatibilidade com callers que não propagam o endTime):
+      // processedFrames[0].time / processedFrames[last].time.
+      fundamentalsReport: (() => {
+        const hasUserRange =
+          Number.isFinite(config.analysisRangeEndTime)
+          && Number.isFinite(analysisOffsetTime);
+        if (hasUserRange) {
+          return fundamentalsDetector.getReport({
+            startSec: analysisOffsetTime,
+            endSec:   config.analysisRangeEndTime
+          });
+        }
+        return fundamentalsDetector.getReport(
+          processedFrames.length > 0
+            ? {
+                startSec: processedFrames[0].time,
+                endSec:   processedFrames[processedFrames.length - 1].time
+              }
+            : {}
+        );
+      })(),
       fundamentalsDetector: fundamentalsDetector
     },
     postureAnalysis,
