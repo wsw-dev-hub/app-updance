@@ -28,7 +28,7 @@ import {
 } from './motionGuards.js';
 import { SpatialProxyLayer } from './spatialProxyLayer.js';
 import { isRelevantOverlap } from './overlapBands.js';
-import { FundamentalsDetector } from './fundamentalsDetector-.js';
+import { FundamentalsDetector } from './fundamentalsDetector.js';
 
 export function calculateExplosionPicos(processedFrames, frameDuration, config = {}) {
 
