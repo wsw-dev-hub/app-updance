@@ -66,10 +66,11 @@ export const FUNDAMENTALS = Object.freeze([
 //     wave_propagante  — z_dev_ht + z_dev_th cruzam limiar na mesma janela (via SpatialProxyLayer)
 export const FUNDAMENTAL_SUBTYPES = Object.freeze({
   isolacoes:  Object.freeze(['isol_axial', 'isol_pelvica', 'isol_cefalica']),
-  ondulacoes: Object.freeze(['wave_temporal', 'wave_propagante']),
-  // Rodada 5 — pulsos: acentuação de energia vertical relativa do par hierárquico.
-  // Aterrado = predomínio de vyRel > 0 (descida no eixo de imagem UDX);
-  // Suspenso  = predomínio de vyRel < 0 (subida). Ver classifyPulseSign.
+  // Rodada 6 — pulsos: DWELL POSICIONAL relativo do par hierárquico.
+  // Aterrado = segmento passa mais tempo ABAIXO da sua posição média relativa
+  //            (dwell na fase baixa do pulso).
+  // Suspenso  = segmento passa mais tempo ACIMA da sua posição média relativa
+  //            (dwell na fase alta). Convenção UDX: +y = descida. Ver classifyPulseSign.
   pulsos:     Object.freeze(['pulso_aterrado', 'pulso_suspenso']),
   // Rodada 5 — caminhadas: partição ternária de hipMean sobre [walkMin, walkMax].
   // Fronteiras vivem em DEFAULTS.walkSpeedSlowMax / walkSpeedFastMin.
@@ -209,14 +210,18 @@ const SEGS_EXCLUDE_FROM_DENSITY = Object.freeze(new Set(['arms', 'legs']));
 // runtime via secToFrames.
 const DEFAULTS = Object.freeze({
   bufferSec:       2.5,   // horizonte máximo de retenção — cobre janela do pulso
-
-  // pulsos — autocorrelação da série vy_relativa (Rodada 4 substituirá speed por vy_rel)
-  pulseWinSec:     1.5,
-  pulseMinHz:      1.5,
-  pulseMaxHz:      5.0,
-  pulseMinAcf:     0.35,
-  pulseAmpMod:     0.30,
-  pulseMinMeanSpd: 0.03,
+  
+  // pulsos — Rodada 6: pilar migrado de VELOCIDADE (vy_rel) para DESLOCAMENTO
+  // (y_rel = integral detrended de vy_rel). ACF, amplitude e classificação
+  // operam na série posicional; velocidade permanece só como sanity-check
+  // anti-ruído. Ver detectPulseRelative + classifyPulseSign.
+  pulseWinSec:     1.0,    // ↓ de 1.5 — reduz warm-up; admite pulsos de menor duração
+  pulseMinHz:      1.0,    // ↓ de 1.5 — admite pulsos lentos (~60 BPM)
+  pulseMaxHz:      6.0,    // ↑ de 5.0 — admite pulsos rápidos (~360 BPM)
+  pulseMinAcf:     0.20,   // ↓ de 0.35 — permissivo com ritmos ligeiramente instáveis
+  pulseAmpDisp:    0.010,  // NOVO (pilar): amplitude MÍN. de y_rel (max−min, bodyScale)
+  pulseAmpMod:     0.15,   // ↓ de 0.30 — gate secundário sobre |y_rel|
+  pulseMinMeanSpd: 0.010,  // ↓ de 0.03 — degradado a sanity-check de vy_rel
 
   // balancos — curvatura (dominance ∈ [swingDominance, linearDominance)) + ida-e-volta
   // Fronteira superior com 'linear' introduzida na Rodada 3 via linearDominance.
@@ -367,6 +372,28 @@ function rms(arr) {
   return Math.sqrt(s / arr.length);
 }
 
+
+// Rodada 6: detrend linear (mínimos quadrados) para a série de deslocamento
+// integrada (y_rel = cumsum(vy_rel·dt)). Necessário porque cumsum de um sinal
+// com viés ou ruído acumulado é um random-walk, cuja ACF é dominada pela
+// tendência, não pela periodicidade do pulso. Remove só a componente linear
+// (slope + intercept); preserva a oscilação em torno da linha de tendência.
+function linearDetrend(arr) {
+  const n = arr.length;
+  if (n < 2) return arr.slice();
+  let sx = 0, sy = 0, sxy = 0, sxx = 0;
+  for (let i = 0; i < n; i++) {
+    sx += i; sy += arr[i]; sxy += i * arr[i]; sxx += i * i;
+  }
+  const meanX = sx / n, meanY = sy / n;
+  const denom = sxx - n * meanX * meanX;
+  const slope = denom > 1e-12 ? (sxy - n * meanX * meanY) / denom : 0;
+  const intercept = meanY - slope * meanX;
+  const out = new Array(n);
+  for (let i = 0; i < n; i++) out[i] = arr[i] - (slope * i + intercept);
+  return out;
+}
+
 // Rodada 4: constrói um slice de pai alinhado frame-a-frame para pulsos,
 // tratando dois modos:
 //   - 'single': slice direto do buffer do pai nomeado
@@ -395,34 +422,61 @@ function buildPulseParentSlice(pair, buffers, win) {
 
 // ---- Detectores puros (sem estado) ----------------------------------------
 
-// Rodada 4: pulso agora é oscilação VERTICAL RELATIVA entre pares hierárquicos.
-// A ACF opera sobre vy_rel SIGNED (evita duplicação de frequência que ocorreria
-// com |vy|). O gate de amplitude usa mean(|vy_rel|) e a modulação usa (max-min)/max
-// de |vy_rel|. Legacy detectPulse(speed) foi renomeado para detectPulseLegacy
-// e mantido para retrocompatibilidade de _internals; não é mais chamado por processFrame.
+// Rodada 6: pilar migrado de VELOCIDADE para DESLOCAMENTO. A ACF opera sobre
+// y_rel = ∫ vy_rel dt (integração cumulativa) após detrend linear. O gate
+// primário de amplitude é (max−min) de y_rel (pulseAmpDisp). Gate secundário
+// (pulseAmpMod) segue sobre |y_rel|; sanity-check anti-ruído (pulseMinMeanSpd)
+// segue sobre mean(|vy_rel|). Assinatura e schema de retorno preservados:
+// campos shareDown/shareUp mantidos (semântica trocada para dwell posicional).
+// Legacy detectPulseLegacy(speed) intacto para retrocompat de _internals.
 function detectPulseRelative(segBuf, parentSlice, fps, p) {
   const win = secToFrames(p.pulseWinSec, fps);
   if (segBuf.length < win) return null;
   if (!parentSlice || parentSlice.length !== win) return null;
 
   const segSlice = sliceByWindow(segBuf, win);
-  // vy_relativa: componente vertical do segmento menos componente vertical do pai
-  const vyRel = segSlice.map((f, i) => n(f.vy) - n(parentSlice[i]?.vy));
-  const absVyRel = vyRel.map(Math.abs);
-  const meanAbs = absVyRel.reduce((a, b) => a + b, 0) / absVyRel.length;
-  if (meanAbs < p.pulseMinMeanSpd) return null;
 
-  const maxAbs = Math.max(...absVyRel);
-  const minAbs = Math.min(...absVyRel);
-  const ampMod = (maxAbs - minAbs) / (maxAbs + 1e-9);
+  // Série signed de VELOCIDADE relativa vertical (insumo para integração).
+  const vyRel = segSlice.map((f, i) => n(f.vy) - n(parentSlice[i]?.vy));
+
+  // Sanity-check anti-ruído: rejeita janelas de puro ruído sem sinal algum.
+  // NÃO é mais gate de detecção — só descarta ausência total de movimento.
+  const meanAbsVy = vyRel.reduce((s, v) => s + Math.abs(v), 0) / vyRel.length;
+  if (meanAbsVy < p.pulseMinMeanSpd) return null;
+
+  // ── PILAR: série de DESLOCAMENTO relativo vertical y_rel(t) ──
+  // vy está em bodyScale/s; dt = 1/fps. Após integrar, detrend linear remove
+  // deriva acumulada (random-walk) que dominaria a ACF de outra forma.
+  const dt = 1 / Math.max(fps, 1e-6);
+  const yRelRaw = new Array(vyRel.length);
+  let acc = 0;
+  for (let i = 0; i < vyRel.length; i++) {
+    acc += vyRel[i] * dt;
+    yRelRaw[i] = acc;
+  }
+  const yRel = linearDetrend(yRelRaw);
+
+  // Gate PRIMÁRIO: amplitude de deslocamento (unidades bodyScale).
+  const maxY = Math.max(...yRel);
+  const minY = Math.min(...yRel);
+  const ampDisp = maxY - minY;
+  if (ampDisp < p.pulseAmpDisp) return null;
+
+  // Gate SECUNDÁRIO (relaxado): modulação sobre |y_rel| — rejeita casos
+  // degenerados onde a amplitude vem de um único outlier no extremo da janela.
+  const absY = yRel.map(Math.abs);
+  const maxAbsY = Math.max(...absY);
+  const minAbsY = Math.min(...absY);
+  const ampMod = (maxAbsY - minAbsY) / (maxAbsY + 1e-9);
   if (ampMod < p.pulseAmpMod) return null;
 
+  // PILAR: periodicidade via ACF sobre a série de POSIÇÃO. Integração atua como
+  // low-pass, atenuando ruído de frame-a-frame e robustecendo o pico da ACF.
   const minLag = Math.max(1, Math.round(fps / p.pulseMaxHz));
-  const maxLag = Math.min(vyRel.length - 2, Math.round(fps / p.pulseMinHz));
+  const maxLag = Math.min(yRel.length - 2, Math.round(fps / p.pulseMinHz));
   if (maxLag <= minLag) return null;
 
-  // ACF sobre vy_rel SIGNED — preserva a frequência real do movimento.
-  const acf = autocorrelation(vyRel, maxLag);
+  const acf = autocorrelation(yRel, maxLag);
   let peak = 0, peakLag = -1;
   for (let l = minLag; l <= maxLag; l++) {
     const isLocal = acf[l] > acf[l - 1] && (l === maxLag || acf[l] > acf[l + 1]);
@@ -430,21 +484,19 @@ function detectPulseRelative(segBuf, parentSlice, fps, p) {
   }
   if (peak < p.pulseMinAcf) return null;
 
-  // Métricas para tooltip
-    // Métricas para tooltip + classificação de acentuação (Rodada 5).
-  // classifyPulseSign opera sobre a MESMA série vyRel usada pela ACF, garantindo
-  // coerência entre o pulso detectado e o subtipo reportado. shareDown/shareUp
-  // são expostos para tooltip percentual downstream.
-  const sign = classifyPulseSign(vyRel);
+  // Classificação por DWELL POSICIONAL. classifyPulseSign opera sobre a MESMA
+  // série yRel usada pela ACF, garantindo coerência entre pulso e subtipo.
+  const sign = classifyPulseSign(yRel);
   return {
     subtipo: sign.subtipo,
     metricas: {
-      acfPeak: peak,
+      acfPeak:     peak,
       hzEstimated: peakLag > 0 ? fps / peakLag : 0,
-      meanAmp: meanAbs,
-      ampMod,
-      shareDown: sign.shareDown,
-      shareUp:   sign.shareUp
+      ampDisp,                  // amplitude posicional (novo pilar)
+      ampMod,                   // modulação secundária (mantido)
+      meanAmp:     meanAbsVy,   // vy médio absoluto — retrocompat de tooltip
+      shareDown:   sign.shareDown,
+      shareUp:     sign.shareUp
     }
   };
 }
@@ -794,26 +846,31 @@ function detectTorcao(proxyHist, fps, p) {
   };
 }
 
-// Rodada 5 — classifica a acentuação de energia do pulso a partir da série
-// vy_rel signed. Base = ∫ vyRel² sobre amostras positivas vs negativas.
-// Convenção UDX (compartilhada com spatialProxyLayer/kalman6D):
-//   vyRel > 0  ↔  descida no eixo de imagem  → pulso_aterrado
-//   vyRel < 0  ↔  subida                     → pulso_suspenso
-// Empate exato ou série vazia → default 'pulso_aterrado' (sem viés semântico
-// além do fallback determinístico exigido pela timeline).
-function classifyPulseSign(vyRel) {
-  let energyUp = 0, energyDown = 0;
-  for (const v of vyRel) {
-    const e = v * v;
-    if (v > 0)      energyDown += e;
-    else if (v < 0) energyUp   += e;
-  }
-  const total = energyUp + energyDown;
-  if (total < 1e-12) {
+// Rodada 6 — pilar migrado de ACENTUAÇÃO DE VELOCIDADE (∫vy² particionada por
+// sinal) para DWELL POSICIONAL: fração da janela em que o segmento permanece
+// ABAIXO vs ACIMA de sua posição média relativa (yRel = ∫vy_rel dt detrended).
+// Convenção UDX (imagem: +y = descida):
+//   yRel > mean(yRel) ⇒ segmento abaixo do centro → dwell de aterramento
+//   yRel < mean(yRel) ⇒ segmento acima do centro → dwell de suspensão
+// A troca alinha o algoritmo à intuição do dançarino: "aterrado" e "suspenso"
+// descrevem ONDE o corpo passa mais tempo, não com que energia acelera.
+// Empate exato ou série vazia → default 'pulso_aterrado' (fallback determinístico).
+function classifyPulseSign(yRel) {
+  if (!yRel || yRel.length === 0) {
     return { subtipo: 'pulso_aterrado', shareDown: 0.5, shareUp: 0.5 };
   }
-  const shareDown = energyDown / total;
-  const shareUp   = energyUp   / total;
+  const mean = yRel.reduce((a, b) => a + b, 0) / yRel.length;
+  let framesDown = 0, framesUp = 0;
+  for (const v of yRel) {
+    if (v > mean)      framesDown++;
+    else if (v < mean) framesUp++;
+  }
+  const total = framesDown + framesUp;
+  if (total === 0) {
+    return { subtipo: 'pulso_aterrado', shareDown: 0.5, shareUp: 0.5 };
+  }
+  const shareDown = framesDown / total;
+  const shareUp   = framesUp   / total;
   return {
     subtipo: shareDown >= shareUp ? 'pulso_aterrado' : 'pulso_suspenso',
     shareDown, shareUp
@@ -1474,6 +1531,8 @@ export const _internals = Object.freeze({
   // Rodada 4: novos detectores e utilitários
   detectPulseRelative, detectIsolationAxial, detectWavePropagante,
   detectPulseLegacy, rms, buildPulseParentSlice,
+  // Rodada 6: helper de detrend consumido pelo novo pilar posicional
+  linearDetrend,
   // Rodada 5.2: torções transversais
   detectTorcao, SEGS_TORCAO_VETO_BALANCOS
 });
