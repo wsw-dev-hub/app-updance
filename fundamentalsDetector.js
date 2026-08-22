@@ -7,9 +7,14 @@
 // range temporal [startSec, endSec] definido pelo usuário, a detecção e a
 // CLASSIFICAÇÃO POR DENSIDADE TEMPORAL de seis fundamentos:
 //
-//   • pulsos      — acento vertical instantâneo (peak-picking de |ay| com
-//                    piso adaptativo MAD + prominence relativa; classificação
-//                    por sinal de ay no pico — Rodada 6)
+//   • pulsos      — BOUNCE HIP-HOP: acento vertical coerente do eixo axial
+//                    (cabeça+tronco+quadril em fase, transmissão de peso
+//                    pela cadeia inteira). Peak-picking de |ay| sobre o
+//                    SINAL COMPOSTO vyAxial = mean(head.vy, torso.vy, hips.vy)
+//                    alinhado por frameIdx. Piso adaptativo MAD + prominence
+//                    relativa. Classificação por sinal de ay no pico —
+//                    aterrado (down-bounce) / suspenso (up-bounce). Rodada B1
+//                    (redirecionamento semântico ballet→hip-hop).
 //   • balancos    — swing com 1..2 inversões direcionais (eixo dominante)
 //   • circulares  — trajetória curvilínea fechada (ZCR ≥ 2, axisRatio ≥ 0.60)
 //   • ondulacoes  — wave/sinuoso (ZCR ≥ 2, axisRatio < 0.60)
@@ -67,45 +72,74 @@ export const FUNDAMENTALS = Object.freeze([
 //     wave_temporal    — ZCR ≥ 2 no eixo dominante do próprio segmento (intra-segmento)
 //     wave_propagante  — z_dev_ht + z_dev_th cruzam limiar na mesma janela (via SpatialProxyLayer)
 export const FUNDAMENTAL_SUBTYPES = Object.freeze({
-  isolacoes:  Object.freeze(['isol_axial', 'isol_pelvica', 'isol_cefalica']),
+  // Rodada 8 (D.3(a)) — isol_axial renomeado para isol_escapular e semanticamente
+  // RELAXADO: deixa de exigir "cabeça+tronco em fase, quadril parado" e passa a
+  // exigir apenas "tronco move, quadril parado" (par tronco/quadril, análogo ao
+  // par cabeça/tronco de isol_cefalica). Ver detectIsolationAxial.
+  isolacoes:  Object.freeze(['isol_escapular', 'isol_pelvica', 'isol_cefalica']),
   ondulacoes: Object.freeze(['wave_temporal', 'wave_propagante']),
-  // Rodada 5 — pulsos: acentuação de energia vertical relativa do par hierárquico.
-  // Aterrado = predomínio de vyRel > 0 (descida no eixo de imagem UDX);
-  // Suspenso  = predomínio de vyRel < 0 (subida). Ver classifyPulseSign.
+  // Rodada B4 — pulsos como BOUNCES DE DANÇAS URBANAS: máquina de estado
+  // postural transicional. Dois sinais primários (Y do baricentro do tronco
+  // e ângulo médio dos joelhos), classificados adaptativamente por P10/P90
+  // rolling do buffer (janela pulseWindowSec). Cada TRANSIÇÃO de estado
+  // dispara um evento; retorno ao 'neutro' não conta. Tie-breaker por
+  // distância tronco↔joelhos quando os dois sinais divergem.
+  //   pulso_aterrado — baricentro do tronco consistentemente próximo do
+  //                    chão (torsoMidY ≥ P90) e/ou joelhos consistentemente
+  //                    flexionados (kneeAngle ≤ P10). Peso desce.
+  //   pulso_suspenso — baricentro do tronco consistentemente elevado
+  //                    (torsoMidY ≤ P10) e/ou joelhos consistentemente
+  //                    estendidos (kneeAngle ≥ P90). Peso sobe.
+  //   Ver PosturalPulseTracker e bloco "PULSOS (transicional postural)"
+  //   em processFrame.
   pulsos:     Object.freeze(['pulso_aterrado', 'pulso_suspenso']),
   // Rodada 5 — caminhadas: partição ternária de hipMean sobre [walkMin, walkMax].
   // Fronteiras vivem em DEFAULTS.walkSpeedSlowMax / walkSpeedFastMin.
   caminhadas: Object.freeze(['walk_lenta', 'walk_moderada', 'walk_rapida']),
-  // Rodada 5.2 — torções axiais transversais, alimentadas pelo SpatialProxyLayer.
-  //   torc_escapular — rot_mag_sh dominante; segmento reportado: 'torso'
-  //   torc_pelvica   — rot_mag_hp dominante; segmento reportado: 'hips'
-  //   torc_bloco     — ambos rot_mag_* ≥ piso E |twist_asymmetry| < torcBlocoTwistMax
-  //                    (rótulo honesto: giro sincronizado — bloco OU contrarotação
-  //                     pura são projetivamente indistinguíveis em câmera monocular).
-  //                    Segmento reportado: 'torso' E 'hips' (dois _markSub no frame).
-  torcoes:    Object.freeze(['torc_escapular', 'torc_pelvica', 'torc_bloco'])
+  // Rodada 5.2/8 — torções axiais transversais, alimentadas pelo SpatialProxyLayer.
+  //   torc_escapular      — rot_mag_sh dominante; segmento reportado: 'torso'
+  //   torc_pelvica        — rot_mag_hp dominante; segmento reportado: 'hips'
+  //   torc_cervical       — D.5(b): rot_mag_ce ≥ piso E ombros+quadris ABAIXO do piso
+  //                          (isolamento estrito); segmento reportado: 'head'
+  //   torc_bloco          — ombros+quadris giram juntos (|twist_asymmetry| pequeno);
+  //                          segmento reportado: 'torso' E 'hips'
+  //   torc_bloco_cefalico — D.6(b): cabeça+ombros giram juntos, quadril parado;
+  //                          segmento reportado: 'head' E 'torso'
+  //   torc_bloco_axial    — D.6(c): cabeça+ombros+quadris giram juntos;
+  //                          segmento reportado: 'head' E 'torso' E 'hips'
+  //   Rótulo "bloco" reafirma ambiguidade projetiva monocular (bloco vs.
+  //   contrarotação pura são indistinguíveis quando o twist correspondente ≈ 0).
+  torcoes:    Object.freeze([
+    'torc_escapular', 'torc_pelvica', 'torc_cervical',
+    'torc_bloco', 'torc_bloco_cefalico', 'torc_bloco_axial'
+  ])
 });
 
 // Rótulos legíveis dos subtipos e do novo fundamento — usados por tooltips (Rodada 5).
 export const SUBTYPE_LABELS = Object.freeze({
-  isol_axial:      'isolação axial (cabeça+tronco / quadril parado)',
-  isol_pelvica:    'isolação pélvica (quadril / tronco parado)',
-  isol_cefalica:   'isolação cefálica (cabeça / tronco parado)',
-  wave_temporal:   'ondulação temporal (intra-segmento)',
-  wave_propagante: 'ondulação propagante (body wave sagital)',
-  linear:          'movimentos lineares',
-  // Rodada 5
-  pulso_aterrado:  'pulso aterrado (acentuação para baixo)',
-  pulso_suspenso:  'pulso suspenso (acentuação para cima)',
-  walk_lenta:      'caminhada lenta',
-  walk_moderada:   'caminhada moderada',
-  walk_rapida:     'caminhada rápida',
-  // Rodada 5.2 — torções
-  torc_escapular:  'torção escapular (ombros giram, quadris parados)',
-  torc_pelvica:    'torção pélvica (quadris giram, ombros parados)',
-  torc_bloco:      'torção sincronizada (bloco ou contrarotação)'
+  // Rodada 8 (D.3(a)) — isol_axial renomeado para isol_escapular (par tronco/quadril,
+  // sem exigência de fase cabeça↔tronco).
+  isol_escapular:      'isolação escapular (tronco / quadril parado)',
+  isol_pelvica:        'isolação pélvica (quadril / tronco parado)',
+  isol_cefalica:       'isolação cefálica (cabeça / tronco parado)',
+  wave_temporal:       'ondulação temporal (intra-segmento)',
+  wave_propagante:     'ondulação propagante (body wave sagital)',
+  linear:              'movimentos lineares',
+  // Rodada B1 — rótulos alinhados com vocabulário de bounce hip-hop.
+  // Mantém pt-BR (rótulo visível ao dançarino) + parêntese técnico.
+  pulso_aterrado:      'pulso aterrado (down-bounce, peso cai no acento)',
+  pulso_suspenso:      'pulso suspenso (up-bounce, peso sobe no acento)',
+  walk_lenta:          'caminhada lenta',
+  walk_moderada:       'caminhada moderada',
+  walk_rapida:         'caminhada rápida',
+  // Rodada 5.2/8 — torções
+  torc_escapular:      'torção escapular (ombros giram, quadris parados)',
+  torc_pelvica:        'torção pélvica (quadris giram, ombros parados)',
+  torc_cervical:       'torção cervical (cabeça gira, ombros+quadris parados)',
+  torc_bloco:          'torção sincronizada (ombros+quadris — bloco ou contrarotação)',
+  torc_bloco_cefalico: 'torção sincronizada cefálica (cabeça+ombros, quadris parados)',
+  torc_bloco_axial:    'torção sincronizada axial (cabeça+ombros+quadris)'
 });
-
 // Faixas de presença — classificação intrínseca ao detector, baseada na
 // densidade temporal do fundamento dentro do range. Ordem: min DESC.
 export const PRESENCE_BANDS = Object.freeze([
@@ -145,18 +179,31 @@ const PARENT_MAP = Object.freeze({
   shoulder_left:  'torso',
   shoulder_right: 'torso',
   hand_left:      'arms_left',
-  hand_right:     'arms_right'
+  hand_right:     'arms_right',
+  // Rodada 7 — segmento global agregado, pai anatômico 'arms' (coerente com
+  // hand_left/right cujos pais são arms_left/right). Consumido pelo fundamento
+  // 'linear' no novo escopo de 5 grupos anatômicos globais (hands, arms, torso,
+  // hips, legs). Buffer populado por processFrame se o produtor enviar segments.hands.
+  hands:          'arms'
 });
 
 const SEGMENTS = Object.freeze(Object.keys(PARENT_MAP));
 
-// ── SEGMENTOS DE PULSOS (Rodada 6) ───────────────────────────────────────────
-// Substitui PULSE_PAIRS. Detector por acentos opera sobre vy ABSOLUTO do
-// segmento (não relativo pai↔filho). Trio axial replica escopo antigo:
-// cabeça / tronco / quadril — não há mais dependência de pai anatômico nem
-// modo especial 'legs_avg'. Cooldown segue AGREGADO em '__body' via _markSub
-// (mesma invariante da decisão 5 do usuário original).
-const PULSE_SEGMENTS = Object.freeze(['head', 'torso', 'hips']);
+// ── SEGMENTOS DE PULSOS ──────────────────────────────────────────────────────
+// Rodada B4: PULSE_SEGMENTS foi removido. O novo detector postural transicional
+// opera sobre torsoMidY (sinal escalar único derivado do baricentro do tronco
+// via 4 landmarks: shoulders + hips) e kneeAngle (2 sinais escalares). Nenhum
+// dos três sinais é per-segment do vocabulário do detector — dispensam a
+// partição. Eventos são atribuídos ao segmento 'hips' (âncora anatômica do
+// bounce urbano, preservada da Rodada B1 para consumidores downstream).
+// Ver bloco "PULSOS (transicional postural)" em processFrame.
+//
+// LEGADO REMOVIDO (Rodada B4): PULSE_SEGMENTS = ['head', 'torso', 'hips'] —
+// era o conjunto de composição do sinal vy axial. Deprecado com findPulseAccents
+// e classifyPulseAccentR3 (também removidos). Ver DEFAULTS.pulseWindowSec.
+
+// ── BLOCO DEPRECADO REMOVIDO (referência histórica) ──────────────────────────
+// (Bloco de PULSE_SEGMENTS removido — ver comentário acima.)
 
 // ── PARTIÇÃO DE SEGMENTOS POR FUNDAMENTO (Rodada 3) ──────────────────────────
 
@@ -172,11 +219,15 @@ const SEGS_BALANCOS = Object.freeze([
   'hand_left', 'hand_right'
 ]);
 
-// Movimentos lineares: apenas membros inteiros (arms_*, legs_*).
-// Explicitamente EXCLUI axiais (head/torso/hips) — decisão de escopo.
+// Movimentos lineares (Rodada 7): 5 grupos anatômicos GLOBAIS, sem lateralidade.
+// Substitui o escopo lateral (arms_left/right, legs_left/right) pela agregação
+// anatômica pedida (mãos, braços, tronco, quadril, pernas). Cabeça permanece
+// FORA por decisão de escopo — head continua excluído do fundamento 'linear'.
+// Requisito no produtor: segments.hands, segments.arms e segments.legs devem
+// ser injetados no snapshot passado a processFrame; caso contrário o buffer
+// correspondente fica vazio e o segmento nunca produz detecção linear.
 const SEGS_LINEAR = Object.freeze([
-  'arms_left', 'arms_right',
-  'legs_left', 'legs_right'
+  'hands', 'arms', 'torso', 'hips', 'legs'
 ]);
 
 // Isolações: apenas trio axial (3 subtipos coexistindo). Membros excluídos.
@@ -197,9 +248,33 @@ const SEGS_TORCAO_VETO_BALANCOS = Object.freeze(new Set([
   'arms_left', 'arms_right'
 ]));
 
-// Segmentos globais que NÃO devem gerar densidade (evita dupla contagem com
-// laterais). Espelha DENSITY_EXCLUDE_SEGS do explosionCalculator.js.
-const SEGS_EXCLUDE_FROM_DENSITY = Object.freeze(new Set(['arms', 'legs']));
+// Rodada 7 — Exclusão de density agora é CONDICIONAL POR FUNDAMENTO.
+// Rationale: 'linear' passou a operar sobre os globais hands/arms/legs
+// (5 grupos anatômicos). Um veto global desses segmentos, como no esquema
+// anterior (SEGS_EXCLUDE_FROM_DENSITY = {arms, legs}), impediria linear de
+// ser reportado. Os demais fundamentos (circulares/ondulacoes/balancos/etc.)
+// mantêm o veto — nunca operaram nesses globais e não devem regredir.
+//
+// Semântica: EXCLUDE_BY_FUND[f] é o set de segmentos vetados AO REPORTAR
+// (não à detecção). O loop de classifyShape passa a chamar o classificador
+// para todos os segmentos; a filtragem ocorre em getReport, e o veto agora
+// depende do fundamento retornado (mutex interno de classifyShape resolve
+// qual ramo dispara — arms/hands/legs só disparam ramo linear).
+const EXCLUDE_BY_FUND = Object.freeze({
+  balancos:   new Set(['arms', 'legs', 'hands']),
+  circulares: new Set(['arms', 'legs', 'hands']),
+  ondulacoes: new Set(['arms', 'legs', 'hands']),
+  pulsos:     new Set(['arms', 'legs', 'hands']),
+  isolacoes:  new Set(['arms', 'legs', 'hands']),
+  caminhadas: new Set(['arms', 'legs', 'hands']),
+  torcoes:    new Set(['arms', 'legs', 'hands']),
+  linear:     new Set()   // ← linear ADMITE arms/legs/hands (novo escopo global)
+});
+
+// Alias retrocompat: mantém o Set legado exportado para consumidores externos
+// (harnesses, testes) que possam ter capturado a referência antiga. Representa
+// o "veto default" — válido para todos os fundamentos exceto linear.
+const SEGS_EXCLUDE_FROM_DENSITY = Object.freeze(new Set(['arms', 'legs', 'hands']));
 
 // Parâmetros default — todos em unidades físicas (segundos, magnitudes de
 
@@ -209,21 +284,128 @@ const SEGS_EXCLUDE_FROM_DENSITY = Object.freeze(new Set(['arms', 'legs']));
 const DEFAULTS = Object.freeze({
   bufferSec:       2.5,   // horizonte máximo de retenção — cobre janela do pulso
 
-  // ── pulsos — DETECÇÃO POR ACENTOS (Rodada 6) ──────────────────────────────
-  // Substitui detecção por ACF de vy_relativa. Opera sobre vy ABSOLUTO do
-  // segmento (não relativo pai↔filho — motivação: aceitar movimento em bloco).
-  // Ver findPulseAccents / classifyPulseAccentR3 e discussão B.3 do protocolo
-  // de calibração.
+  // ── pulsos — DETECTOR POSTURAL TRANSICIONAL (Rodada B4) ──────────────────
+  // Substitui integralmente o esquema kinemático anterior (Rodada B1: acentos
+  // de |ay| sobre composto axial vy, classificação por sinal de ay no pico).
   //
-  // ⚠ VALORES ABAIXO SÃO PROVISÓRIOS (centro da grade B.3). Substituir pelos
-  // valores calibrados que o harness_calibrate_pulse.mjs produzir sobre clipes
-  // reais rotulados. NÃO EXECUTAR EM PRODUÇÃO com estes valores.
-  pulseKMAD:               4.5,  /* CALIBRAR-B3: grade [3.5, 4.0, 4.5, 5.0, 5.5, 6.0] */
-  pulseMinProminenceRatio: 1.6,  /* CALIBRAR-B3: grade [1.4, 1.6, 1.8, 2.0]           */
-  pulseGuardBandSec:       0.10, /* CALIBRAR-B3: grade [0.06, 0.08, 0.10, 0.12, 0.15] */
-  pulseLocalWinSec:        0.5,  /* CALIBRAR-B3: grade [0.3, 0.5, 0.8]                */
-  pulseRefractorySec:      0.12, /* CALIBRAR-B3: grade [0.10, 0.12, 0.15]             */
-  pulseFloorAbs:           0.5,  /* CALIBRAR-B3: grade [0.0, 0.5, 1.0]                */
+  // NOVA SEMÂNTICA — dois sinais posturais alimentam um classificador de
+  // TRANSIÇÃO DE ESTADO (decisão #1.b):
+  //
+  //   Sinal PRIMÁRIO — torsoMidY (Y do baricentro do tronco):
+  //     Rolling buffer de pulseWindowSec segundos. Percentis P10/P90 do buffer
+  //     definem os limiares adaptativos (decisão #3.c) — a distribuição da
+  //     própria dança calibra as fronteiras, dispensando limiar fixo por altura
+  //     do dançarino ou por span ombro↔tornozelo. Convenção MediaPipe (Y cresce
+  //     para BAIXO):
+  //       torsoMidY ≥ P90 − pulseEpsilon  →  estado 'aterrado' (baricentro
+  //                                          consistentemente próximo do chão)
+  //       torsoMidY ≤ P10 + pulseEpsilon  →  estado 'suspenso' (baricentro
+  //                                          consistentemente elevado)
+  //       caso contrário                  →  estado 'neutro'
+  //
+  //   Sinal SECUNDÁRIO — kneeAngle (média dos dois joelhos em graus):
+  //     Rolling buffer da mesma janela. Percentis P10/P90 definem transição
+  //     entre flexão e extensão adaptativamente (decisão #4.a: "independente-
+  //     mente do grau da flexão"):
+  //       kneeAngleMean ≤ P10 + pulseEpsilon  →  estado 'flexao'
+  //       kneeAngleMean ≥ P90 − pulseEpsilon  →  estado 'extensao'
+  //       caso contrário                      →  estado 'neutro'
+  //     Mapeamento para subtipo de pulso: flexao ⇒ pulso_aterrado (peso desce
+  //     ao flexionar joelhos), extensao ⇒ pulso_suspenso (peso sobe ao estender).
+  //
+  //   EVENTO — emitido em cada TRANSIÇÃO relevante (decisão #1.b):
+  //     neutro→aterrado, neutro→suspenso, aterrado↔suspenso  →  emit
+  //     aterrado→neutro, suspenso→neutro                     →  no-op
+  //     Ambos os sinais são avaliados; se AMBOS transicionam, dedupe. Se
+  //     DIVERGEM (torso diz aterrado, joelho diz suspenso ou vice-versa), o
+  //     tie-breaker por torsoToKneeDist (decisão #5) decide:
+  //       dist atual < mediana rolling do buffer  →  aterrado vence
+  //       dist atual > mediana rolling do buffer  →  suspenso vence
+  //
+  //   FALLBACK sob oclusão (decisão #7 ≡ #5):
+  //     kneeAngle indisponível (perna(s) ocluída(s))  →  torso decide sozinho
+  //     torsoMidY indisponível (ombros/quadris)       →  joelho decide sozinho
+  //     torsoToKneeDist indisponível                  →  em empate, evento é
+  //                                                      descartado (sem tie-
+  //                                                      breaker viável)
+  //     Ambos primários indisponíveis                 →  frame ignorado
+  //
+  //   VETO DE SALTO (decisão #6.a): preservado do esquema anterior. Após
+  //   detectar um evento de transição, aplica _isJumpAroundPeak em torno do
+  //   frameIdx do evento. Se path length dos pés > jumpFootPathMin na janela
+  //   ±jumpGuardBandSec, o evento é vetado (é salto, não pulso).
+  //
+  // ⚠ VALORES ABAIXO SÃO PROVISÓRIOS. pulseEpsilon controla a sensibilidade da
+  // fronteira aterrado/suspenso vs. neutro — valores altos aumentam recall de
+  // 'neutro' (menos eventos, mais conservador); valores baixos aumentam recall
+  // de aterrado/suspenso (mais eventos, mais sensível a ruído postural). Rodar
+  // harness_calibrate_pulse_postural sobre clipes de bounce urbano rotulados
+  // antes de produção.
+
+  pulseWindowSec:      1.5,   /* Decisão #2.c — janela de "consistência"        */
+  pulsePercentileLo:   10,    /* Decisão #3.c — P10 (fronteira suspenso/flexão) */
+  pulsePercentileHi:   90,    /* Decisão #3.c — P90 (fronteira aterrado/extens) */
+  pulseEpsilon:        0.002, /* CALIBRAR-B4: grade [0.001, 0.002, 0.005, 0.01] */
+                              /* Unidade: fração da altura de imagem (torsoMidY  */
+                              /* em MediaPipe normalizado) e graus (kneeAngle).  */
+                              /* Mesmo epsilon aplicado a ambos os sinais na    */
+                              /* atual iteração; caso a calibração indique     */
+                              /* sensibilidades distintas, split em             */
+                              /* pulseEpsilonTorso / pulseEpsilonKnee.          */
+  pulseRefractorySec:  0.12,  /* CALIBRAR-B4: grade [0.08, 0.12, 0.15, 0.20]    */
+                              /* Refratário entre eventos de pulso. Preservado  */
+                              /* do esquema anterior (mesmo default numérico).  */
+  pulseMinWindowFrames: 5,    /* Amostras mínimas no buffer antes do detector   */
+                              /* operar. Impede eventos espúrios em buffer      */
+                              /* subpopulado (percentis instáveis).             */
+
+  // ── GUARD DE SPREAD (Rodada B4) ────────────────────────────────────────────
+  // Quando P90 − P10 do buffer é menor que estes limiares, a distribuição é
+  // considerada DEGENERADA (essencialmente constante — piso estável, dançarino
+  // parado ou período de calibração inicial). O classificador retorna 'neutro'
+  // para EVITAR o modo patológico em que P10 ≈ P90 e o gate "≥ P90 − eps E
+  // ≤ P10 + eps" fica simultaneamente verdadeiro para todo valor, degenerando
+  // toda a série na primeira classe checada (aterrado/flexão).
+  //
+  // Unidades distintas exigem constantes distintas:
+  //   pulseMinSpreadTorso — fração de altura de imagem (torsoMidY em MediaPipe
+  //                         normalizado [0, 1]). Bounce urbano típico deposita
+  //                         ~5–10% de span no baricentro do tronco; 2% é o
+  //                         piso seguro que rejeita jitter Kalman estacionário.
+  //   pulseMinSpreadKnee  — graus. Bounce urbano típico deposita ~20–40° de
+  //                         amplitude no ângulo articular; 5° é o piso que
+  //                         rejeita jitter de landmark em pose estática.
+  //   pulseMinSpreadDist  — fração de altura de imagem (mesma unidade de
+  //                         torsoToKneeDist). Usada pelo tie-breaker.
+  pulseMinSpreadTorso: 0.02, /* CALIBRAR-B4: grade [0.01, 0.015, 0.02, 0.03]   */
+  pulseMinSpreadKnee:  5.0,  /* CALIBRAR-B4: grade [3, 5, 8, 12] (graus)       */
+  pulseMinSpreadDist:  0.01, /* CALIBRAR-B4: grade [0.005, 0.01, 0.015, 0.02]  */
+
+  // ── VETO DE SALTO PARA PULSOS (Rodada J1 / P3, revalidado B1) ─────────────
+  // Discrimina bounce hip-hop genuíno (peso desce/sobe pela cadeia axial COM
+  // pés plantados — footPathLen residual ≈ 0) de saltos (takeoff/apex/landing
+  // produzem picos de |ay| axial indistinguíveis do bounce quando lidos só no
+  // trio head/torso/hips, mesmo após composição). Semântica compatível com
+  // hip-hop por construção: bounces têm pés grounded; hops/jumps têm excursão
+  // vertical dos pés > jumpFootPathMin.
+  //
+  // Reforma P3 (rodada de correção pós-diagnóstico): o discriminador anterior
+  // (cosseno axialVy × footVy) foi substituído por PATH LENGTH DOS PÉS na
+  // janela. Rationale: (F1) janela é one-sided no tempo real, (F2) body.vy é
+  // filtrado pelo Kalman enquanto foot.vy é raw — defasagem de fase quebra o
+  // cosseno, (F3) média de tornozelos em aterrissagens sequenciais cancela
+  // transientes que reduzem o RMS abaixo do piso. Path length é imune aos três.
+  //
+  // Mecanismo: para cada pico candidato, computa Σ|footVy(i)|/fps na janela
+  // ±jumpGuardBandSec. Se a excursão vertical acumulada dos pés > jumpFootPathMin,
+  // classifica como salto → veta o pico. Path length em unidades de "fração de
+  // altura de imagem" (footRef.y é MediaPipe normalizado [0,1]).
+  //
+  // Fallback (D4a mantido): ausência total de footVel na janela → aceitar como
+  // pulso (permissivo, retrocompat com pipeline sem ankle visibility).
+  jumpGuardEnabled:        true,
+  jumpGuardBandSec:        0.15, /* CALIBRAR-J1: grade [0.10, 0.15, 0.20]             */
+  jumpFootPathMin:         0.03, /* CALIBRAR-J2: ~5cm de excursão vertical dos pés    */
 
   // balancos — curvatura (dominance ∈ [swingDominance, linearDominance)) + ida-e-volta
   // Fronteira superior com 'linear' introduzida na Rodada 3 via linearDominance.
@@ -391,185 +573,313 @@ function mad(arr) {
   return median(arr.map(v => Math.abs(v - m)));
 }
 
-// ── DETECTOR DE PULSOS POR ACENTOS (substitui detectPulseRelative + ACF) ────
-// Rodada 6 — reforma semântica dos pulsos:
-//   Pulso deixa de ser "periodicidade rítmica de vy_relativa entre pares
-//   hierárquicos" e passa a ser "acento vertical instantâneo do segmento".
-//   Motivação: detector anterior rejeitava pulsos em bloco, pulsos irregulares,
-//   pulsos isolados e pulsos fora de [1.5, 5] Hz — casos legítimos empurrados
-//   para 'ausente'. Ver harness_pulse_accent_v3.mjs (T1–T18) e discussão de
-//   consistência lógica.
+// ── PERCENTIL EMPÍRICO (helper para o novo detector postural transicional) ──
+// Rodada B4: computa o p-ésimo percentil de um array pelo método linear
+// (interpolação entre índices vizinhos). Consumido por PosturalPulseTracker
+// para P10/P90 rolling de torsoMidY e kneeAngle, e por mediana(P50) em
+// torsoToKneeDist (tie-breaker). Complexidade O(n log n) por sort — aceitável
+// para janelas ≤ ~50 amostras (1.5s @ 30fps).
+function percentile(arr, p) {
+  if (!arr || arr.length === 0) return 0;
+  if (arr.length === 1) return arr[0];
+  const s = [...arr].sort((a, b) => a - b);
+  const rank = (p / 100) * (s.length - 1);
+  const lo = Math.floor(rank), hi = Math.ceil(rank);
+  if (lo === hi) return s[lo];
+  return s[lo] + (rank - lo) * (s[hi] - s[lo]);
+}
+
+// ── DETECTOR POSTURAL TRANSICIONAL DE PULSOS (Rodada B4) ────────────────────
+// Substitui findPulseAccents + classifyPulseAccentR3 (kinemática de aceleração).
+// Encapsula os buffers rolling e a máquina de estado transicional descritos
+// no header de DEFAULTS (bloco "pulsos — DETECTOR POSTURAL TRANSICIONAL").
 //
-// Convenções fixadas (bloco A da especificação):
-//   A.1 — Regra R3 de classificação: ay<0 → pulso_aterrado; ay>0 → pulso_suspenso;
-//         ay==0 → default 'pulso_aterrado' (fallback determinístico, coerente
-//         com o fallback do antigo classifyPulseSign na linha 813).
-//   A.2 — Peak-local tolerante a platôs: > à esquerda, >= à direita, veto de
-//         platô contínuo (a=b=c). Estrito rejeita pulsos onde |ay| adjacentes
-//         coincidem por arredondamento numérico.
-//   A.3 — Entrada: série vy em bodyScale/s (mesma convenção UDX — vy>0 desce).
-//         Derivação ay[i] = (vy[i] - vy[i-1]) * fps, unidade bodyScale/s².
-//         ay[0] = 0 por convenção (sem amostra anterior).
-//
-// Parâmetros p vêm dos DEFAULTS (bloco 'pulsos por acentos'). SEIS constantes:
-// kMAD, minProminenceRatio, guardBandSec, pulseLocalWinSec, pulseRefractorySec,
-// pulseFloorAbs.
-function findPulseAccents(vy, fps, p) {
-  const N = vy.length;
-  if (N < 3) return [];
+// Instanciado uma vez por FundamentalsDetector; alimentado por processFrame
+// com o payload postural do snapshot (torsoMidY, kneeAngleL/R, torsoToKneeDist,
+// visibility). Retorna 0 ou 1 evento por frame ({subtipo, verdicts, metricas})
+// que o loop de pulsos em processFrame passa ao veto de salto e emite via
+// _markSub. Refratário aplicado internamente (dedupe entre transições rápidas).
+class PosturalPulseTracker {
+  // params vêm de this.params do FundamentalsDetector — reusa mesma referência
+  // congelada, garantindo que overrides em construtor (params: {...}) propaguem
+  // ao tracker sem passo de sincronização.
+  constructor(fps, params) {
+    if (!(fps > 0)) throw new Error('PosturalPulseTracker: fps deve ser > 0');
+    this.fps = fps;
+    this.params = params;
+    this.windowFrames = secToFrames(params.pulseWindowSec, fps);
+    this.refractoryFrames = secToFrames(params.pulseRefractorySec, fps);
 
-  // Derivada primeira. Frame 0 = 0 (sem amostra anterior).
-  const ay = new Array(N).fill(0);
-  for (let i = 1; i < N; i++) ay[i] = (vy[i] - vy[i - 1]) * fps;
-  const absAy = ay.map(Math.abs);
+    // Buffers rolling. Entradas são {v, frameIdx} para permitir alinhamento
+    // temporal com footVelHistory no veto de salto (que consulta por frameIdx).
+    this._bufTorso = [];
+    this._bufKnee  = [];
+    this._bufDist  = [];
 
-  const localWin   = secToFrames(p.pulseLocalWinSec,  fps);
-  const guardBand  = secToFrames(p.pulseGuardBandSec, fps);
-  const refractory = secToFrames(p.pulseRefractorySec, fps);
+    // Estado atual e anterior de cada sinal — decidem transições.
+    // Valores possíveis:
+    //   torsoState: 'aterrado' | 'suspenso' | 'neutro' | null
+    //   kneeState:  'flexao'   | 'extensao' | 'neutro' | null
+    //   null é o estado "não-inicializado" (buffer subpopulado ou sinal ausente).
+    // Regra crítica: quando um sinal fica indisponível (postural.torsoMidY===null
+    // ou postural.kneeAngleL/R===null), seu estado NÃO é resetado para null —
+    // preserva o último estado conhecido, evitando emissão espúria de "transição"
+    // ao retornar da oclusão. Buffer daquele sinal também não recebe push.
+    this.torsoState = null;
+    this.kneeState  = null;
 
-  const peaks = [];
-  let lastPeakFrame = -Infinity;
+    // Último frameIdx em que emitimos evento (refratário).
+    this.lastFireFrameIdx = -Infinity;
+  }
 
-  for (let i = 1; i < N - 1; i++) {
-    // A.2 — peak-local tolerante a platôs
-    if (!(absAy[i] > absAy[i - 1] && absAy[i] >= absAy[i + 1])) continue;
-    if (absAy[i] === absAy[i + 1] && absAy[i] === absAy[i - 1]) continue;
-    // Piso absoluto de segurança (evita ruído numérico puro quando MAD≈0)
-    if (absAy[i] < p.pulseFloorAbs) continue;
+  reset() {
+    this._bufTorso.length = 0;
+    this._bufKnee.length  = 0;
+    this._bufDist.length  = 0;
+    this.torsoState = null;
+    this.kneeState  = null;
+    this.lastFireFrameIdx = -Infinity;
+  }
 
-    // Fundo local com GUARD BAND — exclui ±guardBand em torno do candidato,
-    // para que o próprio pico não infle o MAD estimador (bug identificado no
-    // diag do harness v1: pico único sabotava seu próprio gate).
-    const lo = Math.max(0, i - (localWin >> 1));
-    const hi = Math.min(N, i + (localWin >> 1) + 1);
-    const gLo = Math.max(lo, i - guardBand);
-    const gHi = Math.min(hi, i + guardBand + 1);
-    const localAbs = [];
-    for (let k = lo; k < hi; k++) {
-      if (k >= gLo && k < gHi) continue;
-      localAbs.push(absAy[k]);
+  // Rolling push com trimming por windowFrames. Cada buffer é independente
+  // (podem ter comprimentos distintos sob oclusão parcial).
+  _push(buf, v, frameIdx) {
+    buf.push({ v, frameIdx });
+    if (buf.length > this.windowFrames) buf.splice(0, buf.length - this.windowFrames);
+  }
+
+  // Classifica o valor atual de torsoMidY em {aterrado, suspenso, neutro}
+  // via P10/P90 do buffer. Retorna null se buffer subpopulado.
+  //
+  // Guard de spread (Rodada B4): quando P90 − P10 < pulseMinSpreadTorso, a
+  // distribuição do buffer é degenerada (essencialmente constante) e a
+  // classificação por percentil não é semanticamente confiável — retorna
+  // 'neutro'. Impede o modo patológico em que valores constantes disparam
+  // aterrado/suspenso espúrios via gate simultâneo (P10 ≈ P90).
+  _classifyTorso(currentY) {
+    if (this._bufTorso.length < this.params.pulseMinWindowFrames) return null;
+    const values = this._bufTorso.map(e => e.v);
+    const p90 = percentile(values, this.params.pulsePercentileHi);
+    const p10 = percentile(values, this.params.pulsePercentileLo);
+    const spread = p90 - p10;
+    if (spread < this.params.pulseMinSpreadTorso) return 'neutro';
+    const eps = this.params.pulseEpsilon;
+    if (currentY >= p90 - eps) return 'aterrado';
+    if (currentY <= p10 + eps) return 'suspenso';
+    return 'neutro';
+  }
+
+  // Classifica kneeAngleMean atual em {flexao, extensao, neutro} via P10/P90.
+  // Mesma lógica de guard de spread (unidade: graus, threshold: pulseMinSpreadKnee).
+  _classifyKnee(currentAngle) {
+    if (this._bufKnee.length < this.params.pulseMinWindowFrames) return null;
+    const values = this._bufKnee.map(e => e.v);
+    const p90 = percentile(values, this.params.pulsePercentileHi);
+    const p10 = percentile(values, this.params.pulsePercentileLo);
+    const spread = p90 - p10;
+    if (spread < this.params.pulseMinSpreadKnee) return 'neutro';
+    const eps = this.params.pulseEpsilon;
+    if (currentAngle <= p10 + eps) return 'flexao';
+    if (currentAngle >= p90 - eps) return 'extensao';
+    return 'neutro';
+  }
+
+  // Tie-breaker (#5) via distância tronco↔joelhos. Compara valor atual com
+  // mediana rolling. Retorna 'aterrado' | 'suspenso' | null (indisponível).
+  //   dist < mediana → tronco AFUNDOU em direção aos joelhos → aterrado
+  //   dist > mediana → tronco AFASTOU dos joelhos (subiu) → suspenso
+  // Empate exato (dist === mediana) retorna null → evento descartado.
+  //
+  // Guard de spread também aplicado: se a distribuição de torsoToKneeDist é
+  // essencialmente constante (P90 − P10 < pulseMinSpreadDist), o tie-breaker
+  // não é confiável — retorna null para descartar o evento divergente ao
+  // invés de escolher aleatoriamente.
+  _tieBreak(currentDist) {
+    if (currentDist === null || currentDist === undefined) return null;
+    if (this._bufDist.length < this.params.pulseMinWindowFrames) return null;
+    const values = this._bufDist.map(e => e.v);
+    const p90 = percentile(values, this.params.pulsePercentileHi);
+    const p10 = percentile(values, this.params.pulsePercentileLo);
+    if (p90 - p10 < this.params.pulseMinSpreadDist) return null;
+    const med = percentile(values, 50);
+    if (currentDist < med) return 'aterrado';
+    if (currentDist > med) return 'suspenso';
+    return null;
+  }
+
+  // Mapeia estado de sinal para subtipo de pulso. Retorna null se sinal está
+  // em estado 'neutro' ou não-inicializado (não gera evento).
+  static _torsoStateToSubtipo(state) {
+    if (state === 'aterrado') return 'pulso_aterrado';
+    if (state === 'suspenso') return 'pulso_suspenso';
+    return null;
+  }
+  static _kneeStateToSubtipo(state) {
+    if (state === 'flexao')   return 'pulso_aterrado';
+    if (state === 'extensao') return 'pulso_suspenso';
+    return null;
+  }
+
+  // Verifica se uma transição de estado configura EVENTO (decisão #1.b):
+  //   • qualquer transição saindo de 'neutro' PARA aterrado/suspenso (flexão/ext)
+  //   • qualquer transição entre aterrado ↔ suspenso (flexão ↔ extensão)
+  // Retorna false para:
+  //   • sem transição (estado inalterado)
+  //   • transição PARA 'neutro' (retorno ao neutro não conta)
+  //   • qualquer transição envolvendo null (buffer subpopulado ou sinal ausente)
+  static _isEventTransition(prev, curr) {
+    if (prev === null || curr === null) return false;
+    if (prev === curr) return false;
+    if (curr === 'neutro') return false;
+    return true;
+  }
+
+  /**
+   * Consome um frame postural e retorna 0 ou 1 evento de pulso.
+   *
+   * @param {Object} postural   Payload do snapshot:
+   *   {
+   *     torsoMidY: number|null,
+   *     kneeAngleL: number|null,
+   *     kneeAngleR: number|null,
+   *     torsoToKneeDist: number|null,
+   *     visibility: {shoulders, hips, kneeL, kneeR, ankleL, ankleR}
+   *   }
+   * @param {number} frameIdx   frameIdx corrente do detector (para refratário
+   *                            e para o veto de salto downstream).
+   * @returns {Object|null}     null (nenhum evento) OU
+   *   {
+   *     subtipo: 'pulso_aterrado' | 'pulso_suspenso',
+   *     metricas: {
+   *       torsoMidY, kneeAngleMean, torsoToKneeDist,
+   *       torsoState, kneeState,
+   *       torsoVerdict, kneeVerdict, composedVerdict,
+   *       tieBreakerApplied, tieBreakerVerdict,
+   *       stateDurationSec  (tempo desde a última transição neste sinal)
+   *     }
+   *   }
+   */
+  ingest(postural, frameIdx) {
+    if (!postural || typeof postural !== 'object') return null;
+
+    const { torsoMidY, kneeAngleL, kneeAngleR, torsoToKneeDist } = postural;
+
+    // Ângulo médio dos joelhos: usa média dos dois quando ambos disponíveis;
+    // usa o único disponível caso contrário (fallback unilateral, decisão #7).
+    let kneeAngleMean = null;
+    if (kneeAngleL !== null && kneeAngleR !== null) {
+      kneeAngleMean = (kneeAngleL + kneeAngleR) / 2;
+    } else if (kneeAngleL !== null) {
+      kneeAngleMean = kneeAngleL;
+    } else if (kneeAngleR !== null) {
+      kneeAngleMean = kneeAngleR;
     }
-    if (localAbs.length < 3) continue;
 
-    const madLocal    = mad(localAbs);
-    const medianLocal = median(localAbs);
+    // Push nos buffers — SÓ para sinais disponíveis neste frame. Ausência
+    // preserva último estado; retorno da oclusão não gera transição espúria.
+    if (torsoMidY !== null && Number.isFinite(torsoMidY)) {
+      this._push(this._bufTorso, torsoMidY, frameIdx);
+    }
+    if (kneeAngleMean !== null && Number.isFinite(kneeAngleMean)) {
+      this._push(this._bufKnee, kneeAngleMean, frameIdx);
+    }
+    if (torsoToKneeDist !== null && Number.isFinite(torsoToKneeDist)) {
+      this._push(this._bufDist, torsoToKneeDist, frameIdx);
+    }
 
-    // Gate 1 — MAD-based (rejeita picos dentro da flutuação típica local)
-    if (absAy[i] < p.pulseKMAD * madLocal) continue;
-    // Gate 2 — prominence RELATIVA em razão (não diferença; diferença absoluta
-    // vetava senoides puras onde mediana~63% do pico — ver harness v2 T5).
-    if (absAy[i] / Math.max(medianLocal, 1e-6) < p.pulseMinProminenceRatio) continue;
+    // Classifica estados atuais (null se sinal ausente ou buffer subpopulado).
+    const currTorsoState = (torsoMidY !== null && Number.isFinite(torsoMidY))
+      ? this._classifyTorso(torsoMidY) : null;
+    const currKneeState  = (kneeAngleMean !== null && Number.isFinite(kneeAngleMean))
+      ? this._classifyKnee(kneeAngleMean) : null;
 
-    // Refratário — evita dupla contagem do mesmo pulso. Se um pico mais alto
-    // aparece dentro do refratário, substitui o anterior (não empilha).
-    if (i - lastPeakFrame < refractory) {
-      if (peaks.length && absAy[i] > Math.abs(peaks[peaks.length - 1].ay)) {
-        peaks.pop();
+    // Avalia transições (comparando prev vs curr para cada sinal).
+    const torsoIsEvent = PosturalPulseTracker._isEventTransition(this.torsoState, currTorsoState);
+    const kneeIsEvent  = PosturalPulseTracker._isEventTransition(this.kneeState,  currKneeState);
+
+    // Atualiza estados retidos ANTES de decidir emissão. Sinais AUSENTES neste
+    // frame (currState=null por dado indisponível) preservam o estado anterior.
+    // Sinais PRESENTES atualizam para o classificado (incl. 'neutro').
+    if (currTorsoState !== null) this.torsoState = currTorsoState;
+    if (currKneeState  !== null) this.kneeState  = currKneeState;
+
+    // Nenhuma transição relevante → sem evento.
+    if (!torsoIsEvent && !kneeIsEvent) return null;
+
+    // Refratário: bloqueia emissão dentro de refractoryFrames do último fire.
+    if (frameIdx - this.lastFireFrameIdx < this.refractoryFrames) return null;
+
+    // Composição dos verdicts.
+    const torsoVerdict = torsoIsEvent
+      ? PosturalPulseTracker._torsoStateToSubtipo(currTorsoState) : null;
+    const kneeVerdict  = kneeIsEvent
+      ? PosturalPulseTracker._kneeStateToSubtipo(currKneeState) : null;
+
+    let composedVerdict = null;
+    let tieBreakerApplied = false;
+    let tieBreakerVerdict = null;
+
+    if (torsoVerdict && kneeVerdict) {
+      if (torsoVerdict === kneeVerdict) {
+        composedVerdict = torsoVerdict; // concordância
       } else {
-        continue;
+        // Divergência → tie-breaker por distância tronco↔joelhos (#5).
+        tieBreakerApplied = true;
+        const tb = this._tieBreak(torsoToKneeDist);
+        if (tb === 'aterrado')  { tieBreakerVerdict = 'pulso_aterrado'; composedVerdict = 'pulso_aterrado'; }
+        else if (tb === 'suspenso') { tieBreakerVerdict = 'pulso_suspenso'; composedVerdict = 'pulso_suspenso'; }
+        else {
+          // Tie-breaker indisponível (dist=null ou empate exato) — descarta.
+          return null;
+        }
       }
+    } else if (torsoVerdict) {
+      composedVerdict = torsoVerdict; // só torso transicionou (joelho neutro ou ocluso)
+    } else if (kneeVerdict) {
+      composedVerdict = kneeVerdict;  // só joelho transicionou (torso neutro ou ocluso)
+    } else {
+      return null; // impossível chegar aqui dado o guard acima; belt-and-suspenders.
     }
 
-    peaks.push({
-      frame: i,
-      ay: ay[i],
-      absAy: absAy[i],
-      prominenceRatio: absAy[i] / Math.max(medianLocal, 1e-6),
-      madLocal
-    });
-    lastPeakFrame = i;
+    // Marca fire (para refratário na próxima chamada).
+    this.lastFireFrameIdx = frameIdx;
+
+    return {
+      subtipo: composedVerdict,
+      metricas: {
+        torsoMidY:         torsoMidY,
+        kneeAngleMean:     kneeAngleMean,
+        torsoToKneeDist:   torsoToKneeDist,
+        torsoState:        currTorsoState,
+        kneeState:         currKneeState,
+        torsoVerdict:      torsoVerdict,
+        kneeVerdict:       kneeVerdict,
+        composedVerdict:   composedVerdict,
+        tieBreakerApplied: tieBreakerApplied,
+        tieBreakerVerdict: tieBreakerVerdict
+      }
+    };
   }
-  return peaks;
 }
 
-// A.1 — Regra R3: sinal de ay no instante do pico decide o subtipo.
-// Justificativa física: impacto de chão tem vy cruzando de + para -,
-// portanto ay<0 forte nesse instante — perceptualmente ATERRADO.
-// Simétrico para topo de suspensão.
-function classifyPulseAccentR3(peak) {
-  if (peak.ay < 0) return 'pulso_aterrado';
-  if (peak.ay > 0) return 'pulso_suspenso';
-  return 'pulso_aterrado';  // fallback determinístico (empate exato)
-}
+// ── BLOCOS DELETADOS NA RODADA B4 ────────────────────────────────────────────
+// findPulseAccents(vy, fps, p)         — detector kinemático de acentos
+// classifyPulseAccentR3(peak)          — classificação por sinal de ay
+// detectPulseRelative(...)             — legado ACF de vy_relativa (nunca chamado)
+// detectPulseLegacy(...)               — legado ACF de speed (nunca chamado)
+// (classifyPulseSign era referenciada por detectPulseRelative mas nunca
+//  existiu como definição neste arquivo — dead reference eliminada junto.)
+//
+// Substituídos por PosturalPulseTracker + percentile() acima. Consumidores no
+// _internals foram atualizados. Nenhuma retrocompatibilidade preservada — o
+// esquema kinemático inteiro sai da árvore de execução e da árvore de exports.
+// ─────────────────────────────────────────────────────────────────────────────
 
-// ---- Detectores puros (sem estado) ----------------------------------------
+// Stub scope-holder para preservar o skeleton sintático do arquivo original.
+// Removido no próximo cleanup; presente aqui apenas para tornar o diff mais
+// legível durante code review.
+// (Bloco kinemático de pulsos removido — ver comentário acima.)
 
-// Rodada 4: pulso agora é oscilação VERTICAL RELATIVA entre pares hierárquicos.
-// A ACF opera sobre vy_rel SIGNED (evita duplicação de frequência que ocorreria
-// com |vy|). O gate de amplitude usa mean(|vy_rel|) e a modulação usa (max-min)/max
-// de |vy_rel|. Legacy detectPulse(speed) foi renomeado para detectPulseLegacy
-// e mantido para retrocompatibilidade de _internals; não é mais chamado por processFrame.
-function detectPulseRelative(segBuf, parentSlice, fps, p) {
-  const win = secToFrames(p.pulseWinSec, fps);
-  if (segBuf.length < win) return null;
-  if (!parentSlice || parentSlice.length !== win) return null;
-
-  const segSlice = sliceByWindow(segBuf, win);
-  // vy_relativa: componente vertical do segmento menos componente vertical do pai
-  const vyRel = segSlice.map((f, i) => n(f.vy) - n(parentSlice[i]?.vy));
-  const absVyRel = vyRel.map(Math.abs);
-  const meanAbs = absVyRel.reduce((a, b) => a + b, 0) / absVyRel.length;
-  if (meanAbs < p.pulseMinMeanSpd) return null;
-
-  const maxAbs = Math.max(...absVyRel);
-  const minAbs = Math.min(...absVyRel);
-  const ampMod = (maxAbs - minAbs) / (maxAbs + 1e-9);
-  if (ampMod < p.pulseAmpMod) return null;
-
-  const minLag = Math.max(1, Math.round(fps / p.pulseMaxHz));
-  const maxLag = Math.min(vyRel.length - 2, Math.round(fps / p.pulseMinHz));
-  if (maxLag <= minLag) return null;
-
-  // ACF sobre vy_rel SIGNED — preserva a frequência real do movimento.
-  const acf = autocorrelation(vyRel, maxLag);
-  let peak = 0, peakLag = -1;
-  for (let l = minLag; l <= maxLag; l++) {
-    const isLocal = acf[l] > acf[l - 1] && (l === maxLag || acf[l] > acf[l + 1]);
-    if (isLocal && acf[l] > peak) { peak = acf[l]; peakLag = l; }
-  }
-  if (peak < p.pulseMinAcf) return null;
-
-  // Métricas para tooltip
-    // Métricas para tooltip + classificação de acentuação (Rodada 5).
-  // classifyPulseSign opera sobre a MESMA série vyRel usada pela ACF, garantindo
-  // coerência entre o pulso detectado e o subtipo reportado. shareDown/shareUp
-  // são expostos para tooltip percentual downstream.
-  const sign = classifyPulseSign(vyRel);
-  return {
-    subtipo: sign.subtipo,
-    metricas: {
-      acfPeak: peak,
-      hzEstimated: peakLag > 0 ? fps / peakLag : 0,
-      meanAmp: meanAbs,
-      ampMod,
-      shareDown: sign.shareDown,
-      shareUp:   sign.shareUp
-    }
-  };
-}
-
-// Legacy — mantido para retrocompat de _internals (não usado por processFrame).
-function detectPulseLegacy(speedBuf, fps, p) {
-  const win = secToFrames(p.pulseWinSec, fps);
-  if (speedBuf.length < win) return false;
-  const slice = sliceByWindow(speedBuf, win);
-  const meanSp = slice.reduce((a, b) => a + b, 0) / slice.length;
-  if (meanSp < p.pulseMinMeanSpd) return false;
-  const maxSp = Math.max(...slice);
-  const minSp = Math.min(...slice);
-  const ampMod = (maxSp - minSp) / (maxSp + 1e-9);
-  if (ampMod < p.pulseAmpMod) return false;
-  const minLag = Math.max(1, Math.round(fps / p.pulseMaxHz));
-  const maxLag = Math.min(slice.length - 2, Math.round(fps / p.pulseMinHz));
-  if (maxLag <= minLag) return false;
-  const acf = autocorrelation(slice, maxLag);
-  let peak = 0;
-    for (let l = minLag; l <= maxLag; l++) {
-    const isLocal = acf[l] > acf[l - 1] && (l === maxLag || acf[l] > acf[l + 1]);
-    if (isLocal && acf[l] > peak) peak = acf[l];
-  }
-  return peak >= p.pulseMinAcf;
-}
 
 // Rodada 5.x — sinal da curvatura 2D para distinguir arco (concavidade constante)
 // de 'S' (curvatura alterna sinal). Retorna número de inversões de sinal do cross
@@ -681,17 +991,21 @@ function classifyShape(velBuf, seg, fps, p, vetoBalancos = null) {
   // Rodada 5.2 — veto de balanços quando torção está ativa. Aplicado ANTES da
   // avaliação de dominance/ZCR para evitar computação supérflua. isLinSeg
   // permanece inalterado (decisão 4: veto restrito a balanços).
-  const isBalSeg = _SET_SEGS_BALANCOS.has(seg) && !(vetoBalancos && vetoBalancos.has(seg));
+    const isBalSeg = _SET_SEGS_BALANCOS.has(seg) && !(vetoBalancos && vetoBalancos.has(seg));
   const isLinSeg = _SET_SEGS_LINEAR.has(seg);
 
+  // Rodada 7 — dois ifs INDEPENDENTES (não mais else-if):
+  // torso/hips agora pertencem a SEGS_BALANCOS ∩ SEGS_LINEAR. Se balSeg falha
+  // por dominance ≥ linearDominance (fora da fronteira [swing, linear)), o ramo
+  // linear DEVE ser tentado; sob else-if, linear era perdido silenciosamente
+  // para axiais em translação retilínea pura.
+  //
+  // Precedência: balanços ANTES de linear (mesma ordem semântica anterior —
+  // a fronteira de dominance já garante mutex geométrico entre os dois ramos).
     if (isBalSeg) {
     const speeds = sB.map(speedOf);
     const meanSp = speeds.reduce((a, b) => a + b, 0) / speeds.length;
     if (meanSp >= p.swingMinSpeed) {
-      // Rodada 5.x — balanço agora exige CONCAVIDADE CONSTANTE (curvFlips < waveCurvFlipMin).
-      // A restrição totalZ ∈ [1,2] era proxy indireto e admitia arcos ida-e-volta
-      // com componente bi-axial; a nova guarda por sinal de curvatura é intrínseca
-      // ao formato espacial e simétrica ao critério de ondulação (mutex geométrico).
       const curvFlips = countCurvatureSignFlips(sB, p.waveCurvGateFrac);
       if (curvFlips < p.waveCurvFlipMin) {
         const zx = zcr(sB.map(f => n(f.vx)));
@@ -699,14 +1013,14 @@ function classifyShape(velBuf, seg, fps, p, vetoBalancos = null) {
         const absVx = sB.reduce((s, f) => s + Math.abs(n(f.vx)), 0);
         const absVy = sB.reduce((s, f) => s + Math.abs(n(f.vy)), 0);
         const dominance = Math.max(absVx, absVy) / (absVx + absVy + 1e-9);
-        // Fronteira: [swingDominance, linearDominance)
         if (dominance >= p.swingDominance && dominance < p.linearDominance) {
           return { tipo: 'balancos', subtipo: null,
             metricas: { zx, zy, curvFlips, dominance, meanSpeed: meanSp } };
         }
       }
     }
-  } else if (isLinSeg) {
+  }
+  if (isLinSeg) {
     const speeds = sL.map(speedOf);
     const meanSp = speeds.reduce((a, b) => a + b, 0) / speeds.length;
     if (meanSp >= p.linearMinSpeed) {
@@ -750,6 +1064,21 @@ function detectIsolation(segBuf, parentBuf, fps, p) {
 // Casos 1 e 3 mutuamente exclusivos (torso ativo em fase × torso parado).
 // Casos 2 e 3 podem coexistir (tronco parado + hips e cabeça ativos).
 // Retorna { subtypes: Set<string>, metricas } ou null se buffers insuficientes.
+// Rodada 4/8: detecção de isolações axiais com 3 subtipos.
+//   isol_escapular (Rodada 8, D.3(a)) — tronco ativo, quadril parado.
+//     Semântica RELAXADA: não exige mais cos(vHead, vTorso) ≥ isolAxialCosMin.
+//     O critério passa a ser exclusivamente estrutural — tronco move sozinho
+//     sobre quadril imóvel; o comportamento da cabeça é irrelevante para
+//     caracterizar o gesto escapular. isolAxialCosMin permanece nos DEFAULTS
+//     apenas por retrocompat (não é mais consumido por este detector).
+//   isol_pelvica   — quadril ativo, tronco parado.
+//   isol_cefalica  — cabeça ativa, tronco parado.
+// Coexistências:
+//   escapular × pelvica  — MUTEX (torso ativo × hips ativo com o outro parado
+//     são condições geometricamente exclusivas).
+//   escapular × cefalica — MUTEX (torso ativo × torso parado).
+//   pelvica  × cefalica  — podem coexistir (tronco parado + hips e cabeça ativos).
+// Retorna { subtypes: Set<string>, metricas } ou null se buffers insuficientes.
 function detectIsolationAxial(buffers, fps, p) {
   const win = secToFrames(p.isoWinSec, fps);
   const bH = buffers.head, bT = buffers.torso, bHp = buffers.hips;
@@ -768,21 +1097,22 @@ function detectIsolationAxial(buffers, fps, p) {
   const hipsSpd  = meanSpd(sHp);
 
   const subtypes = new Set();
+  // cosHT preservado como MÉTRICA de tooltip/diagnóstico mesmo não sendo mais
+  // critério de gate — permite auditar em quais frames escapular ocorreu com
+  // cabeça acompanhando vs. contrariando o tronco (útil para calibração futura).
   const cosHT = cosBetween(avgVel(sH), avgVel(sT));
 
-  // Caso 1 — cabeça+tronco em fase, quadril parado (isol_axial)
-  if (hipsSpd < p.isolSpeedFloor
-      && Math.max(headSpd, torsoSpd) >= p.isoMinSpeed
-      && cosHT >= p.isolAxialCosMin) {
-    subtypes.add('isol_axial');
+  // Caso escapular (D.3(a)) — tronco ativo, quadril parado.
+  if (torsoSpd >= p.isoMinSpeed && hipsSpd < p.isolSpeedFloor) {
+    subtypes.add('isol_escapular');
   }
 
-  // Caso 2 — quadril ativo, tronco parado (isol_pelvica)
+  // Caso pélvico — quadril ativo, tronco parado.
   if (hipsSpd >= p.isoMinSpeed && torsoSpd < p.isolSpeedFloor) {
     subtypes.add('isol_pelvica');
   }
 
-  // Caso 3 — cabeça ativa, tronco parado (isol_cefalica)
+  // Caso cefálico — cabeça ativa, tronco parado.
   if (headSpd >= p.isoMinSpeed && torsoSpd < p.isolSpeedFloor) {
     subtypes.add('isol_cefalica');
   }
@@ -828,15 +1158,24 @@ function detectWavePropagante(proxyHist, fps, p) {
     return { metricas: { htMax, thMax, confHt, confTh, windowFrames: win } };
 }
 
-// Rodada 5.2 — detecção de torções transversais.
-// Consome histórico de proxies do SpatialProxyLayer (rot_mag_sh, rot_mag_hp,
-// twist_asymmetry, conf_twist). Coerência com detectWavePropagante: qualquer
-// amostra não-vertical na janela aborta a detecção (o guard de postura vaza
-// senão, e projeções horizontais inflam artificialmente rot_mag_*).
-// Retorna { subtypes: Set<string>, metricas } | null.
-// Subtipos NÃO são mutex — contrarotação assimétrica emite {torc_escapular,
-// torc_pelvica} coexistindo (o mesmo padrão adotado por isol_pelvica +
-// isol_cefalica). Cooldown '__body' agregado a jusante trata a semântica.
+// Rodada 5.2/8 — detectTorcao estendido com canal cervical (rot_mag_ce,
+// conf_rot_ce) e três novos subtipos:
+//   torc_cervical       (D.5(b)) — rot_mag_ce ≥ piso E ombros+quadris ABAIXO do
+//                         piso (isolamento estrito). Confiança via conf_rot_ce.
+//   torc_bloco_cefalico (D.6(b)) — cabeça+ombros acima do piso, quadris abaixo,
+//                         com |rot_mag_ce - rot_mag_sh| < torcBlocoTwistMax.
+//   torc_bloco_axial    (D.6(c)) — cabeça+ombros+quadris todos acima do piso,
+//                         com AMBAS assimetrias (sh↔hp e ce↔sh) < torcBlocoTwistMax.
+//
+// Precedência de emissão (mais específico → mais genérico), MUTEX entre ramos:
+//   1. torc_bloco_axial     — se os três cíngulos em bloco.
+//   2. torc_bloco_cefalico  — se ce+sh em bloco E hp abaixo do piso.
+//   3. torc_bloco           — se sh+hp em bloco (semântica original).
+//   4. torc_escapular/torc_pelvica + torc_cervical — sem bloco (ramo else).
+//        Cervical entra apenas se D.5(b) satisfeito (sh E hp inativos).
+// Cervical NÃO participa de twist_asymmetry (permanece rot_mag_sh - rot_mag_hp);
+// a assimetria ce↔sh é computada localmente (twistCeShAbsMax) só para os blocos
+// envolvendo a cabeça.
 function detectTorcao(proxyHist, fps, p) {
   const win = secToFrames(p.torcWinSec, fps);
   if (!proxyHist || proxyHist.length < win) return null;
@@ -846,48 +1185,84 @@ function detectTorcao(proxyHist, fps, p) {
     if (pr.posture_vertical === false) return null;
   }
 
-  let magShMax = 0, magHpMax = 0, twistAbsMax = 0, twistSignedAtMax = 0, confSum = 0;
+  let magShMax = 0, magHpMax = 0, magCeMax = 0;
+  let twistAbsMax = 0, twistSignedAtMax = 0;
+  let twistCeShAbsMax = 0;
+  let confSum = 0, confCeSum = 0;
   for (const pr of slice) {
     const ms = n(pr.rot_mag_sh);
     const mh = n(pr.rot_mag_hp);
+    const mc = n(pr.rot_mag_ce);
     const tw = n(pr.twist_asymmetry);
+    const twCeSh = mc - ms;   // assimetria cervical↔escapular
     if (ms > magShMax) magShMax = ms;
     if (mh > magHpMax) magHpMax = mh;
+    if (mc > magCeMax) magCeMax = mc;
     const twAbs = Math.abs(tw);
     if (twAbs > twistAbsMax) { twistAbsMax = twAbs; twistSignedAtMax = tw; }
-    confSum += n(pr.conf_twist);
+    const twCeShAbs = Math.abs(twCeSh);
+    if (twCeShAbs > twistCeShAbsMax) twistCeShAbsMax = twCeShAbs;
+    confSum   += n(pr.conf_twist);
+    confCeSum += n(pr.conf_rot_ce);
   }
-  const confMean = confSum / slice.length;
+  const confMean   = confSum   / slice.length;
+  const confCeMean = confCeSum / slice.length;
 
-  if (Math.max(magShMax, magHpMax) < p.torcMagMin) return null;
-  if (confMean < p.torcConfMin) return null;
+  // Gate de entrada — algum dos três cíngulos deve estar acima do piso.
+  if (Math.max(magShMax, magHpMax, magCeMax) < p.torcMagMin) return null;
 
-  const bothActive = magShMax >= p.torcMagMin && magHpMax >= p.torcMagMin;
-  const shOnly     = magShMax >= p.torcMagMin && magHpMax <  p.torcMagMin;
-  const hpOnly     = magHpMax >= p.torcMagMin && magShMax <  p.torcMagMin;
-  const twistSmall = twistAbsMax < p.torcBlocoTwistMax;
+  const shActive = magShMax >= p.torcMagMin;
+  const hpActive = magHpMax >= p.torcMagMin;
+  const ceActive = magCeMax >= p.torcMagMin;
+
+  // Confiança CONDICIONAL — conf_twist para ombros/quadris; conf_rot_ce para
+  // cervical. Rejeita frame se o canal correspondente ao(s) cíngulo(s) ativo(s)
+  // não passa. Caso misto (sh/hp + ce ativos): exige ambas confianças.
+  const shHpActive = shActive || hpActive;
+  if (shHpActive && confMean   < p.torcConfMin) return null;
+  if (ceActive   && confCeMean < p.torcConfMin) return null;
+
+  const twistSmall     = twistAbsMax     < p.torcBlocoTwistMax; // sh↔hp
+  const twistCeShSmall = twistCeShAbsMax < p.torcBlocoTwistMax; // ce↔sh
 
   const subtypes = new Set();
-  if (bothActive && twistSmall) {
-    // Bloco (ou contrarotação pura — projetivamente indistinguíveis).
-    subtypes.add('torc_bloco');
-  } else if (bothActive) {
-    // Ambos cíngulos ativos com assimetria significativa: contrarotação
-    // assimétrica. Emite os dois subtipos; cooldown '__body' a jusante
-    // arbitra qual entra em 'fired' (herança de isol_pelvica + isol_cefalica).
-    subtypes.add('torc_escapular');
-    subtypes.add('torc_pelvica');
-  } else if (shOnly) {
-    subtypes.add('torc_escapular');
-  } else if (hpOnly) {
-    subtypes.add('torc_pelvica');
+
+  // 1. Bloco axial completo — cabeça+ombros+quadris juntos, ambas assimetrias pequenas.
+  if (ceActive && shActive && hpActive && twistSmall && twistCeShSmall) {
+    subtypes.add('torc_bloco_axial');
   }
+  // 2. Bloco cefálico — cabeça+ombros juntos, quadris parados.
+  else if (ceActive && shActive && !hpActive && twistCeShSmall) {
+    subtypes.add('torc_bloco_cefalico');
+  }
+  // 3. Bloco escapular↔pélvico (torc_bloco original) — inalterado.
+  else if (shActive && hpActive && twistSmall) {
+    subtypes.add('torc_bloco');
+  }
+  // 4. Ramo else — contrarotação/isolamento por cíngulo (sem bloco).
+  else {
+    if (shActive && hpActive) {
+      // Contrarotação assimétrica ombros↔quadris (herança da lógica anterior).
+      subtypes.add('torc_escapular');
+      subtypes.add('torc_pelvica');
+    } else {
+      if (shActive) subtypes.add('torc_escapular');
+      if (hpActive) subtypes.add('torc_pelvica');
+    }
+    // D.5(b) — cervical isolada exige ombros E quadris ambos abaixo do piso.
+    if (ceActive && !shActive && !hpActive) {
+      subtypes.add('torc_cervical');
+    }
+  }
+
   if (subtypes.size === 0) return null;
 
   return {
     subtypes,
-        metricas: {
-      magShMax, magHpMax, twistAbsMax, twistSignedAtMax, confMean,
+    metricas: {
+      magShMax, magHpMax, magCeMax,
+      twistAbsMax, twistSignedAtMax, twistCeShAbsMax,
+      confMean, confCeMean,
       windowFrames: win
     }
   };
@@ -1005,6 +1380,22 @@ export class FundamentalsDetector {
     this.proxyHistory = [];
     this.proxyBufferFrames = secToFrames(this.params.propWinSec, fps);
     this.framesSkippedByPostureGuard = 0;
+
+    // ── Rodada J1: histórico de footVel para veto de salto no detector de pulsos.
+    // Cada entry: { frameIdx: number, vy: number|null }. Cresce UMA vez por
+    // processFrame call (incondicional — mesmo em frames sem segmentos válidos),
+    // capado em bufferFrames para acompanhar a janela dos buffers cinemáticos.
+    // Alinhamento com segBuf feito via frameIdx (stamp no push, ambos os lados).
+    // Preservado na Rodada B4 (decisão #6.a: veto de salto mantido no novo esquema).
+    this.footVelHistory = [];
+
+    // ── Rodada B4: tracker postural transicional (novo detector de pulsos) ───
+    // Encapsula buffers rolling de torsoMidY, kneeAngleMean e torsoToKneeDist,
+    // e a máquina de estado transicional descrita em DEFAULTS. Instanciado uma
+    // vez; alimentado a cada processFrame com snapshot.postural. O legado
+    // (findPulseAccents + classifyPulseAccentR3 + composto axial de vy) foi
+    // removido inteiramente da árvore de execução.
+    this.pulseTracker = new PosturalPulseTracker(fps, this.params);
   }
 
   _emptyActive() {
@@ -1029,13 +1420,92 @@ export class FundamentalsDetector {
     if (!buf) return;
     buf.push({
       vx: n(sample.vx), vy: n(sample.vy), vz: n(sample.vz),
-      speed: n(sample.speed) || Math.hypot(n(sample.vx), n(sample.vy), n(sample.vz))
+      speed: n(sample.speed) || Math.hypot(n(sample.vx), n(sample.vy), n(sample.vz)),
+      // Rodada J1: frameIdx é a chave de alinhamento com footVelHistory quando
+      // o veto de salto correlaciona axialVy vs footVy numa janela ao redor de
+      // um pico. Segmentos ocasionalmente ausentes (guard `if (segments[seg])`
+      // no processFrame) causam buffers de comprimentos distintos — alinhamento
+      // por índice de array não é confiável, mas alinhamento por frameIdx sim.
+      frameIdx: this.frameIndex
     });
     if (buf.length > this.bufferFrames) buf.splice(0, buf.length - this.bufferFrames);
   }
 
   _speedSeries(seg) {
     return this.buffers[seg].map(f => f.speed);
+  }
+
+    // ── Rodada J1 / P3: veto de salto por PATH LENGTH DOS PÉS ─────────────────
+  // Reforma pós-diagnóstico: substitui o cosseno anterior (axialVy × footVy)
+  // pela excursão vertical acumulada dos pés na janela ±jumpGuardBandSec.
+  // Rationale detalhado no header de DEFAULTS.jumpGuardEnabled (P3.1).
+  //
+  // Semântica: footPathLen = Σ |footVy(i)| / fps  para todo i com frameIdx na
+  // janela. Unidade: "fração de altura de imagem" (footRef.y é MediaPipe
+  // normalizado [0, 1]). Threshold jumpFootPathMin = 0.03 ≈ 5 cm de excursão
+  // vertical num dançarino de altura padrão — bem acima da vibração residual
+  // esperada em pulsações (plié bounce mantém pés plantados, path ≈ 0).
+  //
+  // JANELA (decisão semântica #2c): calculada como simétrica [peak - halfBand,
+  // peak + halfBand], mas truncada naturalmente à direita para picos recentes
+  // (o buffer só contém frames passados). Comportamento aceito como estrutural
+  // do detector frame-a-frame — para pico de aterrissagem, a fase aérea PRÉ-
+  // aterrissagem já está no buffer; para pico de takeoff, a fase aérea PÓS-
+  // takeoff ainda não existe (limitação intrínseca do streaming).
+  //
+  // RETORNO: objeto { veto: boolean, diag: object } — diag sempre presente
+  // (decisão #4a) para materialização no metricas do pico aceito. Fallbacks
+  // preservam veto=false (aceitar como pulso).
+  //
+  // @param {number}   peakFrameIdx  Valor de frameIdx do pico
+  // @param {Array}    _segBuf       Reservado (não usado — mantido na assinatura
+  //                                  para compatibilidade e futura extensão)
+  // @returns {{veto:boolean, diag:object|null}}
+  _isJumpAroundPeak(peakFrameIdx, _segBuf) {
+    if (this.params.jumpGuardEnabled !== true) {
+      return { veto: false, diag: null };
+    }
+
+    const halfBand = secToFrames(this.params.jumpGuardBandSec, this.fps);
+    const loIdx = peakFrameIdx - halfBand;
+    const hiIdx = peakFrameIdx + halfBand;
+
+    // Coleta footVy não-null na janela.
+    let sumAbsFootVy = 0;
+    let pairedFrames = 0;
+    let hasAnyFootVy = false;
+
+    for (const fvEntry of this.footVelHistory) {
+      if (fvEntry.frameIdx < loIdx || fvEntry.frameIdx > hiIdx) continue;
+      if (fvEntry.vy === null) continue;
+      hasAnyFootVy = true;
+      sumAbsFootVy += Math.abs(fvEntry.vy);
+      pairedFrames++;
+    }
+
+    // Diagnóstico sempre inicializado (decisão #4a).
+    const diag = {
+      jumpFootPathLen:      0,
+      jumpPairedFrames:     pairedFrames,
+      jumpWindowFrameSpan:  { lo: loIdx, hi: hiIdx, actual: pairedFrames }
+    };
+
+    // Fallback D4a: ausência total de footVel na janela → aceitar como pulso.
+    if (!hasAnyFootVy) return { veto: false, diag };
+
+    // Sinal insuficiente — path length sobre <3 amostras é ruído.
+    if (pairedFrames < 3) return { veto: false, diag };
+
+    // Path length = Σ |footVy| * dt, com dt = 1/fps (baseline uniforme).
+    // Unidade: fração de altura de imagem (integral de velocidade normalizada).
+    const footPathLen = sumAbsFootVy / this.fps;
+    diag.jumpFootPathLen = footPathLen;
+
+    // Excursão vertical dos pés acima do limiar → salto → veto.
+    return {
+      veto: footPathLen > this.params.jumpFootPathMin,
+      diag
+    };
   }
 
   /*_mark(frameEntry, fundamento, seg, cooldownKey = seg) {
@@ -1088,7 +1558,7 @@ export class FundamentalsDetector {
     }
   }
 
-  processFrame({ timestamp, segments, proxies }) {
+  processFrame({ timestamp, segments, proxies, footVel, postural }) {
     if (!segments || typeof segments !== 'object') return;
 
     // Buffers cinemáticos sempre populados (mesmo em frames skipped, para que
@@ -1096,6 +1566,19 @@ export class FundamentalsDetector {
     // no primeiro frame após um período horizontal).
     for (const seg of SEGMENTS) {
       if (segments[seg]) this._pushBuffer(seg, segments[seg]);
+    }
+
+    // ── Rodada J1: push INCONDICIONAL do footVel do frame ────────────────────
+    // Cresce um entry por processFrame call, mesmo quando footVel é null
+    // (tornozelos ocluídos). Esse null é semântico — o helper _isJumpAroundPeak
+    // trata janelas com null total como fallback D4a (aceitar pico como pulso).
+    // Stamp com this.frameIndex (pré-incremento) para alinhamento com segBuf.
+    this.footVelHistory.push({
+      frameIdx: this.frameIndex,
+      vy: (footVel && Number.isFinite(footVel.vy)) ? Number(footVel.vy) : null
+    });
+    if (this.footVelHistory.length > this.bufferFrames) {
+      this.footVelHistory.splice(0, this.footVelHistory.length - this.bufferFrames);
     }
 
         if (proxies && typeof proxies === 'object') {
@@ -1165,7 +1648,7 @@ export class FundamentalsDetector {
       skipped: false
     };
 
-        // ── TORÇÕES (Rodada 5.2) ──────────────────────────────────────────────
+    // ── TORÇÕES (Rodada 5.2) ──────────────────────────────────────────────
     // Roda ANTES da forma para que o Set de veto esteja disponível a classifyShape.
     // Segmentos reportados por subtipo:
     //   torc_escapular → 'torso'
@@ -1180,14 +1663,28 @@ export class FundamentalsDetector {
     const torc = detectTorcao(this.proxyHistory, this.fps, this.params);
     if (torc && torc.subtypes.size > 0) {
       vetoBalancos = SEGS_TORCAO_VETO_BALANCOS;
+      // Ordem de marcação: apenas o PRIMEIRO segmento marcado no frame passa
+      // pelo cooldown '__body' e entra em fired — os demais entram apenas em
+      // active/activeSub (herança de torc_bloco original). Para blocos com 3
+      // segmentos (torc_bloco_axial), a ordem canônica é head → torso → hips.
       for (const sub of torc.subtypes) {
         if (sub === 'torc_escapular') {
           this._markSub(entry, 'torcoes', sub, 'torso', '__body', torc.metricas);
         } else if (sub === 'torc_pelvica') {
           this._markSub(entry, 'torcoes', sub, 'hips',  '__body', torc.metricas);
+        } else if (sub === 'torc_cervical') {
+          // D.5(b) — cervical estritamente isolada; segmento reportado 'head'.
+          this._markSub(entry, 'torcoes', sub, 'head',  '__body', torc.metricas);
         } else if (sub === 'torc_bloco') {
-          // Ordem torso → hips: torso entra em fired; hips entra apenas em active
-          // (cooldown '__body' bloqueia a segunda marcação — comportamento herdado).
+          this._markSub(entry, 'torcoes', sub, 'torso', '__body', torc.metricas);
+          this._markSub(entry, 'torcoes', sub, 'hips',  '__body', torc.metricas);
+        } else if (sub === 'torc_bloco_cefalico') {
+          // D.6(b) — cabeça+ombros em bloco; ordem head → torso.
+          this._markSub(entry, 'torcoes', sub, 'head',  '__body', torc.metricas);
+          this._markSub(entry, 'torcoes', sub, 'torso', '__body', torc.metricas);
+        } else if (sub === 'torc_bloco_axial') {
+          // D.6(c) — cabeça+ombros+quadris em bloco; ordem head → torso → hips.
+          this._markSub(entry, 'torcoes', sub, 'head',  '__body', torc.metricas);
           this._markSub(entry, 'torcoes', sub, 'torso', '__body', torc.metricas);
           this._markSub(entry, 'torcoes', sub, 'hips',  '__body', torc.metricas);
         }
@@ -1195,19 +1692,23 @@ export class FundamentalsDetector {
     }
 
     // ── FORMA (mutex: circulares × ondulacoes_temporal × (balancos | linear)) ─
-    // classifyShape agora recebe seg e retorna { tipo, subtipo, metricas } | null.
-    // Rodada 5.1 — segmentos globais 'arms'/'legs' são pulados: circulares e
-    // ondulacoes_temporal não são particionados por SEGS_BALANCOS/SEGS_LINEAR,
-    // então sem este skip eles disparariam nesses segmentos e entrariam em
-    // active[f], inflando activeFrames[f].total (que ainda é size>0) mesmo
-    // com bySegment excluindo-os depois. Alinha o loop com a intenção
-    // declarada de SEGS_EXCLUDE_FROM_DENSITY.
+    // Rodada 7 — Loop reescrito para acomodar 'linear' operando em globais
+    // hands/arms/legs. O skip antigo por SEGS_EXCLUDE_FROM_DENSITY foi removido:
+    // classifyShape agora é invocado para TODOS os segmentos processáveis, e o
+    // filtro de exclusão é aplicado a posteriori usando EXCLUDE_BY_FUND[shape.tipo].
+    // Assim, para arms/legs/hands: o ramo linear dispara normalmente; se por
+    // ventura circulares/ondulacoes (não-particionados por SEGS_BALANCOS/LINEAR)
+    // dispararem nesses segmentos, o mark é suprimido — preservando a invariante
+    // de que esses fundamentos nunca acumulam nos globais.
     // Rodada 5.2 — vetoBalancos passa adiante (null se torcoes não disparou).
     for (const seg of SEGMENTS) {
       if (!segments[seg]) continue;
-      if (SEGS_EXCLUDE_FROM_DENSITY.has(seg)) continue;
       const shape = classifyShape(this.buffers[seg], seg, this.fps, this.params, vetoBalancos);
       if (!shape) continue;
+      // Filtro por fundamento retornado: se o segmento está vetado para ESTE
+      // fundamento, o mark é suprimido (mantém timeline coerente com relatório).
+      const vetoSet = EXCLUDE_BY_FUND[shape.tipo];
+      if (vetoSet && vetoSet.has(seg)) continue;
       if (shape.subtipo) {
         this._markSub(entry, shape.tipo, shape.subtipo, seg, '__body', shape.metricas);
       } else {
@@ -1215,45 +1716,54 @@ export class FundamentalsDetector {
       }
     }
 
-    // ── PULSOS (acentos verticais via PULSE_SEGMENTS) ─────────────────────
-    // Rodada 6: detecção por peak-picking de |ay| substitui ACF de vy_relativa.
-    // Cada acento detectado em qualquer segmento do trio axial dispara um evento
-    // rotulado por R3 (ay<0 → aterrado, ay>0 → suspenso). Cooldown '__body'
-    // agregado permanece (mesma invariante da decisão 5 original — um único
-    // evento por janela de cooldown, independentemente de segmento ou subtipo,
-    // mas ambos entram em active/activeSub via _markSub).
+    // ── PULSOS (transicional postural — Rodada B4) ─────────────────────────
+    // Substitui o esquema kinemático (findPulseAccents + composto axial vy).
+    // O novo detector consome dois sinais posturais do snapshot (torsoMidY,
+    // kneeAngleL/R, torsoToKneeDist), classifica cada um em {aterrado|neutro|
+    // suspenso} / {flexao|neutro|extensao} por P10/P90 rolling do buffer, e
+    // emite evento a cada TRANSIÇÃO relevante (decisão #1.b). Ver
+    // PosturalPulseTracker e header em DEFAULTS. Refratário aplicado
+    // internamente ao tracker.
     //
-    // Janela mínima de operação: pulseLocalWinSec (~0.5s) em vez dos 1.5s do
-    // detector anterior. Primeira detecção acontece após ~150ms de buffer, não
-    // 1.5s — pulsos isolados no início do range deixam de cair automaticamente
-    // em 'ausente'.
-    const pulseMinBufferFrames = secToFrames(this.params.pulseLocalWinSec, this.fps);
-    for (const seg of PULSE_SEGMENTS) {
-      const segBuf = this.buffers[seg];
-      if (!segBuf || segBuf.length < pulseMinBufferFrames) continue;
-      // Slice de vy absoluto do segmento — janela = buffer disponível.
-      // Detector escala internamente localWin/guardBand/refractory por fps.
-      const vy = segBuf.map(f => n(f.vy));
-      const peaks = findPulseAccents(vy, this.fps, this.params);
-      if (peaks.length === 0) continue;
-      // Reporta APENAS o pico mais recente do slice (frame corrente ou próximo)
-      // para respeitar a semântica frame-a-frame do timeline. Picos anteriores
-      // do mesmo slice já foram reportados em frames anteriores; contá-los de
-      // novo geraria dupla contagem via cooldown '__body' contornável.
-      const latestPeak = peaks[peaks.length - 1];
-      // Só dispara se o pico está dentro dos últimos ~refractorySec do slice —
-      // eventos mais antigos já foram vistos em iterações prévias do processFrame.
-      const refractoryFrames = secToFrames(this.params.pulseRefractorySec, this.fps);
-      if (latestPeak.frame < vy.length - refractoryFrames) continue;
-      const subtipo = classifyPulseAccentR3(latestPeak);
-      const metricas = {
-        ay:              latestPeak.ay,
-        absAy:           latestPeak.absAy,
-        prominenceRatio: latestPeak.prominenceRatio,
-        madLocal:        latestPeak.madLocal
-      };
-      this._markSub(entry, 'pulsos', subtipo, seg, '__body', metricas);
+    // FALLBACK sob snapshot sem postural (retrocompat): o loop é neutralizado
+    // — nenhum evento é gerado. Consumidor deve garantir que explosionCalculator
+    // anexe _fundamentalsFrameSnapshot.postural em cada frame após Rodada B4.
+    if (postural && typeof postural === 'object') {
+      const pulseEvent = this.pulseTracker.ingest(postural, this.frameIndex);
+      if (pulseEvent) {
+        // Veto de salto (decisão #6.a preservada): consulta footVelHistory
+        // ao redor do frameIdx corrente. Mesma semântica do esquema anterior.
+        const guardResult = this._isJumpAroundPeak(this.frameIndex, this.buffers.hips);
+        const jumpDiag = guardResult.diag;
+        if (guardResult.veto) {
+          console.log('[fundamentalsDetector B4] evento postural vetado como salto', {
+            seg: 'hips',
+            frameIdx: this.frameIndex,
+            timestamp: t,
+            subtipo: pulseEvent.subtipo,
+            ...guardResult.diag
+          });
+        } else {
+          const metricas = {
+            // Métricas do novo esquema (decisão #9.a):
+            ...pulseEvent.metricas,
+            // Diagnóstico do guard de salto — sempre presente.
+            jumpFootPathLen:      jumpDiag?.jumpFootPathLen      ?? 0,
+            jumpPairedFrames:     jumpDiag?.jumpPairedFrames     ?? 0,
+            jumpWindowFrameSpan:  jumpDiag?.jumpWindowFrameSpan  ?? null,
+            // Diagnóstico de proveniência do sinal (Rodada B4).
+            source: 'postural_transicional (torsoMidY + kneeAngle)',
+            windowSec: this.params.pulseWindowSec
+          };
+          // Segmento reportado FIXO em 'hips' — âncora anatômica do bounce
+          // preservada da Rodada B1 para consumidores downstream (explosionChart,
+          // effortFeedback). Cooldown '__body' agregado permanece: um único
+          // evento por janela de cooldown corporal, independente de subtipo.
+          this._markSub(entry, 'pulsos', pulseEvent.subtipo, 'hips', '__body', metricas);
+        }
+      }
     }
+
 
     // ── ISOLAÇÕES AXIAIS (3 subtipos, trio head/torso/hips) ───────────────
     const isoAxial = detectIsolationAxial(this.buffers, this.fps, this.params);
@@ -1379,16 +1889,17 @@ export class FundamentalsDetector {
       // Aggregate por fundamento
       for (const f of FUNDAMENTALS) {
         if (e.active[f].size > 0) activeFrames[f].total++;
+        const vetoSet = EXCLUDE_BY_FUND[f];   // Rodada 7 — veto condicional por fundamento
         for (const s of e.active[f]) {
-          if (SEGS_EXCLUDE_FROM_DENSITY.has(s)) continue; // arms/legs excluídos
+          if (vetoSet && vetoSet.has(s)) continue;
           if (activeFrames[f].bySegment[s] !== undefined) activeFrames[f].bySegment[s]++;
         }
         for (const s of e.fired[f]) {
           // Rodada 5.1 — total incrementa APÓS o filtro de exclusão, para que
-          // events[f].total === Σ eventsBySegment[s]. Antes, se arms/legs
-          // globais disparassem circulares/ondulacoes_temporal, total contava
-          // e bySegment não, quebrando a invariante de auditoria.
-          if (SEGS_EXCLUDE_FROM_DENSITY.has(s)) continue;
+          // events[f].total === Σ eventsBySegment[s].
+          // Rodada 7 — veto agora vem de EXCLUDE_BY_FUND[f]; para 'linear' o
+          // set é vazio, admitindo hands/arms/legs no total e no bySegment.
+          if (vetoSet && vetoSet.has(s)) continue;
           events[f].total++;
           if (events[f].bySegment[s] !== undefined) events[f].bySegment[s]++;
         }
@@ -1513,7 +2024,15 @@ export class FundamentalsDetector {
         framesProcessed: this.frameIndex,
         totalDurationSec: parseFloat(this.totalDurationSec.toFixed(3)),
         framesSkippedByPostureGuard: this.framesSkippedByPostureGuard,
+        // Rodada 7 — expõe a política de exclusão condicional por fundamento.
+        // excludedFromDensity mantido para retrocompat (agregado default);
+        // excludedFromDensityByFundamental é a fonte-de-verdade nova.
         excludedFromDensity: [...SEGS_EXCLUDE_FROM_DENSITY],
+        excludedFromDensityByFundamental: Object.freeze(
+          Object.fromEntries(
+            Object.entries(EXCLUDE_BY_FUND).map(([f, set]) => [f, [...set]])
+          )
+        ),
         range: Object.freeze({
           startSec:             parseFloat(rangeStart.toFixed(3)),
           endSec:               parseFloat(rangeEnd.toFixed(3)),
@@ -1557,19 +2076,28 @@ export class FundamentalsDetector {
     // Rodada 4: reset dos novos buffers de proxy e contador de posture guard.
     this.proxyHistory = [];
     this.framesSkippedByPostureGuard = 0;
+    // Rodada J1: histórico de footVel (veto de salto).
+    this.footVelHistory = [];
+    // Rodada B4: reset dos buffers rolling do tracker postural transicional.
+    if (this.pulseTracker) this.pulseTracker.reset();
   }
 }
 
 export const _internals = Object.freeze({
-  // Legados preservados para retrocompat
-  detectPulse: detectPulseLegacy, classifyShape, detectIsolation, detectWalk,
+  // Detectores e utilitários vivos
+  classifyShape, detectIsolation, detectWalk,
   autocorrelation, zcr, cosBetween, avgVel, secToFrames, sliceByWindow,
   PARENT_MAP, SEGMENTS, DEFAULTS, PRESENCE_BANDS, classifyPresence,
-  PULSE_SEGMENTS, SEGS_BALANCOS, SEGS_LINEAR, SEGS_ISOLACOES_AXIAL,
+  SEGS_BALANCOS, SEGS_LINEAR, SEGS_ISOLACOES_AXIAL,
   SEGS_EXCLUDE_FROM_DENSITY, FUNDAMENTAL_SUBTYPES, SUBTYPE_LABELS,
-  // Rodada 4: novos detectores e utilitários
-  detectPulseRelative, detectIsolationAxial, detectWavePropagante,
-  detectPulseLegacy, rms,
+  detectIsolationAxial, detectWavePropagante, rms,
   // Rodada 5.2: torções transversais
-  detectTorcao, SEGS_TORCAO_VETO_BALANCOS
+  detectTorcao, SEGS_TORCAO_VETO_BALANCOS,
+  // Rodada 7: exclusão condicional por fundamento (nova fonte-de-verdade)
+  EXCLUDE_BY_FUND,
+  // Rodada B4: novo detector postural transicional de pulsos e helper
+  // estatístico compartilhado. Substitui exports removidos:
+  //   detectPulse / detectPulseLegacy / detectPulseRelative /
+  //   PULSE_SEGMENTS (era o conjunto de composição do sinal vy axial).
+  PosturalPulseTracker, percentile
 });

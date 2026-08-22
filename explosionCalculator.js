@@ -28,7 +28,7 @@ import {
 } from './motionGuards.js';
 import { SpatialProxyLayer } from './spatialProxyLayer.js';
 import { isRelevantOverlap } from './overlapBands.js';
-import { FundamentalsDetector } from './fundamentalsDetector-.js';
+import { FundamentalsDetector } from './fundamentalsDetector.js';
 
 export function calculateExplosionPicos(processedFrames, frameDuration, config = {}) {
 
@@ -957,6 +957,13 @@ function detectLinear(
     // tripla contagem com arms_left/right e forearm_left/right.
     hand_left:  [15, 17, 19, 21],   // punho esq + dedos esq (mindinho/indicador/polegar)
     hand_right: [16, 18, 20, 22],   // punho dir + dedos dir
+    // ── Segmento global 'hands' — centróide agregado dos dois pares de mão ────
+    // União dos kps de hand_left + hand_right. Consumido EXCLUSIVAMENTE pelo
+    // fundamentalsDetector como um dos 5 grupos anatômicos do fundamento 'linear'
+    // (Rodada 7). Compartilha kps com arms_left/right, forearm_left/right,
+    // hand_left/right — entra em DENSITY_EXCLUDE_SEGS abaixo para evitar
+    // quádrupla contagem no pipeline de esforço.
+    hands:      [15, 17, 19, 21, 16, 18, 20, 22],
   };
   // Sub-segmentos: recebem detecção específica no pipeline de esforço (isolamento/
   // antebraço/tíbia) OU no de fundamentos (mãos para balanços/arcos), mas em ambos
@@ -978,6 +985,7 @@ function detectLinear(
     'forearm_left',  'forearm_right',                 // sub-braço: não geram density
     'forelegs_left', 'forelegs_right',                // sub-perna: não geram density
     'hand_left',     'hand_right',                    // fundamentos-only: não geram density
+    'hands',                                          // fundamentos-only (linear global): kps sobrepõem hand_left+hand_right e arms_left/right
   ]);
 
   const HEAVY_ISOLATION_RATIO   = 3.0;  // limiar de isolamento: ratio efetivo para ombro puro ≈ 3:1
@@ -2722,6 +2730,11 @@ function detectLinear(
     {
       const kp    = curr.stabilized;
       const nose  = kp?.[0];
+      // Landmarks das orelhas (MediaPipe Pose: LEFT_EAR=7, RIGHT_EAR=8) —
+      // consumidos por SpatialProxyLayer para rot_mag_ce (rotação axial cervical).
+      // São OPCIONAIS: baixa visibilidade não invalida o frame para os demais
+      // canais; apenas rot_mag_ce/conf_rot_ce são zerados pelo guard interno.
+      const earL  = kp?.[7],  earR = kp?.[8];
       const shL   = kp?.[11], shR = kp?.[12];
       const hpL   = kp?.[23], hpR = kp?.[24];
       const minVis = 0.5;
@@ -2729,6 +2742,10 @@ function detectLinear(
         nose?.visibility > minVis &&
         shL?.visibility  > minVis && shR?.visibility  > minVis &&
         hpL?.visibility  > minVis && hpR?.visibility  > minVis;
+      // Orelhas exigem gate INDIVIDUAL — só injetadas quando AMBAS visíveis.
+      // O gate 'ok' geral (nose+ombros+quadris) permanece autoridade sobre a
+      // atualização do proxy; earsOk apenas condiciona a inclusão do par cervical.
+      const earsOk = earL?.visibility > minVis && earR?.visibility > minVis;
 
       if (ok) {
         const torsoMid = { x: (shL.x + shR.x) / 2, y: (shL.y + shR.y) / 2 };
@@ -2737,7 +2754,12 @@ function detectLinear(
           {
             head: nose, torso: torsoMid, hips: hipsMid,
             shoulderL: shL, shoulderR: shR,
-            hipL: hpL, hipR: hpR
+            hipL: hpL, hipR: hpR,
+            // Rodada 8 — earL/earR só entram quando o par passa pelo gate de
+            // visibilidade; caso contrário null → SpatialProxyLayer.update aplica
+            // o guard interno (w_ce=0, rot_mag_ce=0, conf_rot_ce=0).
+            earL: earsOk ? earL : null,
+            earR: earsOk ? earR : null
           },
           curr.bodyScale || 1
         );
@@ -2757,6 +2779,116 @@ function detectLinear(
     // mantém proxies:null e o detector pula silenciosamente detectWavePropagante
     // e postureGuard (backward compat via guard interno em processFrame).
     _fundamentalsFrameSnapshot.proxies = lastProxies;
+
+    // ── PAYLOAD POSTURAL PARA O NOVO DETECTOR DE PULSOS (Rodada B4) ──────────
+    // Substitui o esquema kinemático (findPulseAccents + composto axial de vy).
+    // Fornece ao fundamentalsDetector os sinais posturais necessários para o
+    // classificador transicional:
+    //   • torsoMidY         — Y do baricentro do tronco (midpoint de shoulders
+    //                         e hips, per redação original do critério: "ponto
+    //                         médio torso (shoulders + hips)"). Sinal PRIMÁRIO
+    //                         de estado (decisões #3.c + #8.b).
+    //   • kneeAngleL/R      — ângulo articular hip↔knee↔ankle em graus, por
+    //                         perna. Sinal SECUNDÁRIO transicional (decisão
+    //                         #4.a: transição flexão↔extensão dispara evento).
+    //                         null quando a cadeia da perna correspondente
+    //                         está ocluída (fallback #7 ≡ #5 no detector).
+    //   • torsoToKneeDist   — distância euclidiana 2D entre torsoMid e kneeMid.
+    //                         TIE-BREAKER (decisão #5) quando os dois sinais
+    //                         acima discordam. Também sinal PRIMÁRIO de fallback
+    //                         quando kneeAngle está indisponível (#7 ≡ #5).
+    //   • visibility        — flags booleanas por landmark-chave, permitem ao
+    //                         detector aplicar a política de fallback #7 sem
+    //                         reprocessar landmarks brutos.
+    //
+    // Convenção MediaPipe preservada: Y cresce para BAIXO. Portanto torsoMidY
+    // MAIOR = tronco mais próximo do chão (aterrado); torsoMidY MENOR = tronco
+    // mais alto (suspenso). O detector opera em percentil (P10/P90 rolling)
+    // sobre a janela — a semântica direcional fica implícita no percentil e
+    // não depende de inversão de sinal.
+    //
+    // Posicionamento LEXICAL obrigatório: após atribuição de proxies (linha
+    // acima), antes do loop forEach de segmentos. Reusa `kp = curr.stabilized`
+    // já lido pelo bloco SpatialProxyLayer — zero recomputação de acesso.
+    {
+      const kp = curr.stabilized;
+      const minVis = 0.5;
+
+      const shL   = kp?.[11], shR   = kp?.[12];
+      const hpL   = kp?.[23], hpR   = kp?.[24];
+      const knL   = kp?.[25], knR   = kp?.[26];
+      const anL   = kp?.[27], anR   = kp?.[28];
+
+      const visShL = shL?.visibility > minVis;
+      const visShR = shR?.visibility > minVis;
+      const visHpL = hpL?.visibility > minVis;
+      const visHpR = hpR?.visibility > minVis;
+      const visKnL = knL?.visibility > minVis;
+      const visKnR = knR?.visibility > minVis;
+      const visAnL = anL?.visibility > minVis;
+      const visAnR = anR?.visibility > minVis;
+
+      // torsoMidY: Y do midpoint de {shL, shR, hpL, hpR}. Exige AMBOS os
+      // ombros e AMBOS os quadris visíveis — sem fallback unilateral porque
+      // uma metade oculta enviesa o baricentro no Y (assimetria vertical do
+      // dançarino em torção lateral). null se falhar.
+      const torsoMidY = (visShL && visShR && visHpL && visHpR)
+        ? (shL.y + shR.y + hpL.y + hpR.y) / 4
+        : null;
+
+      // kneeAngle por perna: ângulo em graus no vértice joelho, entre vetores
+      // knee→hip e knee→ankle. Computado em 2D (x, y) — coerente com a
+      // convenção do SpatialProxyLayer (Z é o ruidoso, descartado). Requer os
+      // 3 landmarks da perna visíveis; null caso contrário (fallback #7).
+      const computeKneeAngle = (hip, knee, ankle, vh, vk, va) => {
+        if (!(vh && vk && va)) return null;
+        const ux = hip.x - knee.x, uy = hip.y - knee.y;
+        const vx = ankle.x - knee.x, vy = ankle.y - knee.y;
+        const nu = Math.hypot(ux, uy), nv = Math.hypot(vx, vy);
+        if (nu < 1e-9 || nv < 1e-9) return null;
+        let cos = (ux * vx + uy * vy) / (nu * nv);
+        // Clamp para lidar com ruído numérico que empurra |cos| ligeiramente > 1.
+        if (cos > 1)  cos = 1;
+        if (cos < -1) cos = -1;
+        return Math.acos(cos) * 180 / Math.PI;
+      };
+      const kneeAngleL = computeKneeAngle(hpL, knL, anL, visHpL, visKnL, visAnL);
+      const kneeAngleR = computeKneeAngle(hpR, knR, anR, visHpR, visKnR, visAnR);
+
+      // torsoToKneeDist: distância euclidiana 2D entre torsoMid (baricentro
+      // do tronco) e kneeMid (midpoint dos joelhos). Requer torsoMidY válido
+      // E ao menos um joelho visível para kneeMid — se ambos joelhos visíveis,
+      // midpoint; se só um, usa o único. null se torsoMid falhou OU nenhum
+      // joelho visível. Serve como tie-breaker (#5) E como fallback primário
+      // do sinal postural quando kneeAngle está indisponível (#7 ≡ #5).
+      let torsoToKneeDist = null;
+      if (torsoMidY !== null && (visKnL || visKnR)) {
+        const torsoMidX = (shL.x + shR.x + hpL.x + hpR.x) / 4;
+        let kneeMidX, kneeMidY;
+        if (visKnL && visKnR) {
+          kneeMidX = (knL.x + knR.x) / 2;
+          kneeMidY = (knL.y + knR.y) / 2;
+        } else if (visKnL) {
+          kneeMidX = knL.x; kneeMidY = knL.y;
+        } else {
+          kneeMidX = knR.x; kneeMidY = knR.y;
+        }
+        torsoToKneeDist = Math.hypot(torsoMidX - kneeMidX, torsoMidY - kneeMidY);
+      }
+
+      _fundamentalsFrameSnapshot.postural = {
+        torsoMidY,
+        kneeAngleL,
+        kneeAngleR,
+        torsoToKneeDist,
+        visibility: {
+          shoulders: visShL && visShR,
+          hips:      visHpL && visHpR,
+          kneeL: visKnL, kneeR: visKnR,
+          ankleL: visAnL, ankleR: visAnR
+        }
+      };
+    }
 
     // Candidato a hit do frame — o segmento de maior jerk vira a origem da contração.
     // Resetado a cada frame; consumido após o loop de segmentos.
@@ -2908,6 +3040,15 @@ function detectLinear(
       lastFootRef = footRef;
       lastFootRefTime = curr.time;
     }
+
+    // Rodada J1: anexa footVel ao snapshot do fundamentalsDetector. Consumido
+    // EXCLUSIVAMENTE pelo veto de salto no detector de pulsos (helper
+    // _isJumpAroundPeak). Quando footVel é null (tornozelos ocluídos ou primeiro
+    // frame após oclusão), o detector aplica fallback permissivo D4a e aceita
+    // todos os picos como pulso — retrocompat. Posicionamento LEXICAL obrigatório:
+    // após a atribuição condicional de footVel (linhas 2926–2934) — mover para
+    // antes disso viola a TDZ do `let footVel` e dispara ReferenceError.
+    _fundamentalsFrameSnapshot.footVel = footVel;
 
       // ─── DEPOIS ──────────────────────────────────────────────────────────────────
 

@@ -2741,24 +2741,32 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
                     ]);
                     break;
                   case 'isolacoes':
+                    // Rodada 8 (D.3(a)) — isol_axial renomeado para isol_escapular.
+                    // A rotulação "cefálica" preservada por D.4 (mantém isol_cefalica).
                     breakdown = derive([
-                      ['cefálica (cabeça / tronco parado)',     secOf('isol_cefalica')],
-                      ['axial (cabeça+tronco / quadril parado)', secOf('isol_axial')],
-                      ['pélvica (quadril / tronco parado)',     secOf('isol_pelvica')]
+                      ['cefálica (cabeça / tronco parado)',    secOf('isol_cefalica')],
+                      ['escapular (tronco / quadril parado)',  secOf('isol_escapular')],
+                      ['pélvica (quadril / tronco parado)',    secOf('isol_pelvica')]
                     ]);
                     break;
                   case 'ondulacoes':
                     breakdown = derive([
-                      ['propagante (body wave sagital)', secOf('wave_propagante')],
-                      ['temporal (intra-segmento)',      secOf('wave_temporal')]
+                      ['propagação (body wave)', secOf('wave_propagante')],
+                      ['segmentos (braços + pernas)',   secOf('wave_temporal')]
                     ]);
                     break;
                   case 'torcoes':
+                    // Rodada 8 — três novos subtipos:
+                    //   torc_cervical       (D.5(b)) — cabeça isolada
+                    //   torc_bloco_cefalico (D.6(b)) — cabeça+ombros em bloco
+                    //   torc_bloco_axial    (D.6(c)) — cabeça+ombros+quadris em bloco
                     breakdown = derive([
-                      ['escapular (ombros / quadris parados)', secOf('torc_escapular')],
-                      ['pélvica (quadris / ombros parados)',   secOf('torc_pelvica')],
-                      //['sincronizada (bloco / contrarotação)', secOf('torc_bloco')]
-                      ['sincronizada (giros)', secOf('torc_bloco')]
+                      ['escapular (ombros / quadris parados)',            secOf('torc_escapular')],
+                      ['pélvica (quadris / ombros parados)',              secOf('torc_pelvica')],
+                      ['cervical (cabeça / ombros+quadris parados)',      secOf('torc_cervical')],
+                      ['sincronizada (ombros + quadris)',                 secOf('torc_bloco')],
+                      ['sincronizada cefálica (cabeça + ombros)',         secOf('torc_bloco_cefalico')],
+                      ['sincronizada axial (cabeça + ombros + quadris)',  secOf('torc_bloco_axial')]
                     ]);
                     break;
                 }
@@ -2789,12 +2797,15 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
                     ['pernas',  pair('legs_left', 'legs_right')]
                   ]);
                 } else if (row.key === 'linear') {
-                  // SEGS_LINEAR = arms_left/right, legs_left/right (axiais excluídos por escopo).
+                  // Rodada 7 — SEGS_LINEAR = hands, arms, torso, hips, legs
+                  // (5 grupos anatômicos globais; lateralidade agregada, cabeça
+                  // fora do escopo por decisão do domínio).
                   breakdown = derive([
-                    ['braço esq.',  secOf('arms_left')],
-                    ['braço dir.',  secOf('arms_right')],
-                    ['perna esq.',  secOf('legs_left')],
-                    ['perna dir.',  secOf('legs_right')]
+                    ['mãos',    secOf('hands')],
+                    ['braços',  secOf('arms')],
+                    ['tronco',  secOf('torso')],
+                    ['quadril', secOf('hips')],
+                    ['pernas',  secOf('legs')]
                   ]);
                 }
               }
