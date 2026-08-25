@@ -76,8 +76,66 @@ export const FUNDAMENTAL_SUBTYPES = Object.freeze({
   // RELAXADO: deixa de exigir "cabeça+tronco em fase, quadril parado" e passa a
   // exigir apenas "tronco move, quadril parado" (par tronco/quadril, análogo ao
   // par cabeça/tronco de isol_cefalica). Ver detectIsolationAxial.
-  isolacoes:  Object.freeze(['isol_escapular', 'isol_pelvica', 'isol_cefalica']),
-  ondulacoes: Object.freeze(['wave_temporal', 'wave_propagante']),
+    // Rodada B6 — expandido com 8 subtipos de isolação de MEMBROS (guarda por região
+  // anatômica, D3.b). Os 3 axiais legados (isol_escapular/pelvica/cefalica) seguem
+  // intactos e continuam sendo emitidos por detectIsolationAxial. Os 8 novos são
+  // emitidos por detectIsolationSegment (ver ISO_SEGMENT_TO_SUBTYPE mapping).
+  // Convenção de nomeclatura interna: prefixo 'iso_' (novos) vs. 'isol_' (axiais
+  // legados) — manter a divergência é intencional para rastreabilidade histórica.
+  //
+  // Rodada B7 — expandido com 11 subtipos de HIT/POP ISOLADO (categoria 2 da
+  // taxonomia). Emitidos por detectHitIsolado (ver HIT_SEGMENT_TO_SUBTYPE mapping).
+  // Semântica: pico curto de velocidade num segmento + silêncio ESTRITO de TODOS
+  // os demais segmentos processáveis (mais restrito que a guarda-por-região de B6
+  // — hit não admite transporte rígido de filhos-de-S). Cooldown SEPARADO POR
+  // SUBTIPO (D7.a), key '__sub:iso_hit_<seg>', duração hitCooldownSec (menor que
+  // cooldownSec global) — permite rajadas em segmentos distintos.
+  //   iso_hit_head, iso_hit_torso, iso_hit_hips              (axiais)
+  //   iso_hit_shoulder_left, iso_hit_shoulder_right          (ombros)
+  //   iso_hit_arm_left, iso_hit_arm_right                    (braços)
+  //   iso_hit_hand_left, iso_hit_hand_right                  (mãos)
+  //   iso_hit_leg_left, iso_hit_leg_right                    (pernas)
+  isolacoes:  Object.freeze([
+    'isol_escapular', 'isol_pelvica', 'isol_cefalica',
+    'iso_shoulder_left', 'iso_shoulder_right',
+    'iso_arm_left',      'iso_arm_right',
+    'iso_hand_left',     'iso_hand_right',
+    'iso_leg_left',      'iso_leg_right',
+    'iso_hit_head',      'iso_hit_torso',       'iso_hit_hips',
+    'iso_hit_shoulder_left', 'iso_hit_shoulder_right',
+    'iso_hit_arm_left',      'iso_hit_arm_right',
+    'iso_hit_hand_left',     'iso_hit_hand_right',
+    'iso_hit_leg_left',      'iso_hit_leg_right',
+    // Rodada B9 — isolação ANGULAR (categoria 4: tutting grosso). Mudança
+    // angular na junta com silêncio das outras regiões (guarda B6 reusada).
+    // Dedos individuais fora de escopo (MediaPipe Pose não expõe falanges).
+    'iso_ang_elbow_left',    'iso_ang_elbow_right',
+    'iso_ang_wrist_left',    'iso_ang_wrist_right',
+    'iso_ang_shoulder_left', 'iso_ang_shoulder_right',
+    // Rodada B10 — isolação com BASE ESTÁVEL (categoria 5). Regime sustentado
+    // (janela ~1.5s) com uma metade do corpo em silêncio e a outra ativa.
+    // MUTEX natural: os dois subtipos são disjuntos por definição.
+    //   iso_base_estavel_superior — base plantada (pernas + quadril parados),
+    //     atividade na parte superior (tronco, cabeça, membros superiores).
+    //   iso_base_estavel_inferior — parte superior parada (tronco, cabeça,
+    //     membros superiores), atividade nas pernas + quadril.
+    'iso_base_estavel_superior', 'iso_base_estavel_inferior'
+  ]),
+  // Rodada B8 — expandido com 3 subtipos de wave SEQUENCIAL (categoria 3 da
+  // taxonomia): sequencialidade temporal entre segmentos.
+  //   wave_propagante_seq — refino de wave_propagante: exige LAG TEMPORAL entre
+  //     picos de z_dev_ht e z_dev_th (não apenas coocorrência). Emitido por
+  //     detectWavePropagante quando lag ≥ propLagMinFrames. MUTEX com
+  //     wave_propagante (mesmo evento físico; precedência para o mais específico).
+  //   wave_cadeia_esq / wave_cadeia_dir — cadeia de picos de speed monotonicamente
+  //     crescentes ao longo de WAVE_CHAIN_LEFT/RIGHT (hand → arm → shoulder →
+  //     torso → hips). Emitidos por detectWaveSequencialMembro. Independentes —
+  //     podem coexistir no mesmo frame (cooldown POR-SUBTIPO via infra B7).
+  ondulacoes: Object.freeze([
+    'wave_temporal', 'wave_propagante',
+    'wave_propagante_seq',
+    'wave_cadeia_esq', 'wave_cadeia_dir'
+  ]),
   // Rodada B4 — pulsos como BOUNCES DE DANÇAS URBANAS: máquina de estado
   // postural transicional. Dois sinais primários (Y do baricentro do tronco
   // e ângulo médio dos joelhos), classificados adaptativamente por P10/P90
@@ -93,6 +151,17 @@ export const FUNDAMENTAL_SUBTYPES = Object.freeze({
   //   Ver PosturalPulseTracker e bloco "PULSOS (transicional postural)"
   //   em processFrame.
   pulsos:     Object.freeze(['pulso_aterrado', 'pulso_suspenso']),
+  // Rodada B5 — balanços agora particionados por sinal da sagitta Y do arco
+  // do hipCenter (parametrizado por t=i/(N-1) sobre a janela arcWinSec).
+  //   balanco_aterrado — concavidade ∪ (pontos intermediários com Y maior que
+  //                      a corda: no MediaPipe, Y cresce p/ baixo ⇒ quadril
+  //                      desceu no meio do arco). Peso cai no ápice do gesto.
+  //   balanco_suspenso — concavidade ∩ (pontos intermediários com Y menor que
+  //                      a corda ⇒ quadril subiu no meio do arco). Peso sobe.
+  //   Subtipo APENAS quando seg ∈ {hips, torso} — âncoras axiais do gesto
+  //   corporal. shoulder_*/hand_* seguem sem subtipo (compatibilidade B4).
+  //   Ver classifyArcTrajectory e bloco "BALANÇO OU LINEAR" em classifyShape.
+  balancos:   Object.freeze(['balanco_aterrado', 'balanco_suspenso']),
   // Rodada 5 — caminhadas: partição ternária de hipMean sobre [walkMin, walkMax].
   // Fronteiras vivem em DEFAULTS.walkSpeedSlowMax / walkSpeedFastMin.
   caminhadas: Object.freeze(['walk_lenta', 'walk_moderada', 'walk_rapida']),
@@ -122,13 +191,55 @@ export const SUBTYPE_LABELS = Object.freeze({
   isol_escapular:      'isolação escapular (tronco / quadril parado)',
   isol_pelvica:        'isolação pélvica (quadril / tronco parado)',
   isol_cefalica:       'isolação cefálica (cabeça / tronco parado)',
+  // Rodada B6 — isolações de MEMBROS (guarda por região anatômica, D3.b).
+  // Pai anatômico (via PARENT_MAP) e todas as outras regiões devem estar
+  // abaixo do isolSpeedFloor para o subtipo disparar.
+  iso_shoulder_left:   'isolação de ombro esquerdo (tronco + demais regiões parados)',
+  iso_shoulder_right:  'isolação de ombro direito (tronco + demais regiões parados)',
+  iso_arm_left:        'isolação de braço esquerdo (tronco + demais regiões parados)',
+  iso_arm_right:       'isolação de braço direito (tronco + demais regiões parados)',
+  iso_hand_left:       'isolação de mão esquerda (braço esq + demais regiões parados)',
+  iso_hand_right:      'isolação de mão direita (braço dir + demais regiões parados)',
+  iso_leg_left:        'isolação de perna esquerda (quadril + demais regiões parados)',
+  iso_leg_right:       'isolação de perna direita (quadril + demais regiões parados)',
+  // Rodada B7 — HIT / POP isolado (contração rápida e localizada; pico curto
+  // de velocidade num segmento com silêncio ESTRITO dos demais segmentos).
+  iso_hit_head:            'hit isolado de cabeça (pico curto, demais parados)',
+  iso_hit_torso:           'hit isolado de peito (pico curto, demais parados)',
+  iso_hit_hips:            'hit isolado de quadril (pico curto, demais parados)',
+  iso_hit_shoulder_left:   'hit isolado de ombro esquerdo (pico curto, demais parados)',
+  iso_hit_shoulder_right:  'hit isolado de ombro direito (pico curto, demais parados)',
+  iso_hit_arm_left:        'hit isolado de braço esquerdo (pico curto, demais parados)',
+  iso_hit_arm_right:       'hit isolado de braço direito (pico curto, demais parados)',
+  iso_hit_hand_left:       'hit isolado de mão esquerda (pico curto, demais parados)',
+  iso_hit_hand_right:      'hit isolado de mão direita (pico curto, demais parados)',
+  iso_hit_leg_left:        'hit isolado de perna esquerda (pico curto, demais parados)',
+  iso_hit_leg_right:       'hit isolado de perna direita (pico curto, demais parados)',
+  // Rodada B9 — isolação ANGULAR (categoria 4). Mudança angular na junta com
+  // silêncio das outras regiões anatômicas.
+  iso_ang_elbow_left:      'isolação angular de cotovelo esquerdo (mudança de ângulo com demais regiões paradas)',
+  iso_ang_elbow_right:     'isolação angular de cotovelo direito (mudança de ângulo com demais regiões paradas)',
+  iso_ang_wrist_left:      'isolação angular de punho esquerdo (mudança de ângulo com demais regiões paradas)',
+  iso_ang_wrist_right:     'isolação angular de punho direito (mudança de ângulo com demais regiões paradas)',
+  iso_ang_shoulder_left:   'isolação angular de ombro esquerdo (abdução/adução com demais regiões paradas)',
+  iso_ang_shoulder_right:  'isolação angular de ombro direito (abdução/adução com demais regiões paradas)',
+  // Rodada B10 — base estável (categoria 5). Regime sustentado.
+  iso_base_estavel_superior: 'base estável — pernas plantadas com parte superior ativa',
+  iso_base_estavel_inferior: 'base estável — parte superior parada com pernas ativas',
   wave_temporal:       'ondulação temporal (intra-segmento)',
   wave_propagante:     'ondulação propagante (body wave sagital)',
+  // Rodada B8 — waves sequenciais (categoria 3).
+  wave_propagante_seq: 'ondulação propagante sequencial (body wave com lag entre cabeça↔tronco)',
+  wave_cadeia_esq:     'ondulação em cadeia esquerda (mão → braço → ombro → tronco → quadril)',
+  wave_cadeia_dir:     'ondulação em cadeia direita (mão → braço → ombro → tronco → quadril)',
   linear:              'movimentos lineares',
   // Rodada B1 — rótulos alinhados com vocabulário de bounce hip-hop.
   // Mantém pt-BR (rótulo visível ao dançarino) + parêntese técnico.
   pulso_aterrado:      'pulso aterrado (down-bounce, peso cai no acento)',
   pulso_suspenso:      'pulso suspenso (up-bounce, peso sobe no acento)',
+  // Rodada B5 — subtipos de balanço por sinal da sagitta Y do arco do hipCenter.
+  balanco_aterrado:    'balanço aterrado (arco ∪: quadril desce no meio do gesto)',
+  balanco_suspenso:    'balanço suspenso (arco ∩: quadril sobe no meio do gesto)',
   walk_lenta:          'caminhada lenta',
   walk_moderada:       'caminhada moderada',
   walk_rapida:         'caminhada rápida',
@@ -232,6 +343,233 @@ const SEGS_LINEAR = Object.freeze([
 
 // Isolações: apenas trio axial (3 subtipos coexistindo). Membros excluídos.
 const SEGS_ISOLACOES_AXIAL = Object.freeze(['head', 'torso', 'hips']);
+
+// ── ISOLAÇÕES DE MEMBROS (Rodada B6) ────────────────────────────────────────
+// Guarda por REGIÃO ANATÔMICA (decisão D3.b). Um segmento-alvo S dispara
+// isolação quando:
+//   (i)   speed(S) ≥ isoMinSpeed                            [S ativo]
+//   (ii)  speed(PARENT_MAP[S]) < isolSpeedFloor             [pai silencioso —
+//         condição estrutural: S move sem arrastar o pai anatômico]
+//   (iii) max{ speed(seg) : seg ∈ R } < isolSpeedFloor      [outras regiões]
+//         para toda REGIÃO R ≠ ISO_REGION_OF[S]              silenciosas]
+//
+// A guarda por REGIÃO (não estrita global) permite que:
+//   • filhos-de-S se mexam junto com S (transporte rígido — quando arms_left
+//     se mexe, hand_left o acompanha sem invalidar a isolação de braço);
+//   • agregados sem lateralidade (arms/legs/hands) fiquem FORA do gate — não
+//     são segmentos-alvo nem participam do teste de silêncio (evita dupla
+//     contagem com seus componentes lateralizados).
+//
+// Segmentos-alvo (8): shoulder_{left,right}, arms_{left,right},
+// hand_{left,right}, legs_{left,right}. head/torso/hips continuam sob
+// detectIsolationAxial (subtipos isol_escapular/pelvica/cefalica).
+
+const SEGS_ISOLACOES_MEMBROS = Object.freeze([
+  'shoulder_left', 'shoulder_right',
+  'arms_left',     'arms_right',
+  'hand_left',     'hand_right',
+  'legs_left',     'legs_right'
+]);
+
+// Mapeamento seg-alvo → subtipo emitido. Segmento reportado em _markSub
+// é o próprio seg (chave) — semântica: "isolação DESTE segmento".
+const ISO_SEGMENT_TO_SUBTYPE = Object.freeze({
+  shoulder_left:  'iso_shoulder_left',
+  shoulder_right: 'iso_shoulder_right',
+  arms_left:      'iso_arm_left',
+  arms_right:     'iso_arm_right',
+  hand_left:      'iso_hand_left',
+  hand_right:     'iso_hand_right',
+  legs_left:      'iso_leg_left',
+  legs_right:     'iso_leg_right'
+});
+
+// Regiões anatômicas — particionam os segmentos LATERALIZADOS + head + axiais.
+// Agregados sem lateralidade (arms, legs, hands) NÃO aparecem em nenhuma região
+// (não são gate nem alvo). Union disjunta: cada segmento lateralizado ou axial
+// pertence a exatamente uma região.
+const ISO_REGIONS = Object.freeze({
+  head:        Object.freeze(['head']),
+  upper_left:  Object.freeze(['shoulder_left',  'arms_left',  'hand_left']),
+  upper_right: Object.freeze(['shoulder_right', 'arms_right', 'hand_right']),
+  axial:       Object.freeze(['torso', 'hips']),
+  lower_left:  Object.freeze(['legs_left']),
+  lower_right: Object.freeze(['legs_right'])
+});
+
+// Índice inverso: seg → nome da região à qual pertence. Construído a partir
+// de ISO_REGIONS para garantir consistência (evita dual source of truth).
+const ISO_REGION_OF = Object.freeze(
+  Object.entries(ISO_REGIONS).reduce((acc, [regName, segList]) => {
+    for (const s of segList) acc[s] = regName;
+    return acc;
+  }, {})
+);
+
+
+// ── HIT / POP ISOLADO (Rodada B7) ───────────────────────────────────────────
+// 11 segmentos-alvo (axiais + membros lateralizados). Agregados sem
+// lateralidade (arms/legs/hands) FORA — não são alvo nem participam do teste
+// de silêncio (evita dupla contagem com seus componentes).
+//
+// Semântica de detecção (ver detectHitIsolado):
+//   (i)   pico de speed(S) na janela hitWinSec ≥ hitPeakMin
+//   (ii)  pico está próximo do fim da janela (recente)
+//   (iii) speed(S) no último frame < peak * hitDecayRatio (decaiu — impulso curto)
+//   (iv)  ∀ seg' ∈ SEGS_HIT_ISOLADO, seg' ≠ S:
+//           mean{ speed(seg') sobre hitWinSec } < hitSilenceFloor
+//         Silêncio ESTRITO — hit não admite transporte rígido de filhos.
+//
+// Cooldown: SEPARADO POR SUBTIPO (D7.a). Key: '__sub:iso_hit_<seg>'.
+// Duração: hitCooldownSec (< cooldownSec global) — permite rajadas em segmentos
+// distintos. Rajadas no MESMO segmento respeitam hitCooldownSec entre eventos.
+
+const SEGS_HIT_ISOLADO = Object.freeze([
+  'head', 'torso', 'hips',
+  'shoulder_left', 'shoulder_right',
+  'arms_left',     'arms_right',
+  'hand_left',     'hand_right',
+  'legs_left',     'legs_right'
+]);
+
+// Mapeamento seg-alvo → subtipo emitido.
+const HIT_SEGMENT_TO_SUBTYPE = Object.freeze({
+  head:           'iso_hit_head',
+  torso:          'iso_hit_torso',
+  hips:           'iso_hit_hips',
+  shoulder_left:  'iso_hit_shoulder_left',
+  shoulder_right: 'iso_hit_shoulder_right',
+  arms_left:      'iso_hit_arm_left',
+  arms_right:     'iso_hit_arm_right',
+  hand_left:      'iso_hit_hand_left',
+  hand_right:     'iso_hit_hand_right',
+  legs_left:      'iso_hit_leg_left',
+  legs_right:     'iso_hit_leg_right'
+});
+
+// ── WAVE SEQUENCIAL POR CADEIA (Rodada B8) ──────────────────────────────────
+// Cadeias anatômicas ordenadas do EFETOR TERMINAL (mão) até a RAIZ (quadril),
+// seguindo o percurso natural de uma body wave que se propaga do periférico
+// para o axial. detectWaveSequencialMembro exige picos de speed
+// MONOTONICAMENTE crescentes no tempo ao longo desta ordem, com lag mínimo
+// entre picos consecutivos (waveSeqLagMinFrames).
+//
+// Duas cadeias INDEPENDENTES — podem coexistir no mesmo frame (wave bilateral).
+// Cooldown por-subtipo via infra B7 (keys '__sub:wave_cadeia_esq' e
+// '__sub:wave_cadeia_dir'), duração waveSeqCooldownSec.
+//
+// Observação sobre a raiz: torso e hips fazem parte de AMBAS as cadeias — uma
+// wave esquerda que atinge o torso/hips também é picada pela wave direita se
+// naquele frame houver pico coincidente do lado direito. Isso é aceito por
+// design (evento fisicamente bilateral); a detecção monotônica exige que os
+// picos do LADO INICIAL cheguem primeiro, então wave bilateral genuína dispara
+// ambos os subtipos, enquanto wave unilateral só dispara o lado dominante.
+
+const WAVE_CHAIN_LEFT  = Object.freeze(['hand_left',  'arms_left',  'shoulder_left',  'torso', 'hips']);
+const WAVE_CHAIN_RIGHT = Object.freeze(['hand_right', 'arms_right', 'shoulder_right', 'torso', 'hips']);
+
+// Mapeamento chain-id → { chain, subtipo }. Consumido pelo loop em processFrame.
+const WAVE_CHAINS = Object.freeze([
+  Object.freeze({ id: 'esq', chain: WAVE_CHAIN_LEFT,  subtipo: 'wave_cadeia_esq' }),
+  Object.freeze({ id: 'dir', chain: WAVE_CHAIN_RIGHT, subtipo: 'wave_cadeia_dir' })
+]);
+
+
+// ── ISOLAÇÃO ANGULAR (Rodada B9) ────────────────────────────────────────────
+// 6 juntas-alvo (cotovelo, punho, ombro por lado). Consome jointAngles do
+// snapshot (populado por explosionCalculator a partir de landmarks MediaPipe
+// Pose). Semântica: mudança angular consistente numa junta com silêncio das
+// regiões anatômicas NÃO-participantes (reusa ISO_REGIONS/ISO_REGION_OF B6).
+//
+// Escopo restrito a MEMBROS SUPERIORES. Dedos individuais fora do escopo
+// (MediaPipe Pose não expõe articulações de falanges). Ângulos posturais do
+// tronco/cabeça/cintura escapular NÃO são cobertos aqui — se necessário no
+// futuro, adicionar como rodada posterior.
+
+const ANG_JOINTS = Object.freeze([
+  'elbow_left', 'elbow_right',
+  'wrist_left', 'wrist_right',
+  'shoulder_left', 'shoulder_right'
+]);
+
+const ANG_JOINT_TO_SUBTYPE = Object.freeze({
+  elbow_left:     'iso_ang_elbow_left',
+  elbow_right:    'iso_ang_elbow_right',
+  wrist_left:     'iso_ang_wrist_left',
+  wrist_right:    'iso_ang_wrist_right',
+  shoulder_left:  'iso_ang_shoulder_left',
+  shoulder_right: 'iso_ang_shoulder_right'
+});
+
+// Segmento representativo de cada junta (para resolver a região via ISO_REGION_OF).
+// Escolha do segmento: o mais próximo do EFETOR da junta na cadeia anatômica —
+//   elbow_L    → arms_left    (o braço vs. hip)
+//   wrist_L    → hand_left    (a mão vs. antebraço)
+//   shoulder_L → shoulder_left (o ombro vs. tronco)
+// Todos os segmentos-representativos das juntas de UM LADO caem na mesma REGIÃO
+// (upper_left ou upper_right). Portanto o teste de silêncio para juntas do
+// mesmo braço usa a mesma partição de regiões.
+const ANG_JOINT_TO_REGION_SEG = Object.freeze({
+  elbow_left:     'arms_left',
+  elbow_right:    'arms_right',
+  wrist_left:     'hand_left',
+  wrist_right:    'hand_right',
+  shoulder_left:  'shoulder_left',
+  shoulder_right: 'shoulder_right'
+});
+
+
+// ── ISOLAÇÃO COM BASE ESTÁVEL (Rodada B10) ──────────────────────────────────
+// Categoria 5 da taxonomia: regime SUSTENTADO com uma metade do corpo em
+// silêncio e a outra ativa por janela contínua. Diferente das rodadas B6/B7/
+// B8/B9 (eventos pontuais ou impulsivos), B10 detecta a POSTURA de operar
+// com base fixa por segundos consecutivos — janela mais longa (baseWinSec
+// ~1.5s).
+//
+// Partição do corpo em duas metades DISJUNTAS (não reusa ISO_REGIONS porque
+// hips e torso pertencem à mesma região axial em B6 mas precisam estar em
+// metades DIFERENTES aqui: hips participa da BASE, torso participa da parte
+// superior).
+//
+// BASE_SEGS_UPPER: head + torso + membros superiores (cintura escapular +
+// braços + mãos, esq e dir). Todos são candidatos a "parte ativa" na
+// modalidade base_estavel_superior (pernas plantadas, tronco/braços movem).
+//
+// BASE_SEGS_LOWER: hips + pernas (esq e dir). Todos são candidatos a "base"
+// na modalidade superior E a "parte ativa" na modalidade inferior.
+//
+// Agregados sem lateralidade (arms/legs/hands) NÃO participam — evita dupla
+// contagem com componentes lateralizados.
+
+const BASE_SEGS_UPPER = Object.freeze([
+  'head', 'torso',
+  'shoulder_left', 'shoulder_right',
+  'arms_left',     'arms_right',
+  'hand_left',     'hand_right'
+]);
+
+const BASE_SEGS_LOWER = Object.freeze([
+  'hips',
+  'legs_left', 'legs_right'
+]);
+
+// Modalidades (MUTEX natural — não podem coexistir por definição):
+//   • base_estavel_superior: LOWER todo silencioso, algum UPPER ativo
+//   • base_estavel_inferior: UPPER todo silencioso, algum LOWER ativo
+const BASE_MODES = Object.freeze([
+  Object.freeze({
+    id: 'superior',
+    subtipo: 'iso_base_estavel_superior',
+    silentSegs: BASE_SEGS_LOWER,   // base plantada
+    activeSegs: BASE_SEGS_UPPER    // parte ativa
+  }),
+  Object.freeze({
+    id: 'inferior',
+    subtipo: 'iso_base_estavel_inferior',
+    silentSegs: BASE_SEGS_UPPER,   // superior parada
+    activeSegs: BASE_SEGS_LOWER    // parte ativa
+  })
+]);
 
 // ── VETO DE BALANÇOS SOB TORÇÃO ATIVA (Rodada 5.2) ──────────────────────────
 // Quando o fundamento 'torcoes' dispara no frame, estes segmentos são vetados
@@ -413,6 +751,33 @@ const DEFAULTS = Object.freeze({
   swingMinSpeed:   0.08,
   swingDominance:  0.55,
 
+  // ── balanços — filtro de arco posicional (Rodada B5) ─────────────────────
+  // Opera sobre trajetória 2D do hipCenter / shoulderCenter do snapshot.postural.
+  // Janela: arcWinSec (fixo, dentro do range [0.6, 1.2] pedido pelo usuário).
+  // arcMinSamples: piso duro do sub-buffer para operar (protege classifier em
+  // warm-up e após oclusão prolongada do par de quadris).
+  // arcMinChordLen: comprimento mínimo do vetor (P0 → PN) para haver corda
+  // significativa; abaixo disso, movimento é estacionário (nem arco nem reta).
+  // arcSagittaMinAbs: |mean(dY)| / |chord| mínimo para o desvio da linha reta
+  // caracterizar arco (adimensional; fração da corda).
+  // arcXDominanceMin: piso de X-dominância posicional (Σ|Δx|/(Σ|Δx|+Σ|Δy|))
+  // para caracterizar arco LATERAL (não bounce vertical).
+  // arcTorsoCouplingMin: correlação de Pearson mínima entre trajetória Y do
+  // tronco e Y dos hips na janela — evita subir balanço quando quadril arqueia
+  // isoladamente sem carregar o tronco (assinatura de isolação, não balanço).
+  // arcVetoPulseXDominanceMin: piso de X-dominância para o VETO de pulso
+  // (mais agressivo que o gate de confirmação: só veta pulso quando o arco
+  // é inequivocamente lateral).
+  // ⚠ VALORES ABAIXO SÃO PROVISÓRIOS. Marcados CALIBRAR-B5 até validação
+  // sobre clipes de sway/step-touch/rock rotulados.
+  arcWinSec:                    0.9,   /* Decisão #1.c — janela do arco (0.6–1.2) */
+  arcMinSamples:                18,    /* CALIBRAR-B5: piso ≈ 0.6s @30fps         */
+  arcMinChordLen:               0.02,  /* CALIBRAR-B5: fração de altura de imagem */
+  arcSagittaMinAbs:             0.08,  /* CALIBRAR-B5: sagitta ≥ 8% da corda      */
+  arcXDominanceMin:             0.60,  /* CALIBRAR-B5: gate confirmação balanço   */
+  arcTorsoCouplingMin:          0.40,  /* CALIBRAR-B5: Pearson tronco↔hips        */
+  arcVetoPulseXDominanceMin:    0.70,  /* CALIBRAR-B5: gate veto pulso            */
+
   // linear — movimento retilíneo: dominance ≥ linearDominance E ZCR ≤ linearZcrMax
   // no eixo dominante. Opera apenas em SEGS_LINEAR (membros inteiros).
   linearWinSec:    0.5,
@@ -447,16 +812,158 @@ const DEFAULTS = Object.freeze({
   propMagMin:      0.06,
   propConfMin:     0.40,
 
-  // isolacoes — 3 subtipos axiais (Rodada 4). Cooldown agregado (decisão 5).
-  // Critérios individuais:
-  //   isol_axial:    cos(vHead, vTorso) ≥ isolAxialCosMin AND hipsSpeed < isolSpeedFloor
-  //   isol_pelvica:  hipsSpeed ≥ isoMinSpeed AND torsoSpeed < isolSpeedFloor
-  //   isol_cefalica: headSpeed ≥ isoMinSpeed AND torsoSpeed < isolSpeedFloor
-  isoWinSec:       0.30,
-  isoCosMax:       0.85,      // legado; usado por detectIsolation atual até Rodada 4
+  // ── WAVE SEQUENCIAL (Rodada B8) ──────────────────────────────────────────
+  // (a) Refino de detectWavePropagante — lag temporal entre picos de z_dev_ht
+  //     e z_dev_th. Coocorrência sem lag emite 'wave_propagante' (comportamento
+  //     legado); coocorrência COM lag ≥ propLagMinFrames emite
+  //     'wave_propagante_seq' (subtipo mais específico, MUTEX com o anterior).
+  //
+  //     propLagMinFrames — separação temporal mínima entre picos de z_dev_ht
+  //     e z_dev_th (em frames). Grade: [2, 3, 4, 5]. A 30 fps, 2 frames ≈ 67ms,
+  //     limite inferior de perceptibilidade de sequência em wave axial.
+  //
+  //     propLagMaxFrac   — fração máxima da janela em que o lag pode residir
+  //     (evita "lag" espúrio quando um dos canais tem pico logo no início e o
+  //     outro logo no fim — sem propagação genuína). Grade: [0.4, 0.5, 0.6, 0.7].
+  //
+  // (b) detectWaveSequencialMembro — cadeia de picos monotônicos ao longo de
+  //     WAVE_CHAIN_LEFT/RIGHT. Emite wave_cadeia_esq / wave_cadeia_dir.
+  //
+  //     waveSeqWinSec       — janela de busca de picos por segmento na cadeia.
+  //     Longa o suficiente para uma wave completa mão→quadril passar.
+  //     Grade: [0.6, 0.8, 1.0, 1.2].
+  //
+  //     waveSeqPeakMin      — pico mínimo de speed por segmento. Todos os
+  //     segmentos da cadeia devem cruzar este piso na janela.
+  //     Grade: [0.05, 0.08, 0.10, 0.15].
+  //
+  //     waveSeqLagMinFrames — separação temporal mínima entre picos consecutivos
+  //     (garante SEQUÊNCIA, não coocorrência simultânea). Grade: [1, 2, 3, 4].
+  //
+  //     waveSeqCooldownSec  — cooldown POR-SUBTIPO das cadeias (D8.c + infra B7).
+  //     Menor que cooldownSec global para permitir waves sucessivas.
+  //     Grade: [0.30, 0.50, 0.80, 1.00].
+  //
+  // ⚠ VALORES ABAIXO SÃO PROVISÓRIOS. Marcados CALIBRAR-B8 até validação
+  // sobre clipes de body wave / arm wave / bilateral wave rotulados.
+  propLagMinFrames:    2,    /* CALIBRAR-B8 */
+  propLagMaxFrac:      0.60, /* CALIBRAR-B8 */
+  waveSeqWinSec:       0.80, /* CALIBRAR-B8 */
+  waveSeqPeakMin:      0.08, /* CALIBRAR-B8 */
+  waveSeqLagMinFrames: 2,    /* CALIBRAR-B8 */
+  waveSeqCooldownSec:  0.50, /* CALIBRAR-B8 */
+
+  // ── ISOLAÇÃO ANGULAR (Rodada B9) ─────────────────────────────────────────
+  // Detecção de isolação por mudança de ângulo articular (categoria 4: tutting
+  // grosso — cotovelo/punho/ombro). Consome jointAngles do snapshot.
+  //
+  //   angWinSec       — janela de análise angular. Determina o intervalo
+  //                     temporal sobre o qual a variação angular é medida
+  //                     (max−min do buffer). Grade: [0.3, 0.5, 0.7, 1.0].
+  //   angDeltaMin     — mudança angular MÍNIMA (em GRAUS) no buffer para
+  //                     considerar movimento angular ativo. Grade: [10, 15, 20, 30].
+  //   angCooldownSec  — cooldown POR-SUBTIPO (D7.a + infra B7). Cada junta tem
+  //                     timer independente. Grade: [0.20, 0.30, 0.40, 0.50].
+  //   angBufferFrames — capacidade máxima do buffer angular por junta. Igual
+  //                     a secToFrames(angWinSec, fps) na inicialização.
+  //
+  // ⚠ VALORES ABAIXO SÃO PROVISÓRIOS. Marcados CALIBRAR-B9 até validação
+  // sobre clipes de tutting (elbow flex/ext, wrist flex/ext, arm raise/lower).
+  angWinSec:      0.50, /* CALIBRAR-B9 */
+  angDeltaMin:    15,   /* CALIBRAR-B9 — graus */
+  angCooldownSec: 0.30, /* CALIBRAR-B9 */
+
+  // ── ISOLAÇÃO COM BASE ESTÁVEL (Rodada B10) ───────────────────────────────
+  // Regime SUSTENTADO: uma metade do corpo silenciosa, a outra ativa, por
+  // janela contínua (~1.5s). Difere das rodadas anteriores (eventos pontuais).
+  //
+  //   baseWinSec         — janela de sustentação. Deve ser LONGA para capturar
+  //                        regime, não flutuações instantâneas. Grade:
+  //                        [1.0, 1.5, 2.0, 2.5].
+  //   baseSilenceFloor   — piso de silêncio dos segmentos da metade INATIVA.
+  //                        Aplicado a TODOS os segmentos processáveis da metade
+  //                        (silêncio ESTRITO). Mais tolerante que isolSpeedFloor
+  //                        (movimento residual da base em pé é fisiológico).
+  //                        Grade: [0.010, 0.015, 0.020, 0.025].
+  //   baseActiveMin      — piso de atividade da metade ATIVA (max sobre segs).
+  //                        Ao menos UM segmento da metade ativa deve cruzar
+  //                        este piso — sem isso, corpo inteiro parado (freeze
+  //                        total), não configura base estável. Grade:
+  //                        [0.030, 0.050, 0.070, 0.100].
+  //   baseCooldownSec    — cooldown POR-SUBTIPO (D7.a + infra B7). Longo para
+  //                        não gerar spam durante regime prolongado — cada
+  //                        entrada em base estável emite ~1 evento por período.
+  //                        Grade: [1.0, 1.5, 2.0, 3.0].
+  //
+  // ⚠ VALORES ABAIXO SÃO PROVISÓRIOS. Marcados CALIBRAR-B10 até validação
+  // sobre clipes de popping standing / footwork isolado / freezes de tronco.
+  baseWinSec:       1.50,  /* CALIBRAR-B10 */
+  baseSilenceFloor: 0.015, /* CALIBRAR-B10 */
+  baseActiveMin:    0.05,  /* CALIBRAR-B10 */
+  baseCooldownSec:  1.50,  /* CALIBRAR-B10 */
+
+  // isolacoes — 3 subtipos axiais (Rodada 4/8) + 8 subtipos de membros (Rodada B6).
+  // Cooldown agregado '__body' compartilhado por TODOS os 11 subtipos (decisão 5).
+  //
+  // AXIAIS (detectIsolationAxial, escopo head/torso/hips):
+  //   Rodada 8 (D.3(a)) — isol_escapular renomeado de isol_axial. Semântica
+  //   RELAXADA: não exige mais cos(vHead, vTorso) ≥ isolAxialCosMin. Passou a
+  //   ser exclusivamente estrutural (tronco ativo, quadril parado).
+  //     isol_escapular: torsoSpd ≥ isoMinSpeed AND hipsSpd < isolSpeedFloor
+  //     isol_pelvica:   hipsSpd  ≥ isoMinSpeed AND torsoSpd < isolSpeedFloor
+  //     isol_cefalica:  headSpd  ≥ isoMinSpeed AND torsoSpd < isolSpeedFloor
+  //   isolAxialCosMin é RETIDO como MÉTRICA de tooltip (cosHT em metricas),
+  //   NÃO é mais gate (D9.a). Valor mantido em 0.85 para permitir análise
+  //   histórica cruzada entre rodadas <8 e ≥8 sob o mesmo critério numérico.
+  //
+  // MEMBROS (detectIsolationSegment, escopo SEGS_ISOLACOES_MEMBROS — Rodada B6):
+  //   Guarda por REGIÃO ANATÔMICA (D3.b). Ver ISO_REGIONS / ISO_REGION_OF.
+  //     (i)   speed(S)              ≥ isoMinSpeed
+  //     (ii)  speed(PARENT_MAP[S])  < isolSpeedFloor
+  //     (iii) ∀ R ≠ ISO_REGION_OF[S]: max{speed(seg ∈ R)} < isolSpeedFloor
+  //   Reusa isoMinSpeed / isolSpeedFloor / isoWinSec (zero constantes novas).
+  //
+  // LEGADO: detectIsolation (função) — @deprecated, não chamada por processFrame.
+  // isoCosMax retido apenas para retrocompat da assinatura da função legada.
+    isoWinSec:       0.30,
+  isoCosMax:       0.85,      // @deprecated — usado apenas por detectIsolation legado
   isoMinSpeed:     0.05,
-  isolAxialCosMin: 0.85,      // cos mínimo entre vHead e vTorso para "em fase"
+  isolAxialCosMin: 0.85,      // MÉTRICA (não-gate desde Rodada 8) — cosHT em tooltip
   isolSpeedFloor:  0.025,     // "parado" = speed < isolSpeedFloor (metade de isoMinSpeed)
+
+  // ── HIT / POP ISOLADO (Rodada B7) ────────────────────────────────────────
+  // Detecção de contração rápida e localizada — pico curto de velocidade num
+  // segmento com silêncio ESTRITO dos demais. Ver detectHitIsolado.
+  //
+  // ⚠ VALORES ABAIXO SÃO PROVISÓRIOS. Marcados CALIBRAR-B7 até validação
+  // sobre clipes de chest pop / shoulder pop / hip hit / arm hit rotulados.
+  //
+  //   hitWinSec        — janela curta de busca do pico (~4-5 frames a 30fps).
+  //                      Curta o suficiente para diluição por média ser mínima
+  //                      (compare com isoWinSec=0.30 — hits desaparecem em janela
+  //                      longa). Grade: [0.10, 0.15, 0.20, 0.25].
+  //   hitPeakMin       — pico mínimo de speed no segmento-alvo. Bem acima de
+  //                      isoMinSpeed (0.05) — hit é explosivo por definição.
+  //                      Grade: [0.15, 0.20, 0.25, 0.35].
+  //   hitDecayRatio    — no último frame da janela, speed deve ser 
+  //                      peak * hitDecayRatio (impulso curto — decaiu após o pico).
+  //                      Discrimina hit de aceleração sustentada. Grade: [0.4, 0.5, 0.6, 0.7].
+  //   hitSilenceFloor  — piso de silêncio dos DEMAIS segmentos (mais restritivo
+  //                      que isolSpeedFloor=0.025 — hit exige "quase nenhuma
+  //                      transferência pro resto do corpo"). Grade: [0.02, 0.03, 0.04, 0.05].
+  //   hitCooldownSec   — cooldown POR SUBTIPO (D7.a). Menor que cooldownSec
+  //                      global (0.30) para permitir rajadas rápidas de hits em
+  //                      segmentos distintos. Grade: [0.08, 0.12, 0.15, 0.20].
+  //   hitPeakRecencyMin — fração mínima da janela em que o pico deve residir
+  //                      (contando do fim). 0.5 = pico na segunda metade da
+  //                      janela (recente). Impede detectar hit "antigo" que já
+  //                      passou. Grade: [0.5, 0.6, 0.7].
+  hitWinSec:         0.15, /* CALIBRAR-B7 */
+  hitPeakMin:        0.25, /* CALIBRAR-B7 */
+  hitDecayRatio:     0.60, /* CALIBRAR-B7 */
+  hitSilenceFloor:   0.03, /* CALIBRAR-B7 */
+  hitCooldownSec:    0.12, /* CALIBRAR-B7 */
+  hitPeakRecencyMin: 0.60, /* CALIBRAR-B7 */
 
   // caminhadas — coerência hips↔torso + alternância bilateral
   walkWinSec:      0.8,
@@ -758,9 +1265,26 @@ class PosturalPulseTracker {
    *       stateDurationSec  (tempo desde a última transição neste sinal)
    *     }
    *   }
+   *
+   * @param {Object|null} arcClassification  Rodada B5 — resultado de
+   *   classifyArcTrajectory do frame corrente, ou null se indisponível.
+   *   Quando presente com isArc=true E xDominance ≥ arcVetoPulseXDominanceMin,
+   *   VETA o evento de pulso (arco lateral acentuado do quadril = balanço,
+   *   não bounce). Ausente/null preserva comportamento B4 integralmente.
    */
-  ingest(postural, frameIdx) {
+  ingest(postural, frameIdx, arcClassification = null) {
     if (!postural || typeof postural !== 'object') return null;
+
+    // ── Rodada B5 — VETO POR ARCO LATERAL ───────────────────────────────────
+    // Aplicado no INÍCIO, antes de push de buffers e classificação, para não
+    // poluir o histórico de estados com transições que seriam vetadas depois.
+    // Nota: veto NÃO reseta estados internos — se o arco cessar em frames
+    // subsequentes, o tracker retoma naturalmente com os buffers preservados.
+    if (arcClassification
+        && arcClassification.isArc === true
+        && arcClassification.xDominance >= this.params.arcVetoPulseXDominanceMin) {
+      return null;
+    }
 
     const { torsoMidY, kneeAngleL, kneeAngleR, torsoToKneeDist } = postural;
 
@@ -903,7 +1427,128 @@ function countCurvatureSignFlips(slice, gateFrac) {
     if (prevSign !== 0 && sign !== prevSign) flips++;
     prevSign = sign;
   }
-  return flips;
+    return flips;
+}
+
+// ── CLASSIFICADOR DE ARCO POSICIONAL (Rodada B5) ─────────────────────────────
+// Opera sobre um buffer rolling de {t, hipCenter:{x,y}, shoulderCenter:{x,y}}.
+// Retorna { isArc, verticalBias, xDominance, sagittaNormAbs, sagittaSignedMean,
+// torsoCoupling, chordLen, samples } ou null (janela insuficiente / dados ausentes).
+//
+// SEMÂNTICA (respeita MediaPipe Y cresce para baixo):
+//   verticalBias = 'aterrado'  quando sagittaSignedMean > 0 (pontos INTERMEDIÁRIOS
+//                              com Y maior que a corda → concavidade ∪ → quadril
+//                              desceu no meio do arco).
+//   verticalBias = 'suspenso'  quando sagittaSignedMean < 0 (concavidade ∩ → subiu).
+//   verticalBias = 'neutro'    quando |sagittaSignedMean| abaixo do piso de ruído
+//                              (arco degenerado — mesmo com sagittaNormAbs alto,
+//                              se o sinal médio é zero, é um S, não um arco).
+//
+// GATE isArc: sagittaNormAbs ≥ arcSagittaMinAbs AND xDominance ≥ arcXDominanceMin
+//             AND torsoCoupling ≥ arcTorsoCouplingMin AND chordLen ≥ arcMinChordLen.
+//             Falha em qualquer gate ⇒ isArc=false (mas ainda retorna métricas
+//             para diagnóstico downstream — não retorna null).
+//
+// RETORNO null: buffer com menos de arcMinSamples entradas VÁLIDAS
+// (hipCenter !== null) na janela arcWinSec. Consumidores devem tratar null como
+// "sem veredicto" (backward-compat: preserva comportamento pré-B5).
+function classifyArcTrajectory(trajBuf, fps, p, tCurrent) {
+  if (!Array.isArray(trajBuf) || trajBuf.length === 0) return null;
+  const winSec = p.arcWinSec;
+  // Slice temporal por t (não por índice): janela [tCurrent - winSec, tCurrent].
+  // Robusto a frames skipped (postureGuard) que não incrementam trajBuf mas
+  // incrementam frameIndex.
+  const tLo = tCurrent - winSec;
+  const slice = [];
+  for (let i = trajBuf.length - 1; i >= 0; i--) {
+    const e = trajBuf[i];
+    if (e.t < tLo) break;
+    slice.push(e);
+  }
+  slice.reverse();
+  // Filtra amostras sem hipCenter válido (oclusão parcial durante a janela).
+  const valid = slice.filter(e => e.hipCenter && Number.isFinite(e.hipCenter.x) && Number.isFinite(e.hipCenter.y));
+  if (valid.length < p.arcMinSamples) return null;
+
+  const N = valid.length;
+  const P0 = valid[0].hipCenter;
+  const PN = valid[N - 1].hipCenter;
+  const cX = PN.x - P0.x, cY = PN.y - P0.y;
+  const chordLen = Math.hypot(cX, cY);
+
+  // Se corda é degenerada, ainda computa métricas mas força isArc=false.
+  const chordOk = chordLen >= p.arcMinChordLen;
+
+  // Interpolação linear parametrizada por t=i/(N-1); desvio Y de cada ponto
+  // intermediário à corda. Extremos (i=0 e i=N-1) têm desvio zero por construção
+  // — excluídos da média para evitar diluição do sinal.
+  let sumDy = 0, sumAbsDy = 0, midCount = 0;
+  const dyArr = [];
+  for (let i = 1; i < N - 1; i++) {
+    const ti = i / (N - 1);
+    const lineY = P0.y + ti * cY;
+    const dy = valid[i].hipCenter.y - lineY;
+    sumDy += dy;
+    sumAbsDy += Math.abs(dy);
+    dyArr.push(dy);
+    midCount++;
+  }
+  const sagittaSignedMean = midCount > 0 ? sumDy / midCount : 0;
+  const sagittaAbsMean    = midCount > 0 ? sumAbsDy / midCount : 0;
+  const sagittaNormAbs    = chordLen > 1e-9 ? sagittaAbsMean / chordLen : 0;
+
+  // X-dominância POSICIONAL (não velocitária): soma |Δx| e |Δy| entre frames
+  // consecutivos VÁLIDOS. Adimensional em [0.5, 1].
+  let sumAbsDx = 0, sumAbsDyIncr = 0;
+  for (let i = 1; i < N; i++) {
+    sumAbsDx     += Math.abs(valid[i].hipCenter.x - valid[i - 1].hipCenter.x);
+    sumAbsDyIncr += Math.abs(valid[i].hipCenter.y - valid[i - 1].hipCenter.y);
+  }
+  const denomInc = sumAbsDx + sumAbsDyIncr;
+  const xDominance = denomInc > 1e-9 ? sumAbsDx / denomInc : 0;
+
+  // Acoplamento tronco↔hips: correlação de Pearson entre séries Y (só sobre
+  // amostras com shoulderCenter também válido). Se insuficiente, torsoCoupling=0
+  // e o gate de confirmação de balanço falha (conservador).
+  let torsoCoupling = 0;
+  const paired = valid.filter(e => e.shoulderCenter && Number.isFinite(e.shoulderCenter.y));
+  if (paired.length >= p.arcMinSamples) {
+    const ys_h = paired.map(e => e.hipCenter.y);
+    const ys_s = paired.map(e => e.shoulderCenter.y);
+    const M = paired.length;
+    const meanH = ys_h.reduce((a, b) => a + b, 0) / M;
+    const meanS = ys_s.reduce((a, b) => a + b, 0) / M;
+    let num = 0, denH = 0, denS = 0;
+    for (let i = 0; i < M; i++) {
+      const dh = ys_h[i] - meanH, ds = ys_s[i] - meanS;
+      num  += dh * ds;
+      denH += dh * dh;
+      denS += ds * ds;
+    }
+    const den = Math.sqrt(denH * denS);
+    torsoCoupling = den > 1e-9 ? num / den : 0;
+  }
+
+  // verticalBias — piso de ruído: sagittaSignedMean precisa ter |·| ≥ 30% do
+  // sagittaAbsMean para caracterizar concavidade consistente. Abaixo disso, o
+  // arco é "misto" (parte ∪ parte ∩) — trata como 'neutro' (não vira subtipo).
+  let verticalBias = 'neutro';
+  if (sagittaAbsMean > 1e-9 && Math.abs(sagittaSignedMean) >= 0.30 * sagittaAbsMean) {
+    verticalBias = sagittaSignedMean > 0 ? 'aterrado' : 'suspenso';
+  }
+
+  const isArc =
+    chordOk &&
+    sagittaNormAbs >= p.arcSagittaMinAbs &&
+    xDominance     >= p.arcXDominanceMin &&
+    torsoCoupling  >= p.arcTorsoCouplingMin &&
+    verticalBias   !== 'neutro';
+
+  return {
+    isArc, verticalBias, xDominance,
+    sagittaNormAbs, sagittaSignedMean, torsoCoupling,
+    chordLen, samples: N
+  };
 }
 
 // Rodada 4: classificador de forma agora retorna { tipo, metricas } | null
@@ -925,7 +1570,18 @@ const _SET_SEGS_LINEAR   = new Set(SEGS_LINEAR);
 // Circulares / ondulacoes_temporal / linear seguem competindo normalmente
 // (decisão 4 do usuário: veto restrito a balanços). Chamadas sem o 4º arg extra
 // mantêm 100% retrocompat (default null = nenhum veto).
-function classifyShape(velBuf, seg, fps, p, vetoBalancos = null) {
+//
+// Rodada B5 — 6º parâmetro `arcClassification` opcional (resultado de
+// classifyArcTrajectory ou null). Semântica APENAS no ramo 'balancos':
+//   • arcClassification === null              → comportamento B4 (subtipo=null).
+//   • arcClassification.isArc === true        → se seg ∈ {hips, torso}, atribui
+//                                                subtipo conforme verticalBias.
+//                                                Demais segmentos: subtipo=null.
+//   • arcClassification.isArc === false E     → REJEITA balanço em {hips, torso}
+//     seg ∈ {hips, torso}                       (retorna null); demais segmentos
+//                                                seguem competindo (subtipo=null).
+// Circulares/ondulacoes/linear IGNORAM arcClassification (não é o escopo).
+function classifyShape(velBuf, seg, fps, p, vetoBalancos = null, arcClassification = null) {
   const winC = secToFrames(p.circleWinSec, fps);
   const winW = secToFrames(p.waveWinSec, fps);
   const winB = secToFrames(p.swingWinSec, fps);
@@ -1002,7 +1658,7 @@ function classifyShape(velBuf, seg, fps, p, vetoBalancos = null) {
   //
   // Precedência: balanços ANTES de linear (mesma ordem semântica anterior —
   // a fronteira de dominance já garante mutex geométrico entre os dois ramos).
-    if (isBalSeg) {
+  if (isBalSeg) {
     const speeds = sB.map(speedOf);
     const meanSp = speeds.reduce((a, b) => a + b, 0) / speeds.length;
     if (meanSp >= p.swingMinSpeed) {
@@ -1014,8 +1670,36 @@ function classifyShape(velBuf, seg, fps, p, vetoBalancos = null) {
         const absVy = sB.reduce((s, f) => s + Math.abs(n(f.vy)), 0);
         const dominance = Math.max(absVx, absVy) / (absVx + absVy + 1e-9);
         if (dominance >= p.swingDominance && dominance < p.linearDominance) {
-          return { tipo: 'balancos', subtipo: null,
-            metricas: { zx, zy, curvFlips, dominance, meanSpeed: meanSp } };
+          // ── Rodada B5 — arbitragem por arco posicional para seg axiais ───
+          // hips/torso são âncoras do gesto corporal; se o classifier de arco
+          // está disponível, ele arbitra atribuição de subtipo E rejeição.
+          // shoulder_*/hand_* mantêm comportamento B4 (subtipo=null; nunca
+          // rejeitados por arcClassification).
+          const isAxialAnchor = (seg === 'hips' || seg === 'torso');
+          let subtipo = null;
+          const metricas = { zx, zy, curvFlips, dominance, meanSpeed: meanSp };
+          if (arcClassification && isAxialAnchor) {
+            if (arcClassification.isArc === true) {
+              // Confirmação positiva: mapeia verticalBias para subtipo.
+              if (arcClassification.verticalBias === 'aterrado')       subtipo = 'balanco_aterrado';
+              else if (arcClassification.verticalBias === 'suspenso')  subtipo = 'balanco_suspenso';
+              // verticalBias='neutro' com isArc=true não ocorre por construção
+              // (verticalBias!=='neutro' é gate de isArc); belt-and-suspenders:
+              // se ainda ocorrer, subtipo permanece null (sem regressão).
+              metricas.arcSagittaNormAbs     = arcClassification.sagittaNormAbs;
+              metricas.arcXDominance         = arcClassification.xDominance;
+              metricas.arcTorsoCoupling      = arcClassification.torsoCoupling;
+              metricas.arcVerticalBias       = arcClassification.verticalBias;
+              metricas.arcSagittaSignedMean  = arcClassification.sagittaSignedMean;
+            } else {
+              // arcClassification.isArc === false + segmento axial → REJEITA.
+              // Racional: se hipCenter não descreve arco lateral, torso/hips
+              // não configuram balanço genuíno (é translação/bounce/isolação).
+              // shoulder_*/hand_* seguem em bypass (fallthrough abaixo).
+              return null;
+            }
+          }
+          return { tipo: 'balancos', subtipo, metricas };
         }
       }
     }
@@ -1041,6 +1725,19 @@ function classifyShape(velBuf, seg, fps, p, vetoBalancos = null) {
   return null;
 }
 
+/**
+ * @deprecated Desde Rodada 4 esta função NÃO é chamada por processFrame.
+ * Substituída semanticamente por:
+ *   - detectIsolationAxial (trio head/torso/hips, 3 subtipos)
+ *   - detectIsolationSegment (Rodada B6, 8 subtipos de membros com guarda
+ *     por região anatômica — semântica canônica de isolação para gestos
+ *     de membros vs. pai anatômico, superando o critério cos(seg, parent)
+ *     usado aqui, que é permissivo demais para caracterizar isolação real).
+ * Retida como export por retrocompat de consumidores externos (harnesses,
+ * testes) e por completude do vocabulário de detectores. Não usar em novo
+ * código — usar detectIsolationSegment ou detectIsolationAxial conforme
+ * o escopo do gesto.
+ */
 function detectIsolation(segBuf, parentBuf, fps, p) {
   const win = secToFrames(p.isoWinSec, fps);
   if (segBuf.length < win) return false;
@@ -1123,10 +1820,279 @@ function detectIsolationAxial(buffers, fps, p) {
   };
 }
 
+// ── Rodada B6 — detectIsolationSegment ─────────────────────────────────────
+// Detecção de isolação de MEMBROS com guarda por REGIÃO ANATÔMICA (D3.b).
+// Chamada uma vez por segmento-alvo (∈ SEGS_ISOLACOES_MEMBROS) em processFrame.
+//
+// Precondições (todas OBRIGATÓRIAS — retorna null se qualquer uma falhar):
+//   • buffers[seg] existe, com length ≥ secToFrames(isoWinSec, fps)
+//   • PARENT_MAP[seg] resolve a um nome não-null e buffers[parent] existe com
+//     length ≥ secToFrames(isoWinSec, fps)  — se pai não tem buffer suficiente,
+//     não temos como aplicar (ii); rejeição por precaução (mais restrito que o
+//     legado que aceitava neste caso).
+//   • ISO_REGION_OF[seg] resolve — seg está em uma região conhecida.
+//
+// Gates (na ordem, curto-circuito):
+//   (i)   speed(S)              ≥ isoMinSpeed
+//   (ii)  speed(PARENT_MAP[S])  < isolSpeedFloor
+//   (iii) ∀ R ≠ ISO_REGION_OF[S]:
+//           max{ speed(seg') : seg' ∈ R, buffers[seg'] disponível } < isolSpeedFloor
+//         Segmentos sem buffer (oclusão) são IGNORADOS no max — não invalidam
+//         o silêncio da região. Isso é permissivo por design: buffer ausente
+//         significa "não observado", não "ativo".
+//
+// Retorno: { seg, subtipo, metricas } | null.
+//   metricas: {
+//     segSpd, parentSeg, parSpd,
+//     otherRegionsMax:    { [regName]: maxSpeedNaRegiao },
+//     otherRegionsMaxSeg: { [regName]: segNaRegiaoComMaxSpeed | null }
+//   }
+function detectIsolationSegment(seg, buffers, fps, p) {
+  const subtipo = ISO_SEGMENT_TO_SUBTYPE[seg];
+  if (!subtipo) return null;
+
+  const parentSeg = PARENT_MAP[seg];
+  if (!parentSeg) return null;
+
+  const win = secToFrames(p.isoWinSec, fps);
+  const bSeg = buffers[seg];
+  const bPar = buffers[parentSeg];
+  if (!bSeg || bSeg.length < win) return null;
+  if (!bPar || bPar.length < win) return null;
+
+  const speedOf = f => n(f.speed) || Math.hypot(n(f.vx), n(f.vy), n(f.vz));
+  const meanSpd = arr => arr.reduce((s, f) => s + speedOf(f), 0) / arr.length;
+
+  const sSeg = sliceByWindow(bSeg, win);
+  const sPar = sliceByWindow(bPar, win);
+  const segSpd = meanSpd(sSeg);
+  const parSpd = meanSpd(sPar);
+
+  // Gate (i): S ativo
+  if (segSpd < p.isoMinSpeed) return null;
+  // Gate (ii): pai silencioso
+  if (parSpd >= p.isolSpeedFloor) return null;
+
+  // Gate (iii): outras regiões silenciosas
+  const myRegion = ISO_REGION_OF[seg];
+  const otherRegionsMax = {};
+  const otherRegionsMaxSeg = {};
+  for (const [regName, segList] of Object.entries(ISO_REGIONS)) {
+    if (regName === myRegion) continue;
+    let maxSpd = 0;
+    let maxSeg = null;
+    for (const s of segList) {
+      const buf = buffers[s];
+      if (!buf || buf.length < win) continue; // oclusão — ignora (permissivo)
+      const spd = meanSpd(sliceByWindow(buf, win));
+      if (spd > maxSpd) { maxSpd = spd; maxSeg = s; }
+    }
+    otherRegionsMax[regName] = maxSpd;
+    otherRegionsMaxSeg[regName] = maxSeg;
+    if (maxSpd >= p.isolSpeedFloor) return null; // região ativa → não isola
+  }
+
+  return {
+    seg,
+    subtipo,
+    metricas: {
+      segSpd, parentSeg, parSpd,
+      otherRegionsMax, otherRegionsMaxSeg,
+      windowFrames: win
+    }
+  };
+}
+
+// ── Rodada B10 — detectBaseEstavel ─────────────────────────────────────────
+// Detecção de isolação com BASE ESTÁVEL (categoria 5 da taxonomia) — regime
+// sustentado com uma metade do corpo silenciosa e a outra ativa por janela
+// contínua. Chamada uma vez por modalidade (∈ BASE_MODES) em processFrame.
+//
+// Difere estruturalmente das rodadas anteriores:
+//   • Janela LONGA (baseWinSec ~1.5s) — mede regime, não evento pontual.
+//   • Partição do CORPO em duas metades disjuntas (BASE_SEGS_UPPER vs. LOWER)
+//     — hips migra para a metade "base" na modalidade superior, o que exige
+//     conjuntos próprios (não reusa ISO_REGIONS onde hips fica com torso).
+//   • Coexiste (não compete) com as rodadas anteriores: um chest pop (B7)
+//     durante base plantada (B10) é a assinatura clássica de popping — ambos
+//     eventos disparam simultaneamente sob cooldowns independentes.
+//
+// Precondições (retorna null se qualquer uma falhar):
+//   • buffers[seg] existe com length ≥ secToFrames(baseWinSec, fps) para
+//     TODOS os segmentos da metade silente (silêncio ESTRITO requer buffer;
+//     oclusão de UM segmento da base invalida a detecção). Segmentos da
+//     metade ATIVA sem buffer são ignorados na busca do max (permissivo).
+//
+// Gates (na ordem, curto-circuito):
+//   (i)   ∀ seg ∈ mode.silentSegs, com buffers[seg] ≥ win:
+//           mean{ speed(seg) sobre baseWinSec } < baseSilenceFloor
+//         Silêncio ESTRITO da metade inativa (todos os segs, sem exceção).
+//   (ii)  max{ mean{ speed(seg) sobre baseWinSec } : seg ∈ mode.activeSegs,
+//                                                     buffers[seg] ≥ win }
+//         ≥ baseActiveMin
+//         Ao menos UM segmento da metade ativa cruza o piso — sem isso,
+//         corpo inteiro parado (freeze total), não configura base estável.
+//
+// Retorno: { subtipo, seg, metricas } | null.
+//   seg: 'hips' para inferior, 'torso' para superior (âncora nominal).
+//   metricas: {
+//     silentMax:   max speed observado na metade silente (deve ser < floor),
+//     silentMaxSeg: seg com maior atividade na metade silente (diagnóstico),
+//     activeMax:   max speed observado na metade ativa (deve ser ≥ activeMin),
+//     activeMaxSeg: seg com maior atividade na metade ativa (âncora do gesto),
+//     windowFrames
+//   }
+function detectBaseEstavel(mode, buffers, fps, p) {
+  const win = secToFrames(p.baseWinSec, fps);
+  const speedOf = f => n(f.speed) || Math.hypot(n(f.vx), n(f.vy), n(f.vz));
+  const meanSpd = arr => arr.reduce((s, f) => s + speedOf(f), 0) / arr.length;
+
+  // Gate (i): silêncio ESTRITO da metade inativa
+  let silentMax = 0;
+  let silentMaxSeg = null;
+  for (const seg of mode.silentSegs) {
+    const buf = buffers[seg];
+    if (!buf || buf.length < win) return null; // oclusão da base invalida
+    const spd = meanSpd(sliceByWindow(buf, win));
+    if (spd > silentMax) { silentMax = spd; silentMaxSeg = seg; }
+    if (spd >= p.baseSilenceFloor) return null; // curto-circuito
+  }
+
+  // Gate (ii): atividade na metade ativa (max ≥ piso)
+  let activeMax = 0;
+  let activeMaxSeg = null;
+  for (const seg of mode.activeSegs) {
+    const buf = buffers[seg];
+    if (!buf || buf.length < win) continue; // oclusão parcial — permissivo
+    const spd = meanSpd(sliceByWindow(buf, win));
+    if (spd > activeMax) { activeMax = spd; activeMaxSeg = seg; }
+  }
+  if (activeMax < p.baseActiveMin) return null;
+
+  // Segmento âncora: para 'superior', a métrica anatômica é 'torso' (parte
+  // ativa dominante do regime); para 'inferior', 'hips' (âncora da base ativa).
+  const anchorSeg = (mode.id === 'superior') ? 'torso' : 'hips';
+
+  return {
+    subtipo: mode.subtipo,
+    seg: anchorSeg,
+    metricas: {
+      silentMax, silentMaxSeg,
+      activeMax, activeMaxSeg,
+      windowFrames: win
+    }
+  };
+}
+
+// ── Rodada B7 — detectHitIsolado ───────────────────────────────────────────
+// Detecção de HIT / POP ISOLADO (categoria 2 da taxonomia). Chamada uma vez
+// por segmento-alvo (∈ SEGS_HIT_ISOLADO) em processFrame.
+//
+// Semântica: contração rápida e localizada — pico curto de speed no segmento
+// com silêncio ESTRITO de TODOS os outros segmentos processáveis. Diferente
+// da guarda-por-região B6: hit NÃO admite transporte rígido de filhos (chest
+// hit real não empurra braço; se o braço vai junto, não é chest hit isolado —
+// é gesto composto).
+//
+// Precondições (retorna null se qualquer uma falhar):
+//   • buffers[seg] existe, com length ≥ secToFrames(hitWinSec, fps)
+//   • HIT_SEGMENT_TO_SUBTYPE[seg] resolve
+//
+// Gates (na ordem, curto-circuito):
+//   (i)   peak = max{ speed(f) : f ∈ janela hitWinSec }  ≥  hitPeakMin
+//   (ii)  peakIndexNormalized = peakIdx / (win - 1)  ≥  hitPeakRecencyMin
+//         (pico está na porção FINAL da janela — recente, não histórico)
+//   (iii) speed do ÚLTIMO frame  <  peak * hitDecayRatio
+//         (impulso curto — já decaiu após o pico)
+//   (iv)  ∀ seg' ∈ SEGS_HIT_ISOLADO, seg' ≠ S, com buffers[seg'] ≥ win:
+//           mean{ speed(seg') sobre hitWinSec }  <  hitSilenceFloor
+//         Silêncio ESTRITO. Segmentos sem buffer (oclusão) são ignorados
+//         (permissivo — buffer ausente ≠ ativo).
+//
+// Retorno: { seg, subtipo, metricas } | null.
+//   metricas: {
+//     peakSpd, peakIdxNorm, lastSpd, decayObserved,
+//     othersMax:    { [seg']: meanSpd },
+//     othersMaxSeg: seg' com maior meanSpd (candidato próximo de romper silêncio),
+//     windowFrames
+//   }
+function detectHitIsolado(seg, buffers, fps, p) {
+  const subtipo = HIT_SEGMENT_TO_SUBTYPE[seg];
+  if (!subtipo) return null;
+
+  const win = secToFrames(p.hitWinSec, fps);
+  const bSeg = buffers[seg];
+  if (!bSeg || bSeg.length < win) return null;
+
+  const speedOf = f => n(f.speed) || Math.hypot(n(f.vx), n(f.vy), n(f.vz));
+  const sSeg = sliceByWindow(bSeg, win);
+
+  // Localiza pico
+  let peakSpd = 0, peakIdx = 0;
+  for (let i = 0; i < sSeg.length; i++) {
+    const spd = speedOf(sSeg[i]);
+    if (spd > peakSpd) { peakSpd = spd; peakIdx = i; }
+  }
+
+  // Gate (i): pico acima do piso de hit
+  if (peakSpd < p.hitPeakMin) return null;
+
+  // Gate (ii): pico está na porção final da janela (recente)
+  const denom = Math.max(1, sSeg.length - 1);
+  const peakIdxNorm = peakIdx / denom;
+  if (peakIdxNorm < p.hitPeakRecencyMin) return null;
+
+  // Gate (iii): último frame < peak * hitDecayRatio (decaimento)
+  const lastSpd = speedOf(sSeg[sSeg.length - 1]);
+  const decayThreshold = peakSpd * p.hitDecayRatio;
+  const decayObserved = lastSpd < decayThreshold;
+  if (!decayObserved) return null;
+
+  // Gate (iv): silêncio ESTRITO dos demais segmentos processáveis
+  const meanSpd = arr => arr.reduce((s, f) => s + speedOf(f), 0) / arr.length;
+  const othersMax = {};
+  let maxSpd = 0;
+  let maxSeg = null;
+  for (const sOther of SEGS_HIT_ISOLADO) {
+    if (sOther === seg) continue;
+    const buf = buffers[sOther];
+    if (!buf || buf.length < win) continue; // oclusão — ignora
+    const spd = meanSpd(sliceByWindow(buf, win));
+    othersMax[sOther] = spd;
+    if (spd > maxSpd) { maxSpd = spd; maxSeg = sOther; }
+    if (spd >= p.hitSilenceFloor) return null; // curto-circuito
+  }
+
+  return {
+    seg,
+    subtipo,
+    metricas: {
+      peakSpd, peakIdxNorm, lastSpd,
+      decayThreshold, decayObserved,
+      othersMax, othersMaxSeg: maxSeg,
+      windowFrames: win
+    }
+  };
+}
+
 // Rodada 4: detecção de onda propagante sagital (body wave).
 // Consome histórico de proxies do SpatialProxyLayer. Ambos z_dev_ht e z_dev_th
 // devem cruzar propMagMin na mesma janela, com confiança média ≥ propConfMin.
 // Retorna { metricas } | null.
+// Rodada 4: detecção de onda propagante sagital (body wave).
+// Consome histórico de proxies do SpatialProxyLayer. Ambos z_dev_ht e z_dev_th
+// devem cruzar propMagMin na mesma janela, com confiança média ≥ propConfMin.
+//
+// Rodada B8 — retorno agora inclui SUBTIPO. Semântica MUTEX de precedência:
+//   • Se coocorrência + lag entre picos ≥ propLagMinFrames E lag ≤ janela *
+//     propLagMaxFrac → subtipo 'wave_propagante_seq' (mais específico).
+//   • Se coocorrência SEM lag suficiente → subtipo 'wave_propagante' (legado).
+// Ambos compartilham cooldown '__body' (o mesmo evento físico não pode
+// disparar ambos os subtipos; o mais específico ganha precedência).
+//
+// Retorno: { subtipo, metricas } | null.
+//   metricas: { htMax, thMax, confHt, confTh, htPeakIdx, thPeakIdx, lagFrames,
+//               lagAbsFrac, windowFrames }
 function detectWavePropagante(proxyHist, fps, p) {
   const win = secToFrames(p.propWinSec, fps);
   if (!proxyHist || proxyHist.length < win) return null;
@@ -1142,10 +2108,12 @@ function detectWavePropagante(proxyHist, fps, p) {
   }
 
   let htMax = 0, thMax = 0, confHt = 0, confTh = 0;
-  for (const pr of slice) {
+  let htPeakIdx = 0, thPeakIdx = 0;
+  for (let i = 0; i < slice.length; i++) {
+    const pr = slice[i];
     const zh = n(pr.z_dev_ht), zt = n(pr.z_dev_th);
-    if (zh > htMax) htMax = zh;
-    if (zt > thMax) thMax = zt;
+    if (zh > htMax) { htMax = zh; htPeakIdx = i; }
+    if (zt > thMax) { thMax = zt; thPeakIdx = i; }
     confHt += n(pr.conf_z_ht);
     confTh += n(pr.conf_z_th);
   }
@@ -1155,7 +2123,182 @@ function detectWavePropagante(proxyHist, fps, p) {
   if (htMax < p.propMagMin || thMax < p.propMagMin) return null;
   if (confHt < p.propConfMin || confTh < p.propConfMin) return null;
 
-    return { metricas: { htMax, thMax, confHt, confTh, windowFrames: win } };
+  // Rodada B8 — lag temporal entre picos. Sinal positivo: ht antes de th
+  // (propagação cabeça→tronco); negativo: th antes de ht (tronco→cabeça).
+  // Semântica de wave é agnóstica ao sentido — usamos |lag| para o gate.
+  const lagFrames = thPeakIdx - htPeakIdx;
+  const lagAbs = Math.abs(lagFrames);
+  const denom = Math.max(1, slice.length - 1);
+  const lagAbsFrac = lagAbs / denom;
+
+  // Precedência MUTEX: sequencial > coocorrência
+  const lagOk = (lagAbs >= p.propLagMinFrames) && (lagAbsFrac <= p.propLagMaxFrac);
+  const subtipo = lagOk ? 'wave_propagante_seq' : 'wave_propagante';
+
+  return {
+    subtipo,
+    metricas: {
+      htMax, thMax, confHt, confTh,
+      htPeakIdx, thPeakIdx, lagFrames, lagAbsFrac,
+      windowFrames: win
+    }
+  };
+}
+
+// ── Rodada B8 — detectWaveSequencialMembro ─────────────────────────────────
+// Detecção de onda em CADEIA (categoria 3 da taxonomia) — picos de speed
+// monotonicamente crescentes ao longo de uma cadeia anatômica ordenada.
+// Chamada uma vez por cadeia (∈ WAVE_CHAINS) em processFrame.
+//
+// Precondições (retorna null se qualquer uma falhar):
+//   • buffers[seg] existe com length ≥ secToFrames(waveSeqWinSec, fps) para
+//     TODOS os segmentos da cadeia
+//
+// Gates:
+//   (i)   ∀ seg ∈ chain: peakSpeed(seg, janela) ≥ waveSeqPeakMin
+//   (ii)  Índices dos picos são MONOTONICAMENTE crescentes na ordem da cadeia
+//         (peak(hand) < peak(arm) < peak(shoulder) < peak(torso) < peak(hips))
+//   (iii) Gaps entre picos consecutivos ≥ waveSeqLagMinFrames
+//         (garante sequencialidade genuína, não coocorrência aproximada)
+//
+// Retorno: { subtipo, metricas } | null.
+//   metricas: { peaks: [{seg, idx, spd}], gaps: [Δidx], spanFrames, windowFrames }
+function detectWaveSequencialMembro(chainInfo, buffers, fps, p) {
+  const { chain, subtipo } = chainInfo;
+  const win = secToFrames(p.waveSeqWinSec, fps);
+
+  const speedOf = f => n(f.speed) || Math.hypot(n(f.vx), n(f.vy), n(f.vz));
+
+  // Precondição: TODOS os segmentos da cadeia com buffer suficiente
+  const peaks = [];
+  for (const seg of chain) {
+    const buf = buffers[seg];
+    if (!buf || buf.length < win) return null;
+    const s = sliceByWindow(buf, win);
+    let peakSpd = 0, peakIdx = 0;
+    for (let i = 0; i < s.length; i++) {
+      const spd = speedOf(s[i]);
+      if (spd > peakSpd) { peakSpd = spd; peakIdx = i; }
+    }
+    peaks.push({ seg, idx: peakIdx, spd: peakSpd });
+  }
+
+  // Gate (i): todos os picos acima do piso
+  for (const p2 of peaks) {
+    if (p2.spd < p.waveSeqPeakMin) return null;
+  }
+
+  // Gate (ii) + (iii): monotonicidade estrita + lag mínimo entre consecutivos
+  const gaps = [];
+  for (let i = 1; i < peaks.length; i++) {
+    const gap = peaks[i].idx - peaks[i - 1].idx;
+    if (gap < p.waveSeqLagMinFrames) return null;
+    gaps.push(gap);
+  }
+
+  const spanFrames = peaks[peaks.length - 1].idx - peaks[0].idx;
+
+  return {
+    subtipo,
+        metricas: { peaks, gaps, spanFrames, windowFrames: win }
+  };
+}
+
+// ── Rodada B9 — detectIsolacaoAngular ──────────────────────────────────────
+// Detecção de isolação angular (categoria 4 da taxonomia — tutting grosso).
+// Chamada uma vez por junta-alvo (∈ ANG_JOINTS) em processFrame.
+//
+// Semântica: mudança angular consistente numa junta com silêncio das REGIÕES
+// anatômicas não-participantes (reusa ISO_REGIONS/ISO_REGION_OF de B6).
+// Diferente da isolação por velocidade (B6): aqui o critério primário é
+// variação de ÂNGULO ARTICULAR (não velocidade linear do segmento). Isso
+// captura gestos com braço estruturalmente rígido mas com articulação
+// mudando de configuração — a assinatura clássica de tutting.
+//
+// Precondições (retorna null se qualquer uma falhar):
+//   • angleBuf[joint] existe com length ≥ secToFrames(angWinSec, fps)
+//   • Todos os ângulos no buffer devem ser não-null (junta OBSERVADA em toda
+//     a janela — oclusões parciais invalidam a detecção deste frame)
+//   • ANG_JOINT_TO_SUBTYPE[joint] resolve
+//   • ANG_JOINT_TO_REGION_SEG[joint] resolve a segmento com região conhecida
+//
+// Gates (na ordem, curto-circuito):
+//   (i)   range(angleBuf[-win:]) = max−min sobre a janela  ≥  angDeltaMin
+//         (mudança angular significativa em GRAUS)
+//   (ii)  ∀ R ≠ ISO_REGION_OF[repSeg(joint)]:
+//           max{ speed(seg ∈ R) } < isolSpeedFloor
+//         Reusa a guarda-por-região B6 (D3.b). Segmentos sem buffer suficiente
+//         são ignorados (permissivo — oclusão ≠ atividade).
+//
+// Retorno: { joint, subtipo, seg, metricas } | null.
+//   seg: o segmento representativo (para bySegment do report).
+//   metricas: {
+//     angleNow, angleMin, angleMax, angleDelta,
+//     otherRegionsMax:    { [regName]: maxSpeedNaRegiao },
+//     otherRegionsMaxSeg: { [regName]: segComMaxSpeed | null },
+//     windowFrames
+//   }
+function detectIsolacaoAngular(joint, angleBuf, buffers, fps, p) {
+  const subtipo = ANG_JOINT_TO_SUBTYPE[joint];
+  if (!subtipo) return null;
+  const repSeg = ANG_JOINT_TO_REGION_SEG[joint];
+  if (!repSeg) return null;
+  const myRegion = ISO_REGION_OF[repSeg];
+  if (!myRegion) return null;
+
+  const win = secToFrames(p.angWinSec, fps);
+  const buf = angleBuf?.[joint];
+  if (!buf || buf.length < win) return null;
+
+  const s = sliceByWindow(buf, win);
+
+  // Precondição: todos os ângulos observados na janela (sem oclusão parcial)
+  for (const v of s) {
+    if (v === null || v === undefined || !Number.isFinite(v)) return null;
+  }
+
+  // Gate (i): range angular
+  let angleMin =  Infinity, angleMax = -Infinity;
+  for (const v of s) {
+    if (v < angleMin) angleMin = v;
+    if (v > angleMax) angleMax = v;
+  }
+  const angleDelta = angleMax - angleMin;
+  if (angleDelta < p.angDeltaMin) return null;
+
+  // Gate (ii): silêncio das outras regiões (reusa guarda B6)
+  const speedOf = f => n(f.speed) || Math.hypot(n(f.vx), n(f.vy), n(f.vz));
+  const meanSpd = arr => arr.reduce((sum, f) => sum + speedOf(f), 0) / arr.length;
+  const isoWin  = secToFrames(p.isoWinSec, fps);
+
+  const otherRegionsMax = {};
+  const otherRegionsMaxSeg = {};
+  for (const [regName, segList] of Object.entries(ISO_REGIONS)) {
+    if (regName === myRegion) continue;
+    let maxSpd = 0;
+    let maxSeg = null;
+    for (const seg of segList) {
+      const b = buffers[seg];
+      if (!b || b.length < isoWin) continue; // oclusão — permissivo
+      const spd = meanSpd(sliceByWindow(b, isoWin));
+      if (spd > maxSpd) { maxSpd = spd; maxSeg = seg; }
+    }
+    otherRegionsMax[regName] = maxSpd;
+    otherRegionsMaxSeg[regName] = maxSeg;
+    if (maxSpd >= p.isolSpeedFloor) return null;
+  }
+
+  return {
+    joint,
+    subtipo,
+    seg: repSeg,
+    metricas: {
+      angleNow: s[s.length - 1],
+      angleMin, angleMax, angleDelta,
+      otherRegionsMax, otherRegionsMaxSeg,
+      windowFrames: win
+    }
+  };
 }
 
 // Rodada 5.2/8 — detectTorcao estendido com canal cervical (rot_mag_ce,
@@ -1351,6 +2494,30 @@ export class FundamentalsDetector {
     this.params = { ...DEFAULTS, ...params };
     this.bufferFrames = secToFrames(this.params.bufferSec, fps);
     this.cooldownFrames = secToFrames(this.params.cooldownSec, fps);
+    // Rodada B7 — cooldown por-subtipo para hits (D7.a). Menor que o global,
+    // permite rajadas em segmentos distintos. Consumido por _markSub via
+    // parâmetro cooldownOverrideFrames nas chamadas do bloco de hits.
+    this.hitCooldownFrames = secToFrames(this.params.hitCooldownSec, fps);
+    // Rodada B8 — cooldown por-subtipo para wave sequencial de membro (D8.c).
+    // Cadeias esq e dir têm timers independentes ('__sub:wave_cadeia_<lado>').
+    this.waveSeqCooldownFrames = secToFrames(this.params.waveSeqCooldownSec, fps);
+    // Rodada B9 — cooldown por-subtipo para isolação angular (D7.a + infra B7).
+    // Cada junta tem timer independente ('__sub:iso_ang_<junta>_<lado>').
+    this.angleCooldownFrames = secToFrames(this.params.angCooldownSec, fps);
+    // Rodada B10 — cooldown por-subtipo para base estável. Longo (~1.5s) para
+    // não gerar spam durante regime prolongado. Cada modalidade tem timer
+    // independente ('__sub:iso_base_estavel_<superior|inferior>').
+    this.baseCooldownFrames = secToFrames(this.params.baseCooldownSec, fps);
+
+    // Rodada B9 — buffers angulares por junta. Populados por _pushAngleBuffers
+    // com os valores de snapshot.jointAngles. Cada buffer é uma série temporal
+    // de graus (Number) ou null (oclusão parcial). Capacidade máxima igual à
+    // janela angWinSec (histórico maior é desnecessário — janela do detector
+    // opera sobre os últimos N frames apenas).
+    this.angleBufferFrames = secToFrames(this.params.angWinSec, fps);
+    this.angleBuffers = Object.fromEntries(
+      ANG_JOINTS.map(j => [j, []])
+    );
 
     // Buffers cinemáticos por segmento — cada entry: { vx, vy, vz, speed }.
     // effortLevel NÃO é retido: o detector desconhece o vocabulário de esforço.
@@ -1388,6 +2555,16 @@ export class FundamentalsDetector {
     // Alinhamento com segBuf feito via frameIdx (stamp no push, ambos os lados).
     // Preservado na Rodada B4 (decisão #6.a: veto de salto mantido no novo esquema).
     this.footVelHistory = [];
+
+    // ── Rodada B5: buffer posicional 2D para classifyArcTrajectory ────────────
+    // Cada entry: { t: number, hipCenter: {x,y}|null, shoulderCenter: {x,y}|null }.
+    // Alimentado incondicionalmente a cada processFrame (mesmo em frames
+    // skipped por posture guard — a série temporal precisa cobrir a janela
+    // arcWinSec sem lacunas). O classifier faz slice por t (não por índice),
+    // então frames skipped não corrompem a janela — apenas reduzem N.
+    // Cap: bufferFrames (mesmo horizonte dos buffers cinemáticos, já cobre
+    // arcWinSec ≤ 1.2s com folga).
+    this.posturalTrajHistory = [];
 
     // ── Rodada B4: tracker postural transicional (novo detector de pulsos) ───
     // Encapsula buffers rolling de torsoMidY, kneeAngleMean e torsoToKneeDist,
@@ -1429,6 +2606,23 @@ export class FundamentalsDetector {
       frameIdx: this.frameIndex
     });
     if (buf.length > this.bufferFrames) buf.splice(0, buf.length - this.bufferFrames);
+  }
+
+  // Rodada B9 — push de ângulos articulares. Aceita jointAngles=null (payload
+  // ausente) ou objeto parcial (junta com valor null). Empurra o valor OU null
+  // no buffer da junta correspondente — null representa oclusão nesse frame,
+  // e detectIsolacaoAngular exige janela SEM nulls para disparar (comportamento
+  // conservador: uma oclusão intermitente invalida a janela até que angWinSec
+  // de frames observados consecutivos sejam acumulados).
+  _pushAngleBuffers(jointAngles) {
+    for (const joint of ANG_JOINTS) {
+      const buf = this.angleBuffers[joint];
+      const val = (jointAngles && Number.isFinite(jointAngles[joint])) ? jointAngles[joint] : null;
+      buf.push(val);
+      if (buf.length > this.angleBufferFrames) {
+        buf.splice(0, buf.length - this.angleBufferFrames);
+      }
+    }
   }
 
   _speedSeries(seg) {
@@ -1534,18 +2728,32 @@ export class FundamentalsDetector {
     }
   }
 
-  // Rodada 4: marca aggregate + subtype. Cooldown é sempre AGREGADO pelo
+    // Rodada 4: marca aggregate + subtype. Cooldown é sempre AGREGADO pelo
   // fundamento raiz (decisão 5): se aggregate já disparou dentro do cooldown,
   // subtype também não dispara (mas ambos entram em active).
   // Rodada 5: captura de métricas em entry.metricas.bySubtipo (para tooltip).
-  _markSub(frameEntry, fundamentoRaiz, subtype, seg, cooldownKey = seg, metricas = null) {
+  // Rodada B7: parâmetro OPCIONAL cooldownOverrideFrames. Quando fornecido
+  // (não-null), substitui this.cooldownFrames APENAS para este mark. Consumido
+  // pelos hits que usam hitCooldownSec (menor que cooldownSec global) para
+  // permitir rajadas por subtipo. Chamadas anteriores omitem o parâmetro e
+  // preservam comportamento (semântica idêntica à pré-B7).
+  _markSub(frameEntry, fundamentoRaiz, subtype, seg, cooldownKey = seg, metricas = null, cooldownOverrideFrames = null) {
     // Aggregate active
     frameEntry.active[fundamentoRaiz].add(seg);
     // Subtype active
     if (frameEntry.activeSub[subtype]) frameEntry.activeSub[subtype].add(seg);
-    // Cooldown pelo raiz
-    const last = this.lastFire[fundamentoRaiz][cooldownKey];
-    if (this.frameIndex - last >= this.cooldownFrames) {
+    // Cooldown pelo raiz — override se fornecido, caso contrário usa global
+    const cdFrames = (cooldownOverrideFrames != null && Number.isFinite(cooldownOverrideFrames))
+      ? cooldownOverrideFrames
+      : this.cooldownFrames;
+    // Rodada B7 — chaves de cooldown DINÂMICAS (ex: '__sub:iso_hit_<seg>') não
+    // são pré-populadas no constructor (que só inicializa SEGMENTS + __body).
+    // Retornariam undefined; frameIndex - undefined = NaN, e NaN >= cdFrames é
+    // sempre false — o evento nunca disparava. Fallback -Infinity garante que
+    // a PRIMEIRA emissão sob uma chave dinâmica sempre passa o gate de cooldown.
+    const rawLast = this.lastFire[fundamentoRaiz][cooldownKey];
+    const last = (rawLast === undefined) ? -Infinity : rawLast;
+    if (this.frameIndex - last >= cdFrames) {
       frameEntry.fired[fundamentoRaiz].add(seg);
       if (frameEntry.firedSub[subtype]) frameEntry.firedSub[subtype].add(seg);
       this.lastFire[fundamentoRaiz][cooldownKey] = this.frameIndex;
@@ -1558,7 +2766,7 @@ export class FundamentalsDetector {
     }
   }
 
-  processFrame({ timestamp, segments, proxies, footVel, postural }) {
+  processFrame({ timestamp, segments, proxies, footVel, postural, jointAngles }) {
     if (!segments || typeof segments !== 'object') return;
 
     // Buffers cinemáticos sempre populados (mesmo em frames skipped, para que
@@ -1579,6 +2787,32 @@ export class FundamentalsDetector {
     });
     if (this.footVelHistory.length > this.bufferFrames) {
       this.footVelHistory.splice(0, this.footVelHistory.length - this.bufferFrames);
+    }
+
+    // ── Rodada B9: push INCONDICIONAL dos ângulos articulares do frame ─────
+    // Mesma disciplina do footVelHistory: um push por processFrame call,
+    // mesmo quando jointAngles é null (payload ausente — retrocompat com
+    // snapshots pré-B9) ou uma junta específica é null (oclusão). Nulls
+    // permanecem no buffer e invalidam a detecção de detectIsolacaoAngular
+    // até que angWinSec de frames sem-null consecutivos sejam acumulados.
+    this._pushAngleBuffers(jointAngles);
+
+    // ── Rodada B5: push INCONDICIONAL da trajetória posicional 2D ───────────
+    // Mesma disciplina do footVelHistory: cresce um entry por processFrame
+    // call, mesmo se hipCenter/shoulderCenter forem null (oclusão). O
+    // classifyArcTrajectory filtra entradas com hipCenter válido dentro da
+    // janela — nulls contam para a lacuna temporal mas não para o cômputo.
+    // Timestamp em segundos (mesma referência de t abaixo).
+    {
+      const tPush = Number.isFinite(timestamp) ? Number(timestamp) : this.frameIndex / this.fps;
+      const hc = postural && postural.hipCenter && Number.isFinite(postural.hipCenter.x)
+                 && Number.isFinite(postural.hipCenter.y) ? postural.hipCenter : null;
+      const sc = postural && postural.shoulderCenter && Number.isFinite(postural.shoulderCenter.x)
+                 && Number.isFinite(postural.shoulderCenter.y) ? postural.shoulderCenter : null;
+      this.posturalTrajHistory.push({ t: tPush, hipCenter: hc, shoulderCenter: sc });
+      if (this.posturalTrajHistory.length > this.bufferFrames) {
+        this.posturalTrajHistory.splice(0, this.posturalTrajHistory.length - this.bufferFrames);
+      }
     }
 
         if (proxies && typeof proxies === 'object') {
@@ -1691,6 +2925,14 @@ export class FundamentalsDetector {
       }
     }
 
+        // ── Rodada B5 — CLASSIFICAÇÃO DE ARCO POSICIONAL (UMA VEZ POR FRAME) ────
+    // Computada ANTES do loop de FORMA (consumida por classifyShape/balancos)
+    // E ANTES do bloco de PULSOS (consumida por pulseTracker.ingest como veto).
+    // Resultado null quando janela insuficiente / trajetória indisponível.
+    const arcClassification = classifyArcTrajectory(
+      this.posturalTrajHistory, this.fps, this.params, t
+    );
+
     // ── FORMA (mutex: circulares × ondulacoes_temporal × (balancos | linear)) ─
     // Rodada 7 — Loop reescrito para acomodar 'linear' operando em globais
     // hands/arms/legs. O skip antigo por SEGS_EXCLUDE_FROM_DENSITY foi removido:
@@ -1701,9 +2943,10 @@ export class FundamentalsDetector {
     // dispararem nesses segmentos, o mark é suprimido — preservando a invariante
     // de que esses fundamentos nunca acumulam nos globais.
     // Rodada 5.2 — vetoBalancos passa adiante (null se torcoes não disparou).
+    // Rodada B5 — arcClassification propagado ao ramo balancos de classifyShape.
     for (const seg of SEGMENTS) {
       if (!segments[seg]) continue;
-      const shape = classifyShape(this.buffers[seg], seg, this.fps, this.params, vetoBalancos);
+      const shape = classifyShape(this.buffers[seg], seg, this.fps, this.params, vetoBalancos, arcClassification);
       if (!shape) continue;
       // Filtro por fundamento retornado: se o segmento está vetado para ESTE
       // fundamento, o mark é suprimido (mantém timeline coerente com relatório).
@@ -1729,7 +2972,10 @@ export class FundamentalsDetector {
     // — nenhum evento é gerado. Consumidor deve garantir que explosionCalculator
     // anexe _fundamentalsFrameSnapshot.postural em cada frame após Rodada B4.
     if (postural && typeof postural === 'object') {
-      const pulseEvent = this.pulseTracker.ingest(postural, this.frameIndex);
+      // Rodada B5 — arcClassification (computado antes do bloco de FORMA)
+      // atua como VETO ex-ante em pulseTracker.ingest quando o arco lateral
+      // do quadril é pronunciado (xDominance ≥ arcVetoPulseXDominanceMin).
+      const pulseEvent = this.pulseTracker.ingest(postural, this.frameIndex, arcClassification);
       if (pulseEvent) {
         // Veto de salto (decisão #6.a preservada): consulta footVelHistory
         // ao redor do frameIdx corrente. Mesma semântica do esquema anterior.
@@ -1779,12 +3025,98 @@ export class FundamentalsDetector {
       }
     }
 
+        // ── ISOLAÇÕES DE MEMBROS (Rodada B6) — 8 subtipos, guarda por região ──
+    // Um segmento-alvo por iteração. Cooldown '__body' compartilhado com os
+    // axiais acima: no máximo 1 evento de isolacoes por frame entra em `fired`
+    // (os demais entram apenas em active/activeSub). Ordem de iteração segue
+    // SEGS_ISOLACOES_MEMBROS (shoulder → arm → hand → leg, esq antes de dir);
+    // essa ordem determina qual subtipo "vence" o cooldown quando múltiplos
+    // membros isolam no mesmo frame (raro por construção — outras regiões
+    // silenciosas é um gate restritivo). Refatoração de cooldown por-subtipo
+    // fica reservada para Rodada B7 (decisão D7.a).
+    for (const segIso of SEGS_ISOLACOES_MEMBROS) {
+      if (!segments[segIso]) continue;
+      const isoSeg = detectIsolationSegment(segIso, this.buffers, this.fps, this.params);
+      if (!isoSeg) continue;
+      this._markSub(entry, 'isolacoes', isoSeg.subtipo, isoSeg.seg, '__body', isoSeg.metricas);
+    }
+
+    // ── HIT / POP ISOLADO (Rodada B7) — 11 subtipos, cooldown por-subtipo ──
+    // Um segmento-alvo por iteração. Cooldown SEPARADO POR SUBTIPO (D7.a):
+    // cada iso_hit_<seg> tem seu próprio timer com key '__sub:iso_hit_<seg>'
+    // e duração hitCooldownFrames (< cooldownFrames global). Permite rajadas
+    // em segmentos distintos no mesmo frame — todos entram em fired/firedSub.
+    // Rajadas no MESMO segmento respeitam hitCooldownFrames entre eventos.
+    //
+    // Observação sobre coexistência com isolações B6/axiais:
+    // hits e isolações de sustentação NÃO se excluem geometricamente — um
+    // segmento pode gerar iso_hit_torso (impulso curto agora) enquanto outro
+    // simultaneamente gera iso_pelvica (sustentação). O aggregate 'isolacoes'
+    // fired é populado tanto pelo hit quanto pela sustentação (cooldown key
+    // diferente: '__sub:iso_hit_<seg>' vs. '__body'), sem colisão.
+    for (const segHit of SEGS_HIT_ISOLADO) {
+      if (!segments[segHit]) continue;
+      const hitRes = detectHitIsolado(segHit, this.buffers, this.fps, this.params);
+      if (!hitRes) continue;
+      this._markSub(
+        entry, 'isolacoes', hitRes.subtipo, hitRes.seg,
+        `__sub:${hitRes.subtipo}`, hitRes.metricas,
+        this.hitCooldownFrames
+      );
+    }
+
+    // ── ISOLAÇÃO ANGULAR (Rodada B9) — 6 subtipos, cooldown por-subtipo ───
+    // Uma junta-alvo por iteração. Cooldown SEPARADO POR SUBTIPO (D7.a + infra
+    // B7): cada iso_ang_<junta>_<lado> tem seu timer com key
+    // '__sub:iso_ang_<junta>_<lado>' e duração angleCooldownFrames.
+    //
+    // Reusa a guarda-por-região B6 via ISO_REGION_OF[ANG_JOINT_TO_REGION_SEG[joint]].
+    // Um gesto de tutting genuíno movimenta apenas a junta com braço estruturalmente
+    // rígido → as outras regiões (axial, membro contralateral, pernas) permanecem
+    // silenciosas.
+    //
+    // Coexistência: iso_ang_elbow_left e iso_ang_wrist_left NÃO se excluem —
+    // ambas as juntas do MESMO braço podem mudar de ângulo simultaneamente
+    // (tutting composto). O gate (ii) usa a MESMA região (upper_left), então
+    // não há veto cruzado entre juntas do mesmo lado.
+    for (const joint of ANG_JOINTS) {
+      const angRes = detectIsolacaoAngular(
+        joint, this.angleBuffers, this.buffers, this.fps, this.params
+      );
+      if (!angRes) continue;
+      this._markSub(
+        entry, 'isolacoes', angRes.subtipo, angRes.seg,
+        `__sub:${angRes.subtipo}`, angRes.metricas,
+        this.angleCooldownFrames
+      );
+    }
+
     // ── ONDULAÇÃO PROPAGANTE (body wave sagital via proxies) ──────────────
-    // Marcada sob 'ondulacoes' aggregate + subtype 'wave_propagante' no
-    // segmento sintético '__body' (a onda é corporal, não segmentada).
+    // Rodada B8 — detectWavePropagante agora retorna { subtipo, metricas } com
+    // subtipo dinâmico:
+    //   'wave_propagante_seq' — lag temporal entre picos de z_dev_ht e z_dev_th
+    //     (mais específico, sequencial genuíno)
+    //   'wave_propagante'     — coocorrência sem lag suficiente (legado)
+    // MUTEX entre os dois pelo mesmo cooldown '__body' (mesmo evento físico).
     const waveProp = detectWavePropagante(this.proxyHistory, this.fps, this.params);
     if (waveProp) {
-      this._markSub(entry, 'ondulacoes', 'wave_propagante', '__body', '__body', waveProp.metricas);
+      this._markSub(entry, 'ondulacoes', waveProp.subtipo, '__body', '__body', waveProp.metricas);
+    }
+
+    // ── WAVE SEQUENCIAL POR CADEIA (Rodada B8) ────────────────────────────
+    // Duas cadeias INDEPENDENTES (esq e dir) — podem coexistir no mesmo frame
+    // (wave bilateral). Cooldown POR-SUBTIPO via infra B7 (D7.a): cada cadeia
+    // tem seu próprio timer com key '__sub:wave_cadeia_esq' e '__sub:wave_cadeia_dir',
+    // duração waveSeqCooldownFrames (< cooldownFrames global). Segmento reportado
+    // '__body' (a onda é corporal, não segmentada).
+    for (const chainInfo of WAVE_CHAINS) {
+      const waveSeq = detectWaveSequencialMembro(chainInfo, this.buffers, this.fps, this.params);
+      if (!waveSeq) continue;
+      this._markSub(
+        entry, 'ondulacoes', waveSeq.subtipo, '__body',
+        `__sub:${waveSeq.subtipo}`, waveSeq.metricas,
+        this.waveSeqCooldownFrames
+      );
     }
 
     // ── CAMINHADAS (evento corporal — cooldown único '__body') ────────────
@@ -1797,6 +3129,31 @@ export class FundamentalsDetector {
     );
     // Rodada 5.1 — walkRes.metricas propagado para tooltip (mesmo motivo do patch M1).
     if (walkRes) this._markSub(entry, 'caminhadas', walkRes.subtipo, 'hips', '__body', walkRes.metricas);
+
+    // ── BASE ESTÁVEL (Rodada B10) — 2 modalidades MUTEX, cooldown por-subtipo ──
+    // Duas modalidades disjuntas por definição (uma metade silenciosa exclui a
+    // outra estar silenciosa também). Cooldown SEPARADO POR SUBTIPO (D7.a +
+    // infra B7): cada modalidade tem timer independente com key
+    // '__sub:iso_base_estavel_<superior|inferior>' e duração baseCooldownFrames.
+    //
+    // Ordem: APÓS detectWalk propositalmente — caminhada implica pernas ativas,
+    // então base_estavel_superior falha automaticamente pelos gates de silêncio.
+    // Nenhum veto explícito por detectWalk é necessário.
+    //
+    // Coexistência com detectores anteriores: um chest pop (B7) ou tutting (B9)
+    // durante base plantada (B10) são registrados SIMULTANEAMENTE — cooldowns
+    // independentes, semântica fisicamente coerente (popping standing = base
+    // superior + hit isolado). Mesma coexistência vale para wave sequencial
+    // (B8) em base plantada.
+    for (const mode of BASE_MODES) {
+      const baseRes = detectBaseEstavel(mode, this.buffers, this.fps, this.params);
+      if (!baseRes) continue;
+      this._markSub(
+        entry, 'isolacoes', baseRes.subtipo, baseRes.seg,
+        `__sub:${baseRes.subtipo}`, baseRes.metricas,
+        this.baseCooldownFrames
+      );
+    }
 
     this.timeline.push(entry);
 
@@ -2080,15 +3437,28 @@ export class FundamentalsDetector {
     this.footVelHistory = [];
     // Rodada B4: reset dos buffers rolling do tracker postural transicional.
     if (this.pulseTracker) this.pulseTracker.reset();
+    // Rodada B5: reset do buffer posicional 2D usado por classifyArcTrajectory.
+    this.posturalTrajHistory = [];
   }
 }
 
 export const _internals = Object.freeze({
   // Detectores e utilitários vivos
-  classifyShape, detectIsolation, detectWalk,
+  classifyShape, classifyArcTrajectory, detectIsolation, detectWalk,
   autocorrelation, zcr, cosBetween, avgVel, secToFrames, sliceByWindow,
   PARENT_MAP, SEGMENTS, DEFAULTS, PRESENCE_BANDS, classifyPresence,
   SEGS_BALANCOS, SEGS_LINEAR, SEGS_ISOLACOES_AXIAL,
+  // Rodada B6 — isolações de membros com guarda por região.
+  SEGS_ISOLACOES_MEMBROS, ISO_SEGMENT_TO_SUBTYPE, ISO_REGIONS, ISO_REGION_OF,
+  detectIsolationSegment,
+  // Rodada B7 — hit/pop isolado com cooldown por-subtipo.
+  SEGS_HIT_ISOLADO, HIT_SEGMENT_TO_SUBTYPE, detectHitIsolado,
+  // Rodada B8 — wave sequencial (refino propagante + cadeias de membros).
+  WAVE_CHAIN_LEFT, WAVE_CHAIN_RIGHT, WAVE_CHAINS, detectWaveSequencialMembro,
+  // Rodada B9 — isolação angular (tutting grosso: cotovelo/punho/ombro).
+  ANG_JOINTS, ANG_JOINT_TO_SUBTYPE, ANG_JOINT_TO_REGION_SEG, detectIsolacaoAngular,
+  // Rodada B10 — base estável (regime sustentado com metade do corpo em silêncio).
+  BASE_SEGS_UPPER, BASE_SEGS_LOWER, BASE_MODES, detectBaseEstavel,
   SEGS_EXCLUDE_FROM_DENSITY, FUNDAMENTAL_SUBTYPES, SUBTYPE_LABELS,
   detectIsolationAxial, detectWavePropagante, rms,
   // Rodada 5.2: torções transversais

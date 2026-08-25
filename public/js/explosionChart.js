@@ -2689,17 +2689,22 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
               const row = rows[ctx.dataIndex];
               return `  ${formatValue(row.value)}  (${row.rotulo})`;
             },
-            // Rodada 5 — breakdown percentual por fundamento.
-            // Fonte:
-            //   • pulsos/caminhadas/isolações/ondulações → row.bySubtype (activeSec)
-            //   • balanços/circulares                    → row.bySegment.activeSecBySegment
-            // Percentual = activeSec_item / Σ activeSec do grupo × 100.
+                        // Sincronização com fundamentalsDetector — cobre os 48 subtipos
+            // atuais (rodadas B4–B10). Linguagem simplificada para usuários
+            // sem vocabulário técnico. Agrupamentos:
+            //   • isolações: 5 categorias (axial / membros sustentados / hit /
+            //     angular / base estável) — 30 subtipos agregados.
+            //   • ondulações: 3 linhas SEM lateralidade — body wave axial,
+            //     cadeia sequencial em membro (esq+dir agrupados), segmentos.
+            //   • balanços: aterrado / suspenso (subtipos B5).
+            //   • demais: pulsos/caminhadas/torções simplificados; circulares
+            //     e linear seguem por segmento (não têm subtipos).
             afterBody: (items) => {
               const row = rows[items[0].dataIndex];
               const parts = [
-                `Densidade: ${(row.density * 100).toFixed(1)}%`,
+                `Presença no trecho: ${(row.density * 100).toFixed(1)}%`,
                 `Tempo ativo: ${row.activeSec.toFixed(1)}s`,
-                `Eventos: ${row.events}`
+                `Ocorrências: ${row.events}`
               ];
               
               const fmtPct = v => `${(Number(v) || 0).toFixed(1)}%`;
@@ -2719,20 +2724,40 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
               };
 
               // Sub-fundamento (subtipo) — precedência sobre bySegment.
-              // Rótulos alinhados a SUBTYPE_LABELS (fundamentalsDetector.js).
               const bySub = row.bySubtype;
               let breakdown = null;
-              let breakdownTitle = '— Influência por subtipo —';
+              const breakdownTitle = '— Detalhamento —';
+
+              // Helper: soma activeSec de uma LISTA de subtipos (agregação por
+              // categoria). Subtipos ausentes ou zerados retornam 0. Usado nos
+              // grupos de isolações (5 categorias) e ondulações (3 grupos).
+              const sumOf = (subList) => {
+                if (!bySub) return 0;
+                let s = 0;
+                for (const sub of subList) s += Number(bySub[sub]?.activeSec) || 0;
+                return s;
+              };
 
               if (bySub) {
                 const secOf = sub => Number(bySub[sub]?.activeSec) || 0;
                 switch (row.key) {
                   case 'pulsos':
+                    // Rodada B4 — bounces urbanos.
                     breakdown = derive([
-                      ['aterrado (acentuação p/ baixo)', secOf('pulso_aterrado')],
-                      ['suspenso (acentuação p/ cima)',  secOf('pulso_suspenso')]
+                      ['batida para baixo (peso desce)', secOf('pulso_aterrado')],
+                      ['batida para cima (peso sobe)',   secOf('pulso_suspenso')]
                     ]);
                     break;
+
+                  case 'balancos':
+                    // Rodada B5 — subtipos por sinal da sagitta do arco do quadril.
+                    // (Sincronização — antes o tooltip caía em bySegment.)
+                    breakdown = derive([
+                      ['balanço para baixo (peso desce no meio)', secOf('balanco_aterrado')],
+                      ['balanço para cima (peso sobe no meio)',   secOf('balanco_suspenso')]
+                    ]);
+                    break;
+
                   case 'caminhadas':
                     breakdown = derive([
                       ['lenta',    secOf('walk_lenta')],
@@ -2740,53 +2765,75 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
                       ['rápida',   secOf('walk_rapida')]
                     ]);
                     break;
+
                   case 'isolacoes':
-                    // Rodada 8 (D.3(a)) — isol_axial renomeado para isol_escapular.
-                    // A rotulação "cefálica" preservada por D.4 (mantém isol_cefalica).
+                    // Rodadas B6 → B10 — 30 subtipos agregados em 5 categorias
+                    // por decisão D-CHART-1.b (agregado por categoria).
                     breakdown = derive([
-                      ['cefálica (cabeça / tronco parado)',    secOf('isol_cefalica')],
-                      ['escapular (tronco / quadril parado)',  secOf('isol_escapular')],
-                      ['pélvica (quadril / tronco parado)',    secOf('isol_pelvica')]
+                      ['movimentos isolados de cabeça, peito ou quadril',
+                        sumOf(['isol_cefalica', 'isol_escapular', 'isol_pelvica'])],
+                      ['movimentos isolados de braços, mãos ou pernas',
+                        sumOf(['iso_shoulder_left', 'iso_shoulder_right',
+                               'iso_arm_left',      'iso_arm_right',
+                               'iso_hand_left',     'iso_hand_right',
+                               'iso_leg_left',      'iso_leg_right'])],
+                      ['batidas curtas e rápidas',
+                        sumOf(['iso_hit_head', 'iso_hit_torso', 'iso_hit_hips',
+                               'iso_hit_shoulder_left', 'iso_hit_shoulder_right',
+                               'iso_hit_arm_left',      'iso_hit_arm_right',
+                               'iso_hit_hand_left',     'iso_hit_hand_right',
+                               'iso_hit_leg_left',      'iso_hit_leg_right'])],
+                      ['movimentos precisos das articulações (cotovelo, punho, ombro)',
+                        sumOf(['iso_ang_elbow_left',    'iso_ang_elbow_right',
+                               'iso_ang_wrist_left',    'iso_ang_wrist_right',
+                               'iso_ang_shoulder_left', 'iso_ang_shoulder_right'])],
+                      ['postura firme com uma parte do corpo parada',
+                        sumOf(['iso_base_estavel_superior', 'iso_base_estavel_inferior'])]
                     ]);
                     break;
+
                   case 'ondulacoes':
+                    // Rodada B8 — 5 subtipos agrupados em 3 linhas SEM lateralidade
+                    // (decisão D-CHART-2.b + adendo). wave_cadeia_esq/dir agregados
+                    // como "cadeia" única; wave_propagante e wave_propagante_seq
+                    // agregados como "ondulação pelo corpo".
                     breakdown = derive([
-                      ['propagação (body wave)', secOf('wave_propagante')],
-                      ['segmentos (braços + pernas)',   secOf('wave_temporal')]
+                      ['ondulação pelo corpo (cabeça → tronco)',
+                        sumOf(['wave_propagante', 'wave_propagante_seq'])],
+                      ['ondulação em cadeia (mão → braço → ombro)',
+                        sumOf(['wave_cadeia_esq', 'wave_cadeia_dir'])],
+                      ['ondulação em segmentos isolados',
+                        secOf('wave_temporal')]
                     ]);
                     break;
+
                   case 'torcoes':
-                    // Rodada 8 — três novos subtipos:
-                    //   torc_cervical       (D.5(b)) — cabeça isolada
-                    //   torc_bloco_cefalico (D.6(b)) — cabeça+ombros em bloco
-                    //   torc_bloco_axial    (D.6(c)) — cabeça+ombros+quadris em bloco
                     breakdown = derive([
-                      ['escapular (ombros / quadris parados)',            secOf('torc_escapular')],
-                      ['pélvica (quadris / ombros parados)',              secOf('torc_pelvica')],
-                      ['cervical (cabeça / ombros+quadris parados)',      secOf('torc_cervical')],
-                      ['sincronizada (ombros + quadris)',                 secOf('torc_bloco')],
-                      ['sincronizada cefálica (cabeça + ombros)',         secOf('torc_bloco_cefalico')],
-                      ['sincronizada axial (cabeça + ombros + quadris)',  secOf('torc_bloco_axial')]
+                      ['giro dos ombros (quadril parado)',
+                        secOf('torc_escapular')],
+                      ['giro do quadril (ombros parados)',
+                        secOf('torc_pelvica')],
+                      ['giro da cabeça (ombros e quadril parados)',
+                        secOf('torc_cervical')],
+                      ['giro sincronizado (ombros + quadril)',
+                        secOf('torc_bloco')],
+                      ['giro sincronizado (cabeça + ombros)',
+                        secOf('torc_bloco_cefalico')],
+                      ['giro sincronizado do corpo inteiro',
+                        secOf('torc_bloco_axial')]
                     ]);
                     break;
                 }
               } else if (row.bySegment?.activeSecBySegment) {
+                // Fundamentos sem subtipos (circulares, linear) — breakdown
+                // segue por segmento anatômico. Balanços foi migrado para o
+                // switch acima (D-CHART-3.a) — a partida antiga em bySegment
+                // não é mais alcançada e foi removida deste bloco.
                 const seg = row.bySegment.activeSecBySegment;
                 const secOf = k => Number(seg[k]) || 0;
                 const pair = (a, b) => secOf(a) + secOf(b);
-                breakdownTitle = '— Influência por segmento —';
 
-                if (row.key === 'balancos') {
-                  // SEGS_BALANCOS = head, torso, hips, shoulder_L/R, hand_L/R
-                  breakdown = derive([
-                    ['cabeça',  secOf('head')],
-                    ['tronco',  secOf('torso')],
-                    ['quadril', secOf('hips')],
-                    ['ombros',  pair('shoulder_left', 'shoulder_right')],
-                    ['mãos',    pair('hand_left', 'hand_right')]
-                  ]);
-                } else if (row.key === 'circulares') {
-                  // circulares operam sobre todos SEGMENTS exceto arms/legs globais.
+                if (row.key === 'circulares') {
                   breakdown = derive([
                     ['cabeça',  secOf('head')],
                     ['tronco',  secOf('torso')],
@@ -2797,9 +2844,6 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
                     ['pernas',  pair('legs_left', 'legs_right')]
                   ]);
                 } else if (row.key === 'linear') {
-                  // Rodada 7 — SEGS_LINEAR = hands, arms, torso, hips, legs
-                  // (5 grupos anatômicos globais; lateralidade agregada, cabeça
-                  // fora do escopo por decisão do domínio).
                   breakdown = derive([
                     ['mãos',    secOf('hands')],
                     ['braços',  secOf('arms')],

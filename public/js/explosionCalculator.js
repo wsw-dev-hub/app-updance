@@ -2714,13 +2714,17 @@ function detectLinear(
     const curr = processedFrames[i];
     const dt   = curr.time - prev.time || frameDuration;
 
-        // Snapshot cinemático deste frame — populado no forEach principal de
+    // Snapshot cinemático deste frame — populado no forEach principal de
     // segmentos e consumido pelo fundamentalsDetector logo após o forEach.
     // Reset por frame garante que nenhum segmento carregue valor obsoleto.
     // Rodada 6: campo 'proxies' inicializado como null; anexado após a
     // atualização do SpatialProxyLayer abaixo (permanece null se visibilidade
     // insuficiente — detector trata graciosamente via guard interno).
-    const _fundamentalsFrameSnapshot = { timestamp: curr.time, segments: {}, proxies: null };
+    // Rodada B9: campo 'jointAngles' inicializado como null; anexado após o
+    // bloco postural (usa mesmo esquema de gate por visibilidade). Consumido
+    // por fundamentalsDetector.detectIsolacaoAngular; permanece null quando
+    // o par de landmarks da junta correspondente está ocluído.
+    const _fundamentalsFrameSnapshot = { timestamp: curr.time, segments: {}, proxies: null, jointAngles: null };
 
     // ── ATUALIZAÇÃO DA CAMADA ESPACIAL COMPLEMENTAR ───────────────────────
     // Executa UMA vez por frame, antes de qualquer iteração por segmento,
@@ -2876,17 +2880,97 @@ function detectLinear(
         torsoToKneeDist = Math.hypot(torsoMidX - kneeMidX, torsoMidY - kneeMidY);
       }
 
-      _fundamentalsFrameSnapshot.postural = {
+      // ── Rodada B5 — TRAJETÓRIA POSICIONAL 2D DOS BARICENTROS ────────────────
+      // hipCenter/shoulderCenter são pontos MÉDIOS (Kalman-estabilizados) usados
+      // pelo classifyArcTrajectory (fundamentalsDetector B5) para:
+      //   • confirmar balanços em arco lateral (subtipo aterrado/suspenso)
+      //   • vetar pulsos quando o quadril descreve arco X-dominante pronunciado
+      // Exigem AMBOS os ombros / AMBOS os quadris visíveis (mesmo gate de
+      // torsoMidY — assimetria unilateral enviesa o baricentro em X). null se
+      // falhar; classifyArcTrajectory trata null como "amostra ausente na janela".
+      const hipCenter = (visHpL && visHpR)
+        ? { x: (hpL.x + hpR.x) / 2, y: (hpL.y + hpR.y) / 2 }
+        : null;
+      const shoulderCenter = (visShL && visShR)
+        ? { x: (shL.x + shR.x) / 2, y: (shL.y + shR.y) / 2 }
+        : null;
+
+            _fundamentalsFrameSnapshot.postural = {
         torsoMidY,
         kneeAngleL,
         kneeAngleR,
         torsoToKneeDist,
+        // Rodada B5 — canal posicional 2D (adicionado; consumidores anteriores
+        // ignoram silenciosamente por não referenciar as novas chaves).
+        hipCenter,
+        shoulderCenter,
         visibility: {
           shoulders: visShL && visShR,
           hips:      visHpL && visHpR,
           kneeL: visKnL, kneeR: visKnR,
           ankleL: visAnL, ankleR: visAnR
         }
+      };
+    }
+
+    // ── ÂNGULOS ARTICULARES DE MEMBROS SUPERIORES (Rodada B9) ────────────────
+    // Payload para fundamentalsDetector.detectIsolacaoAngular. Consumido para
+    // isolação angular (categoria 4 da taxonomia — tutting grosso: cotovelo,
+    // pulso, ombro por lado). Tutting FINO de dedos individuais está fora do
+    // escopo por limitação de pipeline (MediaPipe Pose expõe só 3 pontos/mão:
+    // pinky_MCP/index_MCP/thumb_CMC — sem juntas de falanges).
+    //
+    // Bloco INDEPENDENTE do postural: faz sua própria leitura de landmarks e
+    // aplica gate por visibilidade individual. Cada junta é null quando
+    // qualquer um dos 3 landmarks que a definem está ocluído (visibility ≤
+    // minVis). Detector trata null como "junta não observada" — subtipo
+    // correspondente não dispara nesse frame, sem invalidar as outras juntas.
+    //
+    // Landmarks MediaPipe Pose usados:
+    //   SHOULDER: 11(L), 12(R)   ELBOW: 13(L), 14(R)   WRIST: 15(L), 16(R)
+    //   INDEX_MCP: 19(L), 20(R)  HIP:  23(L), 24(R)
+    //
+    // Definição dos ângulos (em graus, calculados em 2D — Z é ruidoso):
+    //   elbow_θ    = ∠ em ELBOW entre (ELBOW→SHOULDER) e (ELBOW→WRIST)
+    //                Estende (180°) ↔ flexiona (0°).
+    //   wrist_θ    = ∠ em WRIST entre (WRIST→ELBOW) e (WRIST→INDEX_MCP)
+    //                Alinhado com antebraço (180°) ↔ flexionado (0°).
+    //   shoulder_θ = ∠ em SHOULDER entre (SHOULDER→HIP) e (SHOULDER→ELBOW)
+    //                Braço abaixado (0°) ↔ braço horizontal (90°) ↔ acima (180°).
+    {
+      const kp = curr.stabilized;
+      const shL = kp?.[11], shR = kp?.[12];
+      const elL = kp?.[13], elR = kp?.[14];
+      const wrL = kp?.[15], wrR = kp?.[16];
+      const ixL = kp?.[19], ixR = kp?.[20];
+      const hpL = kp?.[23], hpR = kp?.[24];
+      const minVis = 0.5;
+
+      // Ângulo em GRAUS no vértice V formado por (V→A) e (V→B). Reusa o padrão
+      // canônico do projeto (idêntico ao computeKneeAngle acima) — 2D, clamp de
+      // cos para lidar com ruído numérico. Retorna null se qualquer landmark
+      // falha visibility ou se os vetores são degenerados.
+      const angleAtVertex = (A, V, B, vA, vV, vB) => {
+        if (!(vA && vV && vB)) return null;
+        const ux = A.x - V.x, uy = A.y - V.y;
+        const wx = B.x - V.x, wy = B.y - V.y;
+        const nu = Math.hypot(ux, uy), nw = Math.hypot(wx, wy);
+        if (nu < 1e-9 || nw < 1e-9) return null;
+        let cos = (ux * wx + uy * wy) / (nu * nw);
+        if (cos > 1)  cos = 1;
+        if (cos < -1) cos = -1;
+        return Math.acos(cos) * 180 / Math.PI;
+      };
+
+      const vis = pt => (pt?.visibility ?? 0) > minVis;
+
+      _fundamentalsFrameSnapshot.jointAngles = {
+        elbow_left:     angleAtVertex(shL, elL, wrL, vis(shL), vis(elL), vis(wrL)),
+        elbow_right:    angleAtVertex(shR, elR, wrR, vis(shR), vis(elR), vis(wrR)),
+        wrist_left:     angleAtVertex(elL, wrL, ixL, vis(elL), vis(wrL), vis(ixL)),
+        wrist_right:    angleAtVertex(elR, wrR, ixR, vis(elR), vis(wrR), vis(ixR)),
+        shoulder_left:  angleAtVertex(hpL, shL, elL, vis(hpL), vis(shL), vis(elL)),
+        shoulder_right: angleAtVertex(hpR, shR, elR, vis(hpR), vis(shR), vis(elR))
       };
     }
 
