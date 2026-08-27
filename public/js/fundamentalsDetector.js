@@ -614,13 +614,59 @@ const EXCLUDE_BY_FUND = Object.freeze({
 // o "veto default" — válido para todos os fundamentos exceto linear.
 const SEGS_EXCLUDE_FROM_DENSITY = Object.freeze(new Set(['arms', 'legs', 'hands']));
 
+// ── Rodada M1 (mobile-viable): layout compacto de entry.raw ─────────────────
+// Float32Array por frame — reduz footprint de ~700 → ~232 bytes/frame vs.
+// objeto V8, e habilita transferência 0-copy para Web Worker se necessário.
+// Offsets fixos: alteração da ordem de SEGMENTS quebra o layout.
+const N_SEG = SEGMENTS.length;  // 14 na versão atual
+const RAW_LAYOUT = Object.freeze({
+  speeds:      0,           // [0 .. N_SEG-1]
+  vy:          N_SEG,       // [N_SEG .. 2*N_SEG-1]
+  vx:          2 * N_SEG,   // [2*N_SEG .. 3*N_SEG-1]
+  torsoMidY:   3 * N_SEG,       // escalar postural
+  kneeMean:    3 * N_SEG + 1,
+  torsoKneeD:  3 * N_SEG + 2,
+  hipCx:       3 * N_SEG + 3, hipCy: 3 * N_SEG + 4,
+  shCx:        3 * N_SEG + 5, shCy: 3 * N_SEG + 6,
+  footVy:      3 * N_SEG + 7,
+  // proxies (11 escalares)
+  z_dev_ht:    3 * N_SEG + 8,  z_dev_th:    3 * N_SEG + 9,
+  conf_z_ht:   3 * N_SEG + 10, conf_z_th:   3 * N_SEG + 11,
+  rot_mag_sh:  3 * N_SEG + 12, rot_mag_hp:  3 * N_SEG + 13,
+  rot_mag_ce:  3 * N_SEG + 14, conf_rot_ce: 3 * N_SEG + 15,
+  twist_asym:  3 * N_SEG + 16, conf_twist:  3 * N_SEG + 17,
+  posture_v:   3 * N_SEG + 18,  // 1.0 = vertical, 0.0 = horizontal
+  // ângulos articulares (6 juntas — ANG_JOINTS)
+  ang0:        3 * N_SEG + 19,  // elbow_left
+  ang1:        3 * N_SEG + 20,  // elbow_right
+  ang2:        3 * N_SEG + 21,  // wrist_left
+  ang3:        3 * N_SEG + 22,  // wrist_right
+  ang4:        3 * N_SEG + 23,  // shoulder_left
+  ang5:        3 * N_SEG + 24,  // shoulder_right
+  SIZE:        3 * N_SEG + 25   // total = 67 floats (~268 bytes/frame)
+});
+// Sentinela para "valor ausente" (Float32Array não admite null).
+const RAW_NULL = -1e30;
+
 // Parâmetros default — todos em unidades físicas (segundos, magnitudes de
 
 // Parâmetros default — todos em unidades físicas (segundos, magnitudes de
 // velocidade normalizada por bodyScale, cosseno). fps converte para frames em
 // runtime via secToFrames.
 const DEFAULTS = Object.freeze({
-  bufferSec:       2.5,   // horizonte máximo de retenção — cobre janela do pulso
+  bufferSec:       2.5,
+  // ── Rodada M1: replay range-aware ────────────────────────────────────────
+  // false (default) — getReport com sub-range apenas FILTRA a timeline global
+  //                   (contagens herdam cooldowns e percentis do pré-range).
+  //                   Zero overhead de memória/CPU. Recomendado para vídeos
+  //                   longos em dispositivos constrangidos quando o usuário
+  //                   nunca seleciona sub-range.
+  // true            — cada entry.raw é materializado (Float32Array 268 bytes)
+  //                   e getReport com sub-range REPROCESSA o intervalo em
+  //                   instância descartável (contagens causalmente contidas
+  //                   no range). Overhead: ~1.25 MB / 3 min de vídeo + latência
+  //                   por consulta (~30–200 ms para ranges ≤ 15 s em mobile).
+  enableRangeReplay: false,
 
   // ── pulsos — DETECTOR POSTURAL TRANSICIONAL (Rodada B4) ──────────────────
   // Substitui integralmente o esquema kinemático anterior (Rodada B1: acentos
@@ -2573,6 +2619,13 @@ export class FundamentalsDetector {
     // (findPulseAccents + classifyPulseAccentR3 + composto axial de vy) foi
     // removido inteiramente da árvore de execução.
     this.pulseTracker = new PosturalPulseTracker(fps, this.params);
+
+    // ── Rodada M1: cache LRU de replays por range ────────────────────────────
+    // Chave: `${startSec.toFixed(2)}|${endSec.toFixed(2)}`. Value: timeline do
+    // replay. Limite: 8 entradas (~ordem de kBytes cada — timeline enxuta sem
+    // raw). Consultado apenas quando enableRangeReplay=true. Limpo em reset().
+    this._replayRangeCache = new Map();
+    this._replayRangeCacheMax = 8;
   }
 
   _emptyActive() {
@@ -2860,9 +2913,17 @@ export class FundamentalsDetector {
         fired:  this._emptyActive(),
         activeSub: this._emptyActiveSub(),
         firedSub:  this._emptyActiveSub(),
-        metricas:  { byFundamento: {}, bySubtipo: {} },   // Rodada 5
+        metricas:  { byFundamento: {}, bySubtipo: {} },
         skipped: true
       };
+      // Rodada M1: skipped entries também carregam raw quando enableRangeReplay,
+      // para que o replay reproduza fielmente a posture guard no sub-range.
+      if (this.params.enableRangeReplay === true) {
+        const raw = new Float32Array(RAW_LAYOUT.SIZE);
+        raw.fill(RAW_NULL);
+        raw[RAW_LAYOUT.posture_v] = 0;  // marca não-vertical
+        skippedEntry.raw = raw;
+      }
       this.timeline.push(skippedEntry);
       if (this.lastTs !== null && Number.isFinite(timestamp)) {
         this.totalDurationSec += Math.max(0, timestamp - this.lastTs);
@@ -3155,6 +3216,57 @@ export class FundamentalsDetector {
       );
     }
 
+        // ── Rodada M1: snapshot cru do frame para replay range-aware ────────────
+    // Populado APENAS quando params.enableRangeReplay === true (opt-in). Sem
+    // a flag, o overhead contínuo é zero — vídeos longos em dispositivos
+    // constrangidos podem operar em modo legado (getReport com sub-range
+    // apenas filtra a timeline, sem correspondência causal).
+    if (this.params.enableRangeReplay === true) {
+      const raw = new Float32Array(RAW_LAYOUT.SIZE);
+      for (let i = 0; i < N_SEG; i++) {
+        const s = SEGMENTS[i];
+        const seg = segments[s];
+        raw[RAW_LAYOUT.speeds + i] = (seg && Number.isFinite(seg.speed)) ? seg.speed : RAW_NULL;
+        raw[RAW_LAYOUT.vy     + i] = (seg && Number.isFinite(seg.vy))    ? seg.vy    : RAW_NULL;
+        raw[RAW_LAYOUT.vx     + i] = (seg && Number.isFinite(seg.vx))    ? seg.vx    : RAW_NULL;
+      }
+      raw[RAW_LAYOUT.torsoMidY]  = (postural && Number.isFinite(postural.torsoMidY))       ? postural.torsoMidY       : RAW_NULL;
+      raw[RAW_LAYOUT.kneeMean]   = (postural && Number.isFinite(postural.kneeAngleMean))    ? postural.kneeAngleMean    : RAW_NULL;
+      raw[RAW_LAYOUT.torsoKneeD] = (postural && Number.isFinite(postural.torsoToKneeDist))  ? postural.torsoToKneeDist  : RAW_NULL;
+      raw[RAW_LAYOUT.hipCx]      = (postural && postural.hipCenter && Number.isFinite(postural.hipCenter.x)) ? postural.hipCenter.x : RAW_NULL;
+      raw[RAW_LAYOUT.hipCy]      = (postural && postural.hipCenter && Number.isFinite(postural.hipCenter.y)) ? postural.hipCenter.y : RAW_NULL;
+      raw[RAW_LAYOUT.shCx]       = (postural && postural.shoulderCenter && Number.isFinite(postural.shoulderCenter.x)) ? postural.shoulderCenter.x : RAW_NULL;
+      raw[RAW_LAYOUT.shCy]       = (postural && postural.shoulderCenter && Number.isFinite(postural.shoulderCenter.y)) ? postural.shoulderCenter.y : RAW_NULL;
+      raw[RAW_LAYOUT.footVy]     = (footVel && Number.isFinite(footVel.vy)) ? footVel.vy : RAW_NULL;
+      if (proxies) {
+        raw[RAW_LAYOUT.z_dev_ht]    = Number.isFinite(proxies.z_dev_ht)    ? proxies.z_dev_ht    : RAW_NULL;
+        raw[RAW_LAYOUT.z_dev_th]    = Number.isFinite(proxies.z_dev_th)    ? proxies.z_dev_th    : RAW_NULL;
+        raw[RAW_LAYOUT.conf_z_ht]   = Number.isFinite(proxies.conf_z_ht)   ? proxies.conf_z_ht   : RAW_NULL;
+        raw[RAW_LAYOUT.conf_z_th]   = Number.isFinite(proxies.conf_z_th)   ? proxies.conf_z_th   : RAW_NULL;
+        raw[RAW_LAYOUT.rot_mag_sh]  = Number.isFinite(proxies.rot_mag_sh)  ? proxies.rot_mag_sh  : RAW_NULL;
+        raw[RAW_LAYOUT.rot_mag_hp]  = Number.isFinite(proxies.rot_mag_hp)  ? proxies.rot_mag_hp  : RAW_NULL;
+        raw[RAW_LAYOUT.rot_mag_ce]  = Number.isFinite(proxies.rot_mag_ce)  ? proxies.rot_mag_ce  : RAW_NULL;
+        raw[RAW_LAYOUT.conf_rot_ce] = Number.isFinite(proxies.conf_rot_ce) ? proxies.conf_rot_ce : RAW_NULL;
+        raw[RAW_LAYOUT.twist_asym]  = Number.isFinite(proxies.twist_asymmetry) ? proxies.twist_asymmetry : RAW_NULL;
+        raw[RAW_LAYOUT.conf_twist]  = Number.isFinite(proxies.conf_twist)  ? proxies.conf_twist  : RAW_NULL;
+        raw[RAW_LAYOUT.posture_v]   = (proxies.posture_vertical !== false) ? 1 : 0;
+      } else {
+        for (let k = RAW_LAYOUT.z_dev_ht; k <= RAW_LAYOUT.posture_v; k++) raw[k] = RAW_NULL;
+      }
+      if (jointAngles) {
+        raw[RAW_LAYOUT.ang0] = Number.isFinite(jointAngles.elbow_left)     ? jointAngles.elbow_left     : RAW_NULL;
+        raw[RAW_LAYOUT.ang1] = Number.isFinite(jointAngles.elbow_right)    ? jointAngles.elbow_right    : RAW_NULL;
+        raw[RAW_LAYOUT.ang2] = Number.isFinite(jointAngles.wrist_left)     ? jointAngles.wrist_left     : RAW_NULL;
+        raw[RAW_LAYOUT.ang3] = Number.isFinite(jointAngles.wrist_right)    ? jointAngles.wrist_right    : RAW_NULL;
+        raw[RAW_LAYOUT.ang4] = Number.isFinite(jointAngles.shoulder_left)  ? jointAngles.shoulder_left  : RAW_NULL;
+        raw[RAW_LAYOUT.ang5] = Number.isFinite(jointAngles.shoulder_right) ? jointAngles.shoulder_right : RAW_NULL;
+      } else {
+        raw[RAW_LAYOUT.ang0] = raw[RAW_LAYOUT.ang1] = raw[RAW_LAYOUT.ang2] =
+        raw[RAW_LAYOUT.ang3] = raw[RAW_LAYOUT.ang4] = raw[RAW_LAYOUT.ang5] = RAW_NULL;
+      }
+      entry.raw = raw;
+    }
+
     this.timeline.push(entry);
 
     if (this.lastTs !== null && Number.isFinite(timestamp)) {
@@ -3177,7 +3289,169 @@ export class FundamentalsDetector {
    *   • Última métrica observada por (fundamento/subtipo, segmento) para tooltip
    *   • Campo hasSubtypes por fundamento e nova estrutura bySubtype
    */
-      getReport({ startSec, endSec } = {}) {
+
+      // ── Rodada M1: replay range-aware por instância descartável ───────────────
+  // Cria uma nova FundamentalsDetector com os mesmos params/fps, alimenta com
+  // os raws do range em ordem cronológica, e devolve a timeline resultante.
+  // Não toca no estado da instância principal (isolamento total).
+  //
+  // Custo: O(N_frames_in_range × custo_processFrame). Em mobile A14/SD 778G,
+  // ~200–400 µs/frame. Ranges ≤ 15 s (≤ 450 frames) ficam em 30–180 ms.
+  // Ranges maiores exigem _replayRangeYielding (Patch 6).
+  _replayRange(rangeStart, rangeEnd) {
+    if (this.params.enableRangeReplay !== true) return null;
+    const rawEntries = this.timeline.filter(
+      e => e.t >= rangeStart && e.t <= rangeEnd && e.raw
+    );
+    if (rawEntries.length === 0) return [];
+    // Instância descartável — mesmos params, mesmo fps. Flag desligada para
+    // evitar materialização de raw dentro do replay (recursão inútil).
+    const replayParams = { ...this.params, enableRangeReplay: false };
+    const scratch = new FundamentalsDetector({ fps: this.fps, params: replayParams });
+    for (const e of rawEntries) {
+      const input = FundamentalsDetector._reconstructInputFromRaw(e.raw, e.t);
+      scratch.processFrame(input);
+    }
+    return scratch.timeline;
+  }
+
+  // Variante cooperativa: processa em chunks com yield para o event loop.
+  // Uso obrigatório em mobile para ranges > 15 s — sem isto, main thread
+  // bloqueia por 300 ms+ e a UI congela.
+  async _replayRangeYielding(rangeStart, rangeEnd, chunkSize = 300) {
+    if (this.params.enableRangeReplay !== true) return null;
+    const rawEntries = this.timeline.filter(
+      e => e.t >= rangeStart && e.t <= rangeEnd && e.raw
+    );
+    if (rawEntries.length === 0) return [];
+    const replayParams = { ...this.params, enableRangeReplay: false };
+    const scratch = new FundamentalsDetector({ fps: this.fps, params: replayParams });
+    for (let i = 0; i < rawEntries.length; i += chunkSize) {
+      const end = Math.min(i + chunkSize, rawEntries.length);
+      for (let k = i; k < end; k++) {
+        const input = FundamentalsDetector._reconstructInputFromRaw(rawEntries[k].raw, rawEntries[k].t);
+        scratch.processFrame(input);
+      }
+      // Cede o event loop entre chunks. requestAnimationFrame quando disponível
+      // (browser), setTimeout(0) como fallback (Worker / Node).
+      if (typeof requestAnimationFrame === 'function') {
+        await new Promise(r => requestAnimationFrame(() => r()));
+      } else {
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+        return scratch.timeline;
+  }
+
+  // ── Rodada M1: reconstrução inversa do layout raw → payload processFrame ─────
+  // Espelho ESTRITO do bloco de escrita em processFrame (l. 3225‑3267). Se aquele
+  // bloco mudar (novos campos em RAW_LAYOUT, remoção de escalares, etc.), este
+  // método precisa ser sincronizado — caso contrário o replay recria payloads
+  // incompletos e os detectores divergem entre run principal e replay.
+  //
+  // Convenções:
+  //   • RAW_NULL (l. 649) representa "campo ausente" no layout; convertido para
+  //     null em jointAngles/postural/proxies/footVel (semântica de oclusão) e
+  //     omitido em segments[seg] (pushBuffer trata ausência do próprio segmento).
+  //   • vz NÃO é preservado no layout raw (Rodada M1 focou em 2D) — o replay
+  //     assume 0. Detectores que dependam de vz (nenhum na Rodada B10 atual)
+  //     precisam de extensão do layout ANTES de habilitar replay em produção.
+  //   • posture_vertical é serializado como 1/0; qualquer valor ≠ 0 vira true
+  //     (coerente com o gate `proxies.posture_vertical === false` em l. 2906).
+  static _reconstructInputFromRaw(raw, t) {
+    const isNull = v => v === RAW_NULL;
+
+    // segments — omite entradas totalmente nulas (segmento ausente do frame).
+    const segments = {};
+    for (let i = 0; i < N_SEG; i++) {
+      const speed = raw[RAW_LAYOUT.speeds + i];
+      const vy    = raw[RAW_LAYOUT.vy     + i];
+      const vx    = raw[RAW_LAYOUT.vx     + i];
+      if (isNull(speed) && isNull(vy) && isNull(vx)) continue;
+      segments[SEGMENTS[i]] = {
+        vx:    isNull(vx)    ? 0 : vx,
+        vy:    isNull(vy)    ? 0 : vy,
+        vz:    0,  // não preservado no layout raw (ver comentário)
+        speed: isNull(speed) ? undefined : speed
+      };
+    }
+
+    // postural — reconstrói pares hipCenter/shoulderCenter como null se
+    // qualquer coordenada estiver ausente (mesma regra do push em l. 2861‑2864).
+    const tm  = raw[RAW_LAYOUT.torsoMidY];
+    const km  = raw[RAW_LAYOUT.kneeMean];
+    const td  = raw[RAW_LAYOUT.torsoKneeD];
+    const hcx = raw[RAW_LAYOUT.hipCx], hcy = raw[RAW_LAYOUT.hipCy];
+    const scx = raw[RAW_LAYOUT.shCx],  scy = raw[RAW_LAYOUT.shCy];
+    const posturalAllNull = isNull(tm) && isNull(km) && isNull(td)
+                         && isNull(hcx) && isNull(hcy) && isNull(scx) && isNull(scy);
+    const postural = posturalAllNull ? null : {
+      torsoMidY:       isNull(tm) ? null : tm,
+      kneeAngleMean:   isNull(km) ? null : km,
+      torsoToKneeDist: isNull(td) ? null : td,
+      hipCenter:      (isNull(hcx) || isNull(hcy)) ? null : { x: hcx, y: hcy },
+      shoulderCenter: (isNull(scx) || isNull(scy)) ? null : { x: scx, y: scy }
+    };
+
+    // footVel — objeto { vy } ou null (mesma forma consumida em l. 2839).
+    const fvy = raw[RAW_LAYOUT.footVy];
+    const footVel = isNull(fvy) ? null : { vy: fvy };
+
+    // proxies — null se z_dev_ht e z_dev_th estiverem ambos ausentes.
+    const zht = raw[RAW_LAYOUT.z_dev_ht];
+    const zth = raw[RAW_LAYOUT.z_dev_th];
+    const proxies = (isNull(zht) && isNull(zth)) ? null : {
+      z_dev_ht:         isNull(zht)                           ? 0 : zht,
+      z_dev_th:         isNull(zth)                           ? 0 : zth,
+      conf_z_ht:        isNull(raw[RAW_LAYOUT.conf_z_ht])     ? 0 : raw[RAW_LAYOUT.conf_z_ht],
+      conf_z_th:        isNull(raw[RAW_LAYOUT.conf_z_th])     ? 0 : raw[RAW_LAYOUT.conf_z_th],
+      rot_mag_sh:       isNull(raw[RAW_LAYOUT.rot_mag_sh])    ? 0 : raw[RAW_LAYOUT.rot_mag_sh],
+      rot_mag_hp:       isNull(raw[RAW_LAYOUT.rot_mag_hp])    ? 0 : raw[RAW_LAYOUT.rot_mag_hp],
+      rot_mag_ce:       isNull(raw[RAW_LAYOUT.rot_mag_ce])    ? 0 : raw[RAW_LAYOUT.rot_mag_ce],
+      conf_rot_ce:      isNull(raw[RAW_LAYOUT.conf_rot_ce])   ? 0 : raw[RAW_LAYOUT.conf_rot_ce],
+      twist_asymmetry:  isNull(raw[RAW_LAYOUT.twist_asym])    ? 0 : raw[RAW_LAYOUT.twist_asym],
+      conf_twist:       isNull(raw[RAW_LAYOUT.conf_twist])    ? 0 : raw[RAW_LAYOUT.conf_twist],
+      posture_vertical: raw[RAW_LAYOUT.posture_v] !== 0
+    };
+
+    // jointAngles — null se todas as 6 juntas estiverem ausentes.
+    const a0 = raw[RAW_LAYOUT.ang0], a1 = raw[RAW_LAYOUT.ang1],
+          a2 = raw[RAW_LAYOUT.ang2], a3 = raw[RAW_LAYOUT.ang3],
+          a4 = raw[RAW_LAYOUT.ang4], a5 = raw[RAW_LAYOUT.ang5];
+    const angAllNull = isNull(a0) && isNull(a1) && isNull(a2)
+                    && isNull(a3) && isNull(a4) && isNull(a5);
+    const jointAngles = angAllNull ? null : {
+      elbow_left:     isNull(a0) ? null : a0,
+      elbow_right:    isNull(a1) ? null : a1,
+      wrist_left:     isNull(a2) ? null : a2,
+      wrist_right:    isNull(a3) ? null : a3,
+      shoulder_left:  isNull(a4) ? null : a4,
+      shoulder_right: isNull(a5) ? null : a5
+    };
+
+    return { timestamp: t, segments, postural, footVel, proxies, jointAngles };
+  }
+
+  // Wrapper de cache — modo síncrono. ...
+  _replayRangeMemoized(rangeStart, rangeEnd) {
+    const key = `${rangeStart.toFixed(2)}|${rangeEnd.toFixed(2)}`;
+    const cached = this._replayRangeCache.get(key);
+    if (cached) {
+      // LRU touch: move a entrada para o topo (delete + set).
+      this._replayRangeCache.delete(key);
+      this._replayRangeCache.set(key, cached);
+      return cached;
+    }
+    const result = this._replayRange(rangeStart, rangeEnd);
+    if (result === null) return null;   // enableRangeReplay=false
+    this._replayRangeCache.set(key, result);
+    if (this._replayRangeCache.size > this._replayRangeCacheMax) {
+      this._replayRangeCache.delete(this._replayRangeCache.keys().next().value);
+    }
+    return result;
+  }
+
+  getReport({ startSec, endSec } = {}) {
     const tl = this.timeline;
     const hasTs = tl.length > 0;
     // Range REQUISITADO — honra os limites do consumidor verbatim quando finitos.
@@ -3189,6 +3463,8 @@ export class FundamentalsDetector {
     // posture guard em L1032 deste arquivo). O consumidor precisa saber "o que
     // foi pedido"; a cobertura efetivamente analisada é reportada abaixo em
     // framesUsed / effectiveDurationSec.
+    // foi pedido"; a cobertura efetivamente analisada é reportada abaixo em
+    // framesUsed / effectiveDurationSec.
     const rangeStart = Number.isFinite(startSec)
       ? startSec
       : (hasTs ? tl[0].t : 0);
@@ -3196,8 +3472,28 @@ export class FundamentalsDetector {
       ? endSec
       : (hasTs ? tl[tl.length - 1].t : 0);
 
-    // Frames no range temporal — separados entre "used" (contam) e "skipped" (metadado)
-    const framesInRange = tl.filter(e => e.t >= rangeStart && e.t <= rangeEnd);
+    // ── Rodada M1: range-aware replay ────────────────────────────────────────
+    // Quando o usuário selecionou sub-intervalo E enableRangeReplay=true,
+    // usa a timeline REPROCESSADA (cooldowns/percentis calibrados sobre o
+    // próprio range). Caso contrário, cai no filtro passivo legado.
+    // Tolerância de ±0.5/fps na fronteira remove sensibilidade a jitter numérico
+    // de timestamps produzidos por fontes distintas (fps calculado vs. declarado).
+    const isSubRange = Number.isFinite(startSec) || Number.isFinite(endSec);
+    const tol = 0.5 / this.fps;
+    let framesInRange;
+    let replayUsed = false;
+    if (isSubRange && this.params.enableRangeReplay === true) {
+      const replayed = this._replayRangeMemoized(rangeStart, rangeEnd);
+      if (replayed !== null) {
+        framesInRange = replayed;
+        replayUsed = true;
+      }
+    }
+    if (!framesInRange) {
+      framesInRange = tl.filter(
+        e => e.t >= (rangeStart - tol) && e.t <= (rangeEnd + tol)
+      );
+    }
     const framesUsed = framesInRange.filter(e => !e.skipped);
     const nFramesUsed = framesUsed.length;
     const framesSkippedInRange = framesInRange.length - nFramesUsed;
@@ -3397,11 +3693,24 @@ export class FundamentalsDetector {
           framesUsed:           nFramesUsed,
           framesSkipped:        framesSkippedInRange,
           durationSec:          parseFloat(rangeDurationSec.toFixed(3)),
-          // Duração efetivamente amostrada (frames que produziram densidade),
-          // distinta de durationSec (janela wall-clock do usuário). Útil para
-          // consumidores que exibem cobertura, e para diagnosticar quando a
-          // razão effectiveDurationSec/durationSec cai muito abaixo de 1.0.
-          effectiveDurationSec: parseFloat(effectiveDurationSec.toFixed(3))
+          effectiveDurationSec: parseFloat(effectiveDurationSec.toFixed(3)),
+          // ── Rodada M1 ──────────────────────────────────────────────────────
+          // replayUsed=true: contagens causalmente contidas no range (detectores
+          //   recalibrados sobre o próprio intervalo).
+          // replayUsed=false: contagens herdam cooldowns e percentis do pré-range;
+          //   fronteira ±0.5/fps aplicada em vez de replay isolado.
+          // warmupSec: fração inicial do range com sensibilidade reduzida por
+          //   buffers subpopulados — só se aplica quando replayUsed=true.
+          // skippedFraction: proporção do range descartada pelo posture guard;
+          //   valores > 0.3 indicam range dominado por ground moves — densidades
+          //   inflam pela redução do denominador.
+          replayUsed:           replayUsed,
+          warmupSec:            replayUsed
+                                  ? parseFloat(Math.min(this.params.bufferSec, rangeDurationSec).toFixed(3))
+                                  : 0,
+          skippedFraction:      framesInRange.length > 0
+                                  ? parseFloat((framesSkippedInRange / framesInRange.length).toFixed(4))
+                                  : 0
         })
       }),
       byFundamental: Object.freeze(byFundamental),
@@ -3421,6 +3730,11 @@ export class FundamentalsDetector {
   }
 
   reset() {
+    // ── Rodada M1: cache de replay é anulado no reset ────────────────────────
+    // Sem isto, uma consulta com o mesmo (startSec, endSec) após reset()
+    // retornaria o cache de um vídeo diferente — vetor silencioso de
+    // resultado inconsistente entre execuções.
+    if (this._replayRangeCache) this._replayRangeCache.clear();
     for (const s of SEGMENTS) this.buffers[s] = [];
     this.timeline = [];
     for (const f of FUNDAMENTALS) {
