@@ -983,7 +983,7 @@
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (u) {
             //if (!u || !u.email) { location.href = '/entrar/'; return; }
-            //if (!u || !u.email) { location.href = 'https://blog.updance.workers.dev/entrar/'; return; }
+            if (!u || !u.email) { location.href = 'https://blog.updance.workers.dev/entrar/'; return; }
 
             var types = (Array.isArray(u.types) && u.types.length)
                 ? u.types
@@ -1004,7 +1004,7 @@
         btnSair.addEventListener('click', function () {
             fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
                 .catch(function () {})
-                //.finally(function () { location.href = '/'; });
+                .finally(function () { location.href = '/'; });
         });
     }
 }());
