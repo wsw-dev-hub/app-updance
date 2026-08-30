@@ -1132,7 +1132,20 @@ function detectLinear(
   //   global.fundamentalsDetector — a instância viva, para o consumidor
   //                                  emitir getReport({startSec, endSec})
   //                                  sob demanda em sub-recortes.
-  const fundamentalsDetector = new FundamentalsDetector({ fps });
+  // enableRangeReplay: true — garante que getReport({startSec, endSec})
+  // REPROCESSA o intervalo em uma instância descartável, com cooldowns e
+  // percentis P10/P90 calibrados sobre o próprio sub-range. Sem esta flag,
+  // o filtro passivo (fundamentalsDetector.js L3492-3496) apenas filtra a
+  // timeline global; a contagem de events herda cooldowns pré-range e pode
+  // subcontabilizar disparos próximos à borda inicial do trecho selecionado.
+  // Custo (documentado em fundamentalsDetector.js L666-668): +1,25 MB por
+  // 3 min de vídeo (snapshots crus na timeline) e 30–200 ms de latência
+  // por consulta a sub-ranges ≤ 15 s em mobile A14/SD 778G. Aceito pois a
+  // semântica "recorrência real do trecho" é o contrato firme do gráfico.
+  const fundamentalsDetector = new FundamentalsDetector({
+    fps,
+    enableRangeReplay: true
+  });
 
   // INSERIR APÓS:
   // ─── LIMIARES DE SUBTIPO DE PAUSA ──────────────────────────────────────────

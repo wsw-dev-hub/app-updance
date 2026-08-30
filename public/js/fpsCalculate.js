@@ -4,9 +4,9 @@ import { renderExplosionChart, renderEffortDoughnut, renderOverlapChart, renderE
          renderPostureEventChart/*, renderIntensityChart */, renderOscillationChart, renderFundamentalsChart } from './explosionChart.js';
 import { mountEffortFeedback } from './effortFeedback.js';   // ← NOVO         
 import { mountExplosionFeedback } from './explosionFeedback.js';   // ← feedback por segmento (par do renderExplosionChart) 
-// FundamentalsDetector NÃO é importado aqui: a instância vive em
-// explosionCalculator.js e é acessível via explosionData.global.fundamentalsDetector
-// quando algum consumidor deste arquivo precisar emitir getReport() sob demanda.        
+import { mountFundamentalsFeedback } from './fundamentalsFeedback.js';   // ← NOVO (N2) feedback textual + notas dos fundamentos
+// scoreReport importado dentro de fundamentalsFeedback.js — mounter é a única
+// superfície pública consumida por fpsCalculate.js (paridade com effortFeedback).       
 
 // ── OBJETIVO ALMEJADO da coreografia ────────────────────────────────────────
 // Fonte de verdade migrou para o <select id="choreoProfileSelect">: o `value`
@@ -841,13 +841,24 @@ async function processVideo() {
   mountEffortFeedback('effortFeedback', explosionData, resolvePerfilFeedback(objetivoAlvo));
   // ── NOVO: feedback por segmento (mesma fonte do explosionChart) ──
   mountExplosionFeedback('explosionFeedback', explosionData, resolvePerfilFeedback(objetivoAlvo));
-  // Fundamentos por densidade de presença no trecho — consome
-  // global.fundamentalsReport (produzido em explosionCalculator.js via
-  // FundamentalsDetector.getReport()). Sub-ranges dentro do trecho já
+  // Fundamentos por RECORRÊNCIA (contagem de eventos discretos) no trecho
+  // selecionado pelo usuário. Consome global.fundamentalsReport (produzido
+  // em explosionCalculator.js via FundamentalsDetector.getReport({startSec,
+  // endSec}) com os marcadores pós-snap analysisOffsetTime/analysisRangeEndTime).
+  // Cada evento é um disparo discreto do detector, filtrado por cooldown por
+  // fundamento e por EXCLUDE_BY_FUND[f]; invariante events[f].total ===
+  // Σ eventsBySegment[s]. Sub-ranges arbitrários dentro do trecho já
   // processado podem ser plotados chamando renderFundamentalsChart passando
   // explosionData.global.fundamentalsDetector.getReport({startSec, endSec})
-  // no lugar de explosionData.
-  renderFundamentalsChart(explosionData, 'fundamentalsChart', 'density');
+  // no lugar de explosionData — preservando a métrica 'events'.
+  renderFundamentalsChart(explosionData, 'fundamentalsChart', 'metrics');
+    // ── NOVO (N2): notas + feedback textual dos fundamentos ─────────────────
+  // Consome a MESMA fonte do renderFundamentalsChart acima
+  // (explosionData.global.fundamentalsReport) para garantir que chart e nota
+  // reflitam um único ground truth. Ao trocar sub-range no futuro (decisão 5),
+  // ambos devem receber o report recomputado — o mounter aceita opcionalmente
+  // um report explícito via params.report (ver mountFundamentalsFeedback).
+  mountFundamentalsFeedback('fundamentalsFeedback', explosionData);
   // Depois dos outros renders:
   renderOscillationChart(explosionData, 'oscillationChart');
   // Gráfico de Intensidade de Movimentos 

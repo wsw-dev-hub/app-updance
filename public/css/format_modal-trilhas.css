@@ -6,7 +6,8 @@
            nenhuma regra vaza para outros modais da plataforma.
         ============================================================ */
         #explosionFeedbackModal,
-        #effortFeedbackModal {
+        #effortFeedbackModal,
+        #fundamentalsFeedbackModal {
             /* CROMÁTICA — assinatura "Apps/Destaques", a mesma que index.html
                usa em h1.page-heading::after, .chart-section h3::before e
                .level-tag strong. A folha usava --udx-grad-trilhas (1ª aba do
@@ -58,7 +59,8 @@
 
         /* ───────── Casca ───────── */
         #explosionFeedbackModal .modal-content,
-        #effortFeedbackModal .modal-content {
+        #effortFeedbackModal .modal-content,
+        #fundamentalsFeedbackModal .modal-content {
             background: var(--modal-surface);
             border: 1px solid var(--modal-border);
             border-radius: var(--udx-radius-lg);
@@ -74,7 +76,8 @@
            Fio superior com o degradê das trilhas (mesma leitura da barra
            lateral de .chart-section h3, mas na cromática trilhas). */
         #explosionFeedbackModal .modal-header,
-        #effortFeedbackModal .modal-header {
+        #effortFeedbackModal .modal-header,
+        #fundamentalsFeedbackModal .modal-header {
             position: relative;
             border-bottom: 1px solid var(--modal-chip-brd);
             padding: 1.25rem 1.75rem;
@@ -88,7 +91,8 @@
            indigo amplificado), que é "o ponto de maior peso visual da página".
            O modal é a continuação daquele título, não um objeto de outra linha. */
         #explosionFeedbackModal .modal-header::after,
-        #effortFeedbackModal .modal-header::after {
+        #effortFeedbackModal .modal-header::after,
+        #fundamentalsFeedbackModal .modal-header::after {
             content: "";
             position: absolute;
             left: 0;
@@ -99,7 +103,8 @@
             box-shadow: 0 0 22px var(--modal-glow-strong);
         }
         #explosionFeedbackModal .modal-title,
-        #effortFeedbackModal .modal-title {
+        #effortFeedbackModal .modal-title,
+        #fundamentalsFeedbackModal .modal-title {
             color: var(--modal-ink);
             font-family: var(--udx-font);
             font-size: 1.05rem;
@@ -111,7 +116,8 @@
             margin: 0;
         }
         #explosionFeedbackModal .modal-title .mdi,
-        #effortFeedbackModal .modal-title .mdi {
+        #effortFeedbackModal .modal-title .mdi,
+        #fundamentalsFeedbackModal .modal-title .mdi {
             color: var(--modal-accent);
             font-size: 1.35rem;
             line-height: 1;
@@ -120,18 +126,21 @@
         /* .btn-close do Bootstrap é um SVG em background-image: `color` não
            tem efeito. Usa-se o filtro nativo do tema + opacidade/rotação. */
         #explosionFeedbackModal .btn-close,
-        #effortFeedbackModal .btn-close {
+        #effortFeedbackModal .btn-close,
+        #fundamentalsFeedbackModal .btn-close {
             filter: var(--bs-btn-close-filter, none);
             opacity: 0.65;
             transition: opacity 220ms ease, transform 220ms ease;
         }
         #explosionFeedbackModal .btn-close:hover,
-        #effortFeedbackModal .btn-close:hover {
+        #effortFeedbackModal .btn-close:hover,
+        #fundamentalsFeedbackModal .btn-close:hover {
             opacity: 1;
             transform: rotate(90deg);
         }
         #explosionFeedbackModal .btn-close:focus-visible,
-        #effortFeedbackModal .btn-close:focus-visible {
+        #effortFeedbackModal .btn-close:focus-visible,
+        #fundamentalsFeedbackModal .btn-close:focus-visible {
             box-shadow: 0 0 0 0.2rem rgba(250, 51, 161, 0.35);
         }
 
@@ -139,7 +148,8 @@
            SEM max-height: .modal-dialog-scrollable já calcula o limite a
            partir da altura do diálogo. Fixar 65vh duplicava a restrição. */
         #explosionFeedbackModal .modal-body,
-        #effortFeedbackModal .modal-body {
+        #effortFeedbackModal .modal-body,
+        #fundamentalsFeedbackModal .modal-body {
             padding: 1.5rem 1.75rem;
             background: var(--modal-rail);
             color: var(--modal-ink);
@@ -162,22 +172,26 @@
             overscroll-behavior: contain;
         }
         #explosionFeedbackModal .modal-body::-webkit-scrollbar,
-        #effortFeedbackModal .modal-body::-webkit-scrollbar { width: 6px; }
+        #effortFeedbackModal .modal-body::-webkit-scrollbar,
+        #fundamentalsFeedbackModal .modal-body::-webkit-scrollbar { width: 6px; }
         #explosionFeedbackModal .modal-body::-webkit-scrollbar-thumb,
-        #effortFeedbackModal .modal-body::-webkit-scrollbar-thumb {
+        #effortFeedbackModal .modal-body::-webkit-scrollbar-thumb,
+        #fundamentalsFeedbackModal .modal-body::-webkit-scrollbar-thumb {
             background-image: var(--modal-gradient);
             border-radius: 3px;
         }
 
         /* ───────── Rodapé ───────── */
         #explosionFeedbackModal .modal-footer,
-        #effortFeedbackModal .modal-footer {
+        #effortFeedbackModal .modal-footer,
+        #fundamentalsFeedbackModal .modal-footer {
             border-top: 1px solid var(--modal-border);
             padding: 1rem 1.75rem;
             background: rgba(2, 2, 26, 0.85);
         }
         #explosionFeedbackModal .modal-footer .btn-secondary,
-        #effortFeedbackModal .modal-footer .btn-secondary {
+        #effortFeedbackModal .modal-footer .btn-secondary,
+        #fundamentalsFeedbackModal .modal-footer .btn-secondary {
             background-image: var(--modal-gradient);
             background-color: var(--modal-accent-deep);
             border: 1px solid var(--modal-chip-brd);
@@ -188,7 +202,8 @@
             transition: box-shadow 280ms ease, transform 280ms ease, filter 280ms ease;
         }
         #explosionFeedbackModal .modal-footer .btn-secondary:hover,
-        #effortFeedbackModal .modal-footer .btn-secondary:hover {
+        #effortFeedbackModal .modal-footer .btn-secondary:hover,
+        #fundamentalsFeedbackModal .modal-footer .btn-secondary:hover {
             filter: brightness(1.08);
             transform: translateY(-1px);
             box-shadow: 0 8px 24px rgba(214, 1, 38, 0.42);
@@ -200,8 +215,9 @@
            Cada bloco replica .trail-card: superfície, borda, raio, gap,
            overlay de degradê no hover e chip de ícone.
         ============================================================ */
+        #explosionFeedbackModalBody,
         #effortFeedbackModalBody,
-        #effortFeedbackModalBody {
+        #fundamentalsFeedbackModalBody {
             font-family: var(--udx-font);
             color: var(--modal-ink);
             font-size: 0.92rem;
@@ -596,7 +612,8 @@
            .modal-body, .modal-footer e o botão do rodapé permaneciam
            escuros, criando faixas pretas dentro de um modal branco. */
         :root[data-bs-theme="light"] #explosionFeedbackModal,
-        :root[data-bs-theme="light"] #effortFeedbackModal {
+        :root[data-bs-theme="light"] #effortFeedbackModal,
+        :root[data-bs-theme="light"] #fundamentalsFeedbackModal {
             --modal-surface:   #ffffff;
             --modal-rail:      #ffffff;
             --modal-border:    rgba(64, 1, 36, 0.12);
@@ -615,18 +632,21 @@
             --modal-chip-bg:    rgba(250, 51, 161, 0.10);
         }
         :root[data-bs-theme="light"] #explosionFeedbackModal .modal-content,
-        :root[data-bs-theme="light"] #effortFeedbackModal .modal-content {
+        :root[data-bs-theme="light"] #effortFeedbackModal .modal-content,
+        :root[data-bs-theme="light"] #fundamentalsFeedbackModal .modal-content {
             border-color: rgba(191, 4, 73, 0.25);
             box-shadow: 0 20px 60px rgba(64, 1, 36, 0.18);
         }
         :root[data-bs-theme="light"] #explosionFeedbackModal .modal-header,
-        :root[data-bs-theme="light"] #effortFeedbackModal .modal-header {
+        :root[data-bs-theme="light"] #effortFeedbackModal .modal-header,
+        :root[data-bs-theme="light"] #fundamentalsFeedbackModal .modal-header {
             background: linear-gradient(135deg,
                 rgba(191, 4, 73, 0.10) 0%,
                 rgba(111, 66, 193, 0.10) 100%);
         }
         :root[data-bs-theme="light"] #explosionFeedbackModal .modal-footer,
-        :root[data-bs-theme="light"] #effortFeedbackModal .modal-footer {
+        :root[data-bs-theme="light"] #effortFeedbackModal .modal-footer,
+        :root[data-bs-theme="light"] #fundamentalsFeedbackModal .modal-footer {
             background: rgba(87, 8, 166, 0.04);
         }
         :root[data-bs-theme="light"] .udx-report__block:hover::after { opacity: 0.06; }
@@ -635,8 +655,10 @@
         @media (prefers-reduced-motion: reduce) {
             #explosionFeedbackModal .btn-close,
             #effortFeedbackModal .btn-close,
+            #fundamentalsFeedbackModal .btn-close,
             #explosionFeedbackModal .modal-footer .btn-secondary,
             #effortFeedbackModal .modal-footer .btn-secondary,
+            #fundamentalsFeedbackModal .modal-footer .btn-secondary,
             .udx-report__block,
             .udx-report__block::after,
             .udx-mode-switch__btn,
@@ -648,17 +670,22 @@
         /* ───────── Responsivo ───────── */
         @media (max-width: 575.98px) {
             #explosionFeedbackModal,
-            #effortFeedbackModal {
+            #effortFeedbackModal,
+            #fundamentalsFeedbackModal {
                 --modal-pad: 16px 14px;
                 --modal-gap: 10px;
             }
             #explosionFeedbackModal .modal-header,
             #effortFeedbackModal .modal-header,
+            #fundamentalsFeedbackModal .modal-header,
             #explosionFeedbackModal .modal-body,
             #effortFeedbackModal .modal-body,
+            #fundamentalsFeedbackModal .modal-body,
             #explosionFeedbackModal .modal-footer,
-            #effortFeedbackModal .modal-footer { padding-left: 1rem; padding-right: 1rem; }
+            #effortFeedbackModal .modal-footer,
+            #fundamentalsFeedbackModal .modal-footer { padding-left: 1rem; padding-right: 1rem; }
             #explosionFeedbackModal .modal-title,
-            #effortFeedbackModal .modal-title { font-size: 0.95rem; }
+            #effortFeedbackModal .modal-title,
+            #fundamentalsFeedbackModal .modal-title { font-size: 0.95rem; }
             .udx-report__item { grid-template-columns: 1.15em 1fr; column-gap: 6px; }
         }

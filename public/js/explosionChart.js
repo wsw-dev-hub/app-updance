@@ -2744,8 +2744,8 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
                   case 'pulsos':
                     // Rodada B4 — bounces urbanos.
                     breakdown = derive([
-                      ['batida para baixo (peso desce)', secOf('pulso_aterrado')],
-                      ['batida para cima (peso sobe)',   secOf('pulso_suspenso')]
+                      ['pulso aterrado (para baixo)', secOf('pulso_aterrado')],
+                      ['pulso suspenso (para cima)',   secOf('pulso_suspenso')]
                     ]);
                     break;
 
@@ -2753,8 +2753,8 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
                     // Rodada B5 — subtipos por sinal da sagitta do arco do quadril.
                     // (Sincronização — antes o tooltip caía em bySegment.)
                     breakdown = derive([
-                      ['balanço para baixo (peso desce no meio)', secOf('balanco_aterrado')],
-                      ['balanço para cima (peso sobe no meio)',   secOf('balanco_suspenso')]
+                      ['balanço aterrado ( ∩ )', secOf('balanco_aterrado')],
+                      ['balanço suspenso ( ∪ )',   secOf('balanco_suspenso')]
                     ]);
                     break;
 
@@ -2766,41 +2766,58 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
                     ]);
                     break;
 
-                  case 'isolacoes':
-                    // Rodadas B6 → B10 — 30 subtipos agregados em 5 categorias
-                    // por decisão D-CHART-1.b (agregado por categoria).
+                    case 'isolacoes':
+                    // Rodadas B6 → B10 — 30 subtipos canônicos.
+                    // Granularidade da L1 (axiais) refinada: os 3 subtipos
+                    // emitidos por detectIsolationAxial (isol_cefalica /
+                    // isol_escapular / isol_pelvica) agora são reportados
+                    // individualmente, cada um com seu percentual próprio no
+                    // denominador comum (soma de todas as entries deste derive).
+                    // Semântica de cada rótulo (ver detectIsolationAxial
+                    // em fundamentalsDetector.js L2088-2130):
+                    //   • cabeça  — headSpd ≥ isoMinSpeed E torsoSpd < isolSpeedFloor
+                    //   • peito   — torsoSpd ≥ isoMinSpeed E hipsSpd  < isolSpeedFloor
+                    //   • quadril — hipsSpd  ≥ isoMinSpeed E torsoSpd < isolSpeedFloor
+                    // As demais 4 categorias (membros/hits/angulares/base)
+                    // permanecem agregadas conforme decisão D-CHART-1.b.
                     breakdown = derive([
-                      ['movimentos isolados de cabeça, peito ou quadril',
-                        sumOf(['isol_cefalica', 'isol_escapular', 'isol_pelvica'])],
-                      ['movimentos isolados de braços, mãos ou pernas',
-                        sumOf(['iso_shoulder_left', 'iso_shoulder_right',
-                               'iso_arm_left',      'iso_arm_right',
-                               'iso_hand_left',     'iso_hand_right',
-                               'iso_leg_left',      'iso_leg_right'])],
+                      ['movimento isolado da cabeça',  secOf('isol_cefalica')],
+                      ['movimento isolado do peito',   secOf('isol_escapular')],
+                      ['movimento isolado do quadril', secOf('isol_pelvica')],
+                              
                       ['batidas curtas e rápidas',
                         sumOf(['iso_hit_head', 'iso_hit_torso', 'iso_hit_hips',
                                'iso_hit_shoulder_left', 'iso_hit_shoulder_right',
                                'iso_hit_arm_left',      'iso_hit_arm_right',
                                'iso_hit_hand_left',     'iso_hit_hand_right',
                                'iso_hit_leg_left',      'iso_hit_leg_right'])],
-                      ['movimentos precisos das articulações (cotovelo, punho, ombro)',
-                        sumOf(['iso_ang_elbow_left',    'iso_ang_elbow_right',
-                               'iso_ang_wrist_left',    'iso_ang_wrist_right',
-                               'iso_ang_shoulder_left', 'iso_ang_shoulder_right'])],
+                      ['isolações de ombros', sumOf(['iso_ang_shoulder_left', 'iso_ang_shoulder_right'])],
+                      ['isolações de cotovelos', sumOf(['iso_ang_elbow_left', 'iso_ang_elbow_right'])],
+                      
+                      ['isolações de punhos', sumOf(['iso_ang_wrist_left',  'iso_ang_wrist_right'])],
+                      ['isolações das mãos',  sumOf(['iso_hand_left',       'iso_hand_right'])],
+                      ['isolações de pernas', sumOf(['iso_leg_left',      'iso_leg_right'])], 
                       ['postura firme com uma parte do corpo parada',
                         sumOf(['iso_base_estavel_superior', 'iso_base_estavel_inferior'])]
                     ]);
                     break;
 
-                  case 'ondulacoes':
-                    // Rodada B8 — 5 subtipos agrupados em 3 linhas SEM lateralidade
-                    // (decisão D-CHART-2.b + adendo). wave_cadeia_esq/dir agregados
-                    // como "cadeia" única; wave_propagante e wave_propagante_seq
-                    // agregados como "ondulação pelo corpo".
+                    case 'ondulacoes':
+                    // Rodada B12+ — 7 subtipos canônicos agregados em 3 linhas SEM
+                    // lateralidade (decisão D-CHART-2.b + adendo B12). Grupos:
+                    //   (a) propagante corporal — sagital{,_seq} + coronal{,_seq}
+                    //       (4 subtipos, MUTEX inter-plano resolvido no detector);
+                    //   (b) cadeia de membro — esq + dir (bilateral coexistente);
+                    //   (c) intra-segmento — wave_temporal (11 segs elegíveis:
+                    //       SEGMENTS \ EXCLUDE_BY_FUND.ondulacoes).
+                    // ATENÇÃO downstream (auditoria pós-B12): os nomes
+                    // 'wave_propagante' / 'wave_propagante_seq' foram removidos
+                    // do detector; qualquer referência a eles retorna 0.
                     breakdown = derive([
-                      ['ondulação pelo corpo (cabeça → tronco)',
-                        sumOf(['wave_propagante', 'wave_propagante_seq'])],
-                      ['ondulação em cadeia (mão → braço → ombro)',
+                      ['ondulação pelo corpo (cabeça ↔ tronco ↔ quadril)',
+                        sumOf(['wave_propagante_sagital', 'wave_propagante_sagital_seq',
+                               'wave_propagante_coronal', 'wave_propagante_coronal_seq'])],
+                      ['ondulação em cadeia (mão → braço → ombro → tronco → quadril)',
                         sumOf(['wave_cadeia_esq', 'wave_cadeia_dir'])],
                       ['ondulação em segmentos isolados',
                         secOf('wave_temporal')]
@@ -2809,17 +2826,17 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
 
                   case 'torcoes':
                     breakdown = derive([
-                      ['giro dos ombros (quadril parado)',
+                      ['torção escapular (quadril parado)',
                         secOf('torc_escapular')],
-                      ['giro do quadril (ombros parados)',
+                      ['torção pélvica (ombros parados)',
                         secOf('torc_pelvica')],
-                      ['giro da cabeça (ombros e quadril parados)',
+                      ['torção cervical (ombros e quadril parados)',
                         secOf('torc_cervical')],
-                      ['giro sincronizado (ombros + quadril)',
+                      ['torção sincronizada (ombros + quadril)',
                         secOf('torc_bloco')],
-                      ['giro sincronizado (cabeça + ombros)',
+                      ['torção sincronizada (cabeça + ombros)',
                         secOf('torc_bloco_cefalico')],
-                      ['giro sincronizado do corpo inteiro',
+                      ['giro do corpo inteiro',
                         secOf('torc_bloco_axial')]
                     ]);
                     break;
