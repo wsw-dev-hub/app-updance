@@ -151,7 +151,7 @@ const TRAINING_TIPS = Object.freeze({
     presenca_baixa:     'Amplie o espaço para arcos oscilatórios de tronco e quadril ao longo do trecho.', /* CALIBRAR-N2 */
     frequencia_baixa:   'Encadeie mais gestos oscilatórios em sequência, reduzindo pausas entre balanços.', /* CALIBRAR-N2 */
     distribuicao_baixa: 'Distribua balanços entre eixos anatômicos distintos (não só quadril, também tronco e membros).', /* CALIBRAR-N2 */
-    variedade_baixa:    'Explore ambos os arcos: aterrado (∩, extremidades baixas, quadril sobe no meio) e suspenso (∪, extremidades altas, quadril desce no meio).', /* CALIBRAR-N2 */
+    variedade_baixa:    'Explore os três modos: aterrado (∩, extremidades baixas, quadril sobe no meio), suspenso (∪, extremidades altas, quadril desce no meio) e linear (vai-e-vem axial retilíneo, sem curvatura de arco).', /* CALIBRAR-N2 · B14.2 */
     solido:             'Trabalhe a amplitude das inversões direcionais para reforçar a assinatura de balanço.' /* CALIBRAR-N2 */
   }),
   circulares: Object.freeze({
@@ -216,7 +216,7 @@ const TRAINING_TIPS_SIMPLIFICADO = Object.freeze({
     presenca_baixa:     'Traga mais movimentos de vai-e-vem do tronco e do quadril.', /* CALIBRAR-N2b */
     frequencia_baixa:   'Emende os balanços em sequência, sem pausar tanto entre um e outro.', /* CALIBRAR-N2b */
     distribuicao_baixa: 'Balance também braços e tronco, não só o quadril.', /* CALIBRAR-N2b */
-    variedade_baixa:    'Alterne balanços em arco pra baixo (∩, peso no meio) e em arco pra cima (∪, alívio no meio).', /* CALIBRAR-N2b */
+    variedade_baixa:    'Alterne os três modos: em arco pra baixo (∩, peso no meio), em arco pra cima (∪, alívio no meio) e retilíneo (vai-e-vem reto, sem arco).', /* CALIBRAR-N2b · B14.2 */
     solido:             'Aumente a amplitude das inversões pra o balanço ficar mais claro.' /* CALIBRAR-N2b */
   }),
   circulares: Object.freeze({

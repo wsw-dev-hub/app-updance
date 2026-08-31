@@ -169,12 +169,12 @@ export const FUNDAMENTAL_SUBTYPES = Object.freeze({
   //   Ver PosturalPulseTracker._classifyWeight, composição de votos em
   //   ingest(), e bloco "PULSOS (transicional postural)" em processFrame.
   pulsos:     Object.freeze(['pulso_aterrado', 'pulso_suspenso']),
-  // Rodada B5 → semântica revista em B14. Balanços particionados agora pela
-  // POSIÇÃO DAS EXTREMIDADES do arco do hipCenter dentro da amplitude
-  // vertical da janela (não mais pelo sinal da sagitta). Rótulos INVERTIDOS
-  // face à Rodada B5 — passam a caracterizar o balanço pela ancoragem das
-  // extremidades (posições de "repouso" no início/fim do arco), não pela
-  // posição do meio.
+  // Rodada B5 → semântica revista em B14 → 3º subtipo adicionado em B14.2.
+  // Balanços particionados pela POSIÇÃO DAS EXTREMIDADES do arco do hipCenter
+  // dentro da amplitude vertical da janela (não mais pelo sinal da sagitta).
+  // Rótulos ∩/∪ INVERTIDOS face à Rodada B5 — caracterizam o balanço pela
+  // ancoragem das extremidades (posições de "repouso" no início/fim do arco),
+  // não pela posição do meio.
   //   balanco_aterrado — extremidades no FUNDO da amplitude vertical
   //                      (ancoradas baixo, extremityRatio ≥ 1 − arcExtremityBiasMin);
   //                      geometricamente o arco descreve concavidade ∩ —
@@ -185,10 +185,25 @@ export const FUNDAMENTAL_SUBTYPES = Object.freeze({
   //                      geometricamente o arco descreve concavidade ∪ —
   //                      quadril DESCE no meio do gesto, extremidades altas.
   //                      Peso permanece suspenso nas extremidades do balanço.
-  //   Subtipo APENAS quando seg ∈ {hips, torso} — âncoras axiais do gesto
-  //   corporal. shoulder_*/hand_* seguem sem subtipo (compatibilidade B4).
+  //   balanco_linear   — Rodada B14.2. Balanço RETILÍNEO axial (vai-e-vem sem
+  //                      curvatura de arco). Disparado quando os gates
+  //                      cinemáticos de balanço passam (dominance ∈
+  //                      [swingDominance, linearDominance), curvFlips 
+  //                      waveCurvFlipMin, meanSpeed ≥ swingMinSpeed) MAS a
+  //                      trajetória do hipCenter FALHA em arco especificamente
+  //                      por retilinearidade — arcClassification.isArc === false
+  //                      COM (xDominance < arcXDominanceMin OU sagittaNormAbs
+  //                      < arcSagittaMinAbs). Falhas de arco por outros motivos
+  //                      (torsoCoupling baixo, verticalBias='neutro' com
+  //                      geometria genuinamente arqueada) seguem rejeitadas
+  //                      (comportamento B14). Nicho antes descartado em
+  //                      classifyShape L2004-2009.
+  //   Os TRÊS subtipos são atribuídos APENAS quando seg ∈ {hips, torso} —
+  //   âncoras axiais do gesto corporal. head/shoulder_*/hand_* seguem sem
+  //   subtipo (compatibilidade B4 preservada; eventos entram no agregado
+  //   'balancos' mas não em bySubtype).
   //   Ver classifyArcTrajectory e bloco "BALANÇO OU LINEAR" em classifyShape.
-  balancos:   Object.freeze(['balanco_aterrado', 'balanco_suspenso']),
+  balancos:   Object.freeze(['balanco_aterrado', 'balanco_suspenso', 'balanco_linear']),
   // Rodada 5 — caminhadas: partição ternária de hipMean sobre [walkMin, walkMax].
   // Fronteiras vivem em DEFAULTS.walkSpeedSlowMax / walkSpeedFastMin.
   caminhadas: Object.freeze(['walk_lenta', 'walk_moderada', 'walk_rapida']),
@@ -266,9 +281,10 @@ export const SUBTYPE_LABELS = Object.freeze({
   // Mantém pt-BR (rótulo visível ao dançarino) + parêntese técnico.
   pulso_aterrado:      'pulso aterrado (down-bounce, peso carrega no chão no acento)',
   pulso_suspenso:      'pulso suspenso (up-bounce, peso descarrega do chão no acento)',
-  // Rodada B5 — subtipos de balanço por sinal da sagitta Y do arco do hipCenter.
+  // Rodada B5 → determinante revisto em B14 (extremityRatio) → 3º subtipo B14.2.
   balanco_aterrado:    'balanço aterrado (arco ∩: extremidades baixas, quadril sobe no meio do gesto)',
   balanco_suspenso:    'balanço suspenso (arco ∪: extremidades altas, quadril desce no meio do gesto)',
+  balanco_linear:      'balanço linear (vai-e-vem axial retilíneo, sem curvatura de arco)',
   walk_lenta:          'caminhada lenta',
   walk_moderada:       'caminhada moderada',
   walk_rapida:         'caminhada rápida',
@@ -351,17 +367,12 @@ const SEGMENTS = Object.freeze(Object.keys(PARENT_MAP));
 // Cada fundamento opera apenas sobre um subconjunto declarativo de segmentos.
 // Consumido pelos detectores refatorados na Rodada 4.
 //
-// Balanços (arcos): APENAS âncoras axiais do gesto corporal.
-// Rodada B16 (D2.b) — escopo reduzido de 7 → 2 segmentos. head, shoulder_*/
-// hand_* foram removidos porque NUNCA emitiam subtipo por construção (o bloco
-// `isAxialAnchor` em classifyShape só arbitra hips/torso). Segmentos não-axiais
-// alimentavam a raiz balancos via _mark (subtipo=null), inflando density sem
-// contribuição para bySubtype — violando a invariante FUNDAMENTAL_SUBTYPES
-// L62–L64 ("fundamento com subtipos NÃO recebe densidade agregada; cada subtipo
-// é classificado individualmente"). Padrão dual-source-of-truth conhecido no
-// projeto; aqui eliminado na origem.
+// Balanços (arcos): axiais + pontos terminais dos membros superiores.
+// Segmentos shoulder_*, hand_* serão adicionados a PARENT_MAP na Rodada 4.
 const SEGS_BALANCOS = Object.freeze([
-  'torso', 'hips'
+  'head', 'torso', 'hips',
+  'shoulder_left', 'shoulder_right',
+  'hand_left', 'hand_right'
 ]);
 
 // Movimentos lineares (Rodada 12 — redução de escopo): APENAS 2 agregados
@@ -1889,9 +1900,18 @@ const _SET_SEGS_LINEAR   = new Set(SEGS_LINEAR);
 //   • arcClassification.isArc === true        → se seg ∈ {hips, torso}, atribui
 //                                                subtipo conforme verticalBias.
 //                                                Demais segmentos: subtipo=null.
-//   • arcClassification.isArc === false E     → REJEITA balanço em {hips, torso}
-//     seg ∈ {hips, torso}                       (retorna null); demais segmentos
-//                                                seguem competindo (subtipo=null).
+//   • arcClassification.isArc === false E     → Rodada B14.2: avaliar gate de
+//     seg ∈ {hips, torso}                       RETILINEARIDADE
+//                                                (xDominance < arcXDominanceMin
+//                                                OU sagittaNormAbs 
+//                                                arcSagittaMinAbs). Se passa,
+//                                                atribui subtipo 'balanco_linear'.
+//                                                Se falha (arco falhou por outro
+//                                                motivo — torsoCoupling, verticalBias
+//                                                'neutro' com geometria arqueada,
+//                                                chordLen), REJEITA (retorna null,
+//                                                comportamento B14). Demais
+//                                                segmentos: subtipo=null.
 // Circulares/ondulacoes/linear IGNORAM arcClassification (não é o escopo).
 function classifyShape(velBuf, seg, fps, p, vetoBalancos = null, arcClassification = null) {
   const winC = secToFrames(p.circleWinSec, fps);
@@ -1982,39 +2002,64 @@ function classifyShape(velBuf, seg, fps, p, vetoBalancos = null, arcClassificati
         const absVy = sB.reduce((s, f) => s + Math.abs(n(f.vy)), 0);
         const dominance = Math.max(absVx, absVy) / (absVx + absVy + 1e-9);
         if (dominance >= p.swingDominance && dominance < p.linearDominance) {
-          // ── Rodada B16 (D1.a + D3.a) — arbitragem estrita por arco posicional ──
-          // SEGS_BALANCOS reduzido a {'torso','hips'} (D2.b) — todo seg que
-          // atinge este ponto é âncora axial por construção; o guard antigo
-          // `isAxialAnchor` tornou-se redundante e foi removido.
-          //
-          // Balanços só é emitido com subtipo TOTALMENTE resolvido. As três
-          // lacunas antigas — (a) segmento não-axial, (b) arcClassification=null,
-          // (c) verticalBias='neutro' com isArc=true — agora retornam null
-          // uniformemente. Consequência: activeFrames.balancos passa a ser
-          // exatamente Σ activeSubFrames{balanco_aterrado, balanco_suspenso},
-          // restaurando a invariante de FUNDAMENTAL_SUBTYPES (L62–L64).
-          //
-          // D3.a — arcClassification=null é agora rejeição explícita (não mais
-          // fallthrough silencioso para subtipo=null). Mesma semântica de
-          // isArc=false: sem confirmação de arco, sem balanço.
-          if (!arcClassification || arcClassification.isArc !== true) return null;
+          // ── Rodada B5 — arbitragem por arco posicional para seg axiais ───
+          // hips/torso são âncoras do gesto corporal; se o classifier de arco
+          // está disponível, ele arbitra atribuição de subtipo E rejeição.
+          // shoulder_*/hand_* mantêm comportamento B4 (subtipo=null; nunca
+          // rejeitados por arcClassification).
+          const isAxialAnchor = (seg === 'hips' || seg === 'torso');
           let subtipo = null;
-          if (arcClassification.verticalBias === 'aterrado')       subtipo = 'balanco_aterrado';
-          else if (arcClassification.verticalBias === 'suspenso')  subtipo = 'balanco_suspenso';
-          // verticalBias='neutro' com isArc=true não ocorre por construção
-          // (verticalBias !== 'neutro' é gate de isArc). Belt-and-suspenders
-          // (D1.a): se ainda ocorrer, REJEITA — sem subtipo ⇒ sem detecção.
-          if (!subtipo) return null;
-          const metricas = {
-            zx, zy, curvFlips, dominance, meanSpeed: meanSp,
-            arcSagittaNormAbs:    arcClassification.sagittaNormAbs,
-            arcXDominance:        arcClassification.xDominance,
-            arcTorsoCoupling:     arcClassification.torsoCoupling,
-            arcVerticalBias:      arcClassification.verticalBias,
-            // Rodada B14 — novo determinante do verticalBias exposto ao tooltip.
-            arcSagittaSignedMean: arcClassification.sagittaSignedMean,
-            arcExtremityRatio:    arcClassification.extremityRatio
-          };
+          const metricas = { zx, zy, curvFlips, dominance, meanSpeed: meanSp };
+                    if (arcClassification && isAxialAnchor) {
+            if (arcClassification.isArc === true) {
+              // Confirmação positiva: mapeia verticalBias para subtipo.
+              if (arcClassification.verticalBias === 'aterrado')       subtipo = 'balanco_aterrado';
+              else if (arcClassification.verticalBias === 'suspenso')  subtipo = 'balanco_suspenso';
+              // verticalBias='neutro' com isArc=true não ocorre por construção
+              // (verticalBias!=='neutro' é gate de isArc); belt-and-suspenders:
+              // se ainda ocorrer, subtipo permanece null (sem regressão).
+              metricas.arcSagittaNormAbs     = arcClassification.sagittaNormAbs;
+              metricas.arcXDominance         = arcClassification.xDominance;
+              metricas.arcTorsoCoupling      = arcClassification.torsoCoupling;
+              metricas.arcVerticalBias       = arcClassification.verticalBias;
+              metricas.arcSagittaSignedMean  = arcClassification.sagittaSignedMean;
+              // Rodada B14 — novo determinante do verticalBias exposto ao tooltip.
+              metricas.arcExtremityRatio     = arcClassification.extremityRatio;
+            } else {
+              // ── Rodada B14.2 — gate de RETILINEARIDADE (balanco_linear) ─────
+              // Antes: qualquer arcClassification.isArc === false em {hips,torso}
+              // rejeitava. Agora: se a falha do arco vem ESPECIFICAMENTE de
+              // retilinearidade da trajetória do hipCenter — xDominance abaixo
+              // do piso lateral OU sagitta normalizada abaixo do piso de arco —
+              // caracteriza-se balanço LINEAR (vai-e-vem axial retilíneo em
+              // torso/hips). Falhas por outros determinantes de isArc
+              // (torsoCoupling < arcTorsoCouplingMin, verticalBias === 'neutro'
+              // apesar de geometria arqueada, chordLen < arcMinChordLen) seguem
+              // REJEITADAS — comportamento B14 preservado. Escopo estrito
+              // {hips, torso} pela guarda isAxialAnchor externa.
+              const failedByRetilinearity =
+                (arcClassification.xDominance    < p.arcXDominanceMin) ||
+                (arcClassification.sagittaNormAbs < p.arcSagittaMinAbs);
+              if (failedByRetilinearity) {
+                subtipo = 'balanco_linear';
+                metricas.arcSagittaNormAbs     = arcClassification.sagittaNormAbs;
+                metricas.arcXDominance         = arcClassification.xDominance;
+                metricas.arcTorsoCoupling      = arcClassification.torsoCoupling;
+                metricas.arcVerticalBias       = arcClassification.verticalBias;
+                metricas.arcSagittaSignedMean  = arcClassification.sagittaSignedMean;
+                metricas.arcExtremityRatio     = arcClassification.extremityRatio;
+                // Diagnóstico: expõe qual das duas condições qualificou a
+                // retilinearidade (permite calibração posterior discriminando
+                // sway retilíneo horizontal vs. bounce vertical sem sagitta).
+                metricas.linearGateXDominance    = arcClassification.xDominance    < p.arcXDominanceMin;
+                metricas.linearGateSagittaLow    = arcClassification.sagittaNormAbs < p.arcSagittaMinAbs;
+              } else {
+                // Arco falhou por torsoCoupling / verticalBias 'neutro' com
+                // geometria arqueada / chordLen degenerado → REJEITA (B14).
+                return null;
+              }
+            }
+          }
           return { tipo: 'balancos', subtipo, metricas };
         }
       }

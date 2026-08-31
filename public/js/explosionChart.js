@@ -2749,13 +2749,34 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
                     ]);
                     break;
 
-                  case 'balancos':
-                    // Rodada B5 — subtipos por sinal da sagitta do arco do quadril.
-                    // (Sincronização — antes o tooltip caía em bySegment.)
-                    breakdown = derive([
-                      ['balanço aterrado ( ∩ )', secOf('balanco_aterrado')],
-                      ['balanço suspenso ( ∪ )',   secOf('balanco_suspenso')]
-                    ]);
+                    case 'balancos':
+                    // Rodada B5 → B14 → B14.2. Três subtipos axiais canônicos
+                    // (hips/torso) + linha AGREGADA cobrindo os segmentos
+                    // NÃO-AXIAIS de SEGS_BALANCOS (head/shoulder_*/hand_*),
+                    // que por design nunca recebem subtipo (isAxialAnchor
+                    // externa em classifyShape). Sem esta 4ª linha, os eventos
+                    // desses segmentos eram invisíveis no detalhamento — bug
+                    // observado em B14.1: total 'balancos' 58.2% podia coexistir
+                    // com aterrado 0.0% + suspenso 0.0% quando todos os eventos
+                    // vinham de head/shoulders/hands (que estão em SEGS_BALANCOS
+                    // mas nunca populam bySubtype). Fonte agregada: bySegment
+                    // (denominador conjunto com os subtipos preservado no derive).
+                    {
+                      const segMap = row.bySegment?.activeSecBySegment || {};
+                      const nonAxialSec =
+                        (Number(segMap.head)           || 0) +
+                        (Number(segMap.shoulder_left)  || 0) +
+                        (Number(segMap.shoulder_right) || 0) +
+                        (Number(segMap.hand_left)      || 0) +
+                        (Number(segMap.hand_right)     || 0);
+                      breakdown = derive([
+                        ['balanço aterrado ( ∩ )',              secOf('balanco_aterrado')],
+                        ['balanço suspenso ( ∪ )',              secOf('balanco_suspenso')],
+                        ['balanço linear (retilíneo)',          secOf('balanco_linear')],
+                        ['balanço sem forma definida (cabeça, ombros, mãos)',
+                                                                nonAxialSec]
+                      ]);
+                    }
                     break;
 
                   case 'caminhadas':
