@@ -395,16 +395,45 @@ function renderSummarySimplificado(scoring) {
   return lines.join('\n');
 }
 
+// ── Helpers de emissão canônica .udx-report* (N3) ─────────────────────────
+// Espelham a assinatura de effortFeedback.js / explosionFeedback.js.
+// _bloco não é usado no envelope colapsável (<details class="udx-fund-block">
+// permanece envolvente dos 8 fundamentos — ver format_modal-trilhas.css,
+// seção "envelope colapsável para #fundamentalsFeedbackModal"), somente nas
+// peças planas: veredito (overview) e ressalvas.
+// _li aceita `texto` já-HTML (não reescapa): quem chama deve escHtml o que
+// vier de fonte externa antes de compor.
+function _bloco(id, fam, titulo, icone, corpoHtml) {
+  const head = `<div class="udx-report__head">` +
+    `<span class="udx-report__chip" aria-hidden="true"><i class="mdi ${escHtml(icone)}"></i></span>` +
+    `<h4 class="udx-report__title">${titulo}</h4></div>`;
+  return `<section class="udx-report__block" data-bloco="${escHtml(fam)}" data-id="${escHtml(id)}">${head}${corpoHtml}</section>`;
+}
+function _li(texto, marca = '•', tom = '') {
+  const dtom = tom ? ` data-tom="${escHtml(tom)}"` : '';
+  const m = marca ? `<span class="udx-report__marker" aria-hidden="true">${escHtml(marca)}</span>` : '';
+  return `<li class="udx-report__item"${dtom}>${m}<span class="udx-report__text">${texto}</span></li>`;
+}
+function _lista(itens) {
+  return itens.length ? `<ul class="udx-report__list">${itens.join('')}</ul>` : '';
+}
+function _prose(paragrafosHtml) {
+  const arr = Array.isArray(paragrafosHtml) ? paragrafosHtml : [paragrafosHtml];
+  return `<div class="udx-report__prose">${arr.map(p => `<p class="udx-report__para">${p}</p>`).join('')}</div>`;
+}
+
 // ── Renderização: relatório detalhado (<div>, HTML) ────────────────────────
 
 function renderComponentRow(components) {
-  const parts = [];
   const fmt = (v) => (v === null || v === undefined ? '—' : Number(v).toFixed(1));
-  parts.push(`<span class="me-3"><strong>Presença:</strong> ${fmt(components.presenca)}</span>`);
-  parts.push(`<span class="me-3"><strong>Frequência:</strong> ${fmt(components.frequencia)}</span>`);
-  parts.push(`<span class="me-3"><strong>Distribuição:</strong> ${fmt(components.distribuicao)}</span>`);
-  parts.push(`<span class="me-3"><strong>Variedade:</strong> ${fmt(components.variedade)}</span>`);
-  return `<div class="small text-muted mb-2">${parts.join('')}</div>`;
+  // N3: linha compacta de metadados como .udx-report__prose (um parágrafo)
+  // — 4 bullets .udx-report__item ficariam verbose para uma linha de header.
+  const linha =
+    `<strong>Presença:</strong> ${fmt(components.presenca)} · ` +
+    `<strong>Frequência:</strong> ${fmt(components.frequencia)} · ` +
+    `<strong>Distribuição:</strong> ${fmt(components.distribuicao)} · ` +
+    `<strong>Variedade:</strong> ${fmt(components.variedade)}`;
+  return _prose(linha);
 }
 
 function renderSubtypesBlock(entry) {
@@ -413,13 +442,18 @@ function renderSubtypesBlock(entry) {
     .filter(([, s]) => s && Number(s.events) > 0)
     .sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
   if (actives.length === 0) {
-    return '<div class="small text-muted mb-2"><em>Nenhum subtipo foi acionado.</em></div>';
+    return _prose(`<em>Nenhum subtipo foi acionado.</em>`);
   }
   const items = actives.map(([sub, s]) => {
     const badgeCls = bandBadgeClass(s.banda);
-    return `<li>${escHtml(s.rotuloSubtipo ?? sub)} — ${Number(s.events)} eventos <span class="badge ${badgeCls} ms-1">${Number(s.score).toFixed(1)}</span></li>`;
-  }).join('');
-  return `<div class="mb-2"><strong class="small">Subtipos acionados:</strong><ul class="small mb-0">${items}</ul></div>`;
+    // texto composto (rótulo escapado + badge Bootstrap) — passa para _li
+    // como já-HTML: _li NÃO reescapa (contrato do helper, ver N3-34).
+    const texto =
+      `${escHtml(s.rotuloSubtipo ?? sub)} — ${Number(s.events)} eventos ` +
+      `<span class="badge ${badgeCls} ms-1">${Number(s.score).toFixed(1)}</span>`;
+    return _li(texto, '•', 'nota');
+  });
+  return _prose(`<strong>Subtipos acionados</strong>`) + _lista(items);
 }
 
 // Subtipos — SIMPLIFICADO. Contagem apenas, sem listar nomes técnicos.
@@ -430,13 +464,13 @@ function renderSubtypesBlockSimplificado(entry, fund) {
   const activeCount = Object.values(entry.bySubtype)
     .filter(s => s && Number(s.events) > 0).length;
   if (activeCount === 0) {
-    return '<div class="small text-muted mb-2"><em>Nenhum tipo específico foi acionado.</em></div>'; /* CALIBRAR-N2b */
+    return _prose(`<em>Nenhum tipo específico foi acionado.</em>`); /* CALIBRAR-N2b */
   }
   const label = fundLabel(fund).toLowerCase();
   const frase = (activeCount === 1)
     ? `1 tipo de ${escHtml(label)} foi usado no trecho.`     /* CALIBRAR-N2b */
     : `${activeCount} tipos de ${escHtml(label)} foram usados no trecho.`; /* CALIBRAR-N2b */
-  return `<div class="small mb-2">${frase}</div>`;
+  return _prose(frase);
 }
 
 function renderFundamentalBlock(fund, entry, position) {
@@ -447,45 +481,48 @@ function renderFundamentalBlock(fund, entry, position) {
 
   const parts = [];
 
-  // Notas: linha de componentes
+  // Notas: linha de componentes (N3: emitida como .udx-report__prose)
   parts.push(renderComponentRow(entry.components || {}));
 
-  // Feedback: diagnóstico + pontos fortes + sugestões
+  // Feedback: diagnóstico + pontos fortes + sugestões (N3: markup canônico)
   const fb = entry.feedback || {};
   if (fb.diagnostico) {
-    parts.push(`<p class="mb-2"><em>${escHtml(fb.diagnostico)}</em></p>`);
+    parts.push(_prose(`<em>${escHtml(fb.diagnostico)}</em>`));
   }
   if (Array.isArray(fb.pontosFortes) && fb.pontosFortes.length > 0) {
-    const li = fb.pontosFortes.map(t => `<li>${escHtml(t)}</li>`).join('');
-    parts.push(`<div class="mb-2"><strong class="small text-success">Pontos fortes:</strong><ul class="small mb-0">${li}</ul></div>`);
+    const itens = fb.pontosFortes.map(t => _li(escHtml(t), '✓', 'ok'));
+    parts.push(_prose(`<strong>Pontos fortes</strong>`) + _lista(itens));
   }
   if (Array.isArray(fb.sugestoes) && fb.sugestoes.length > 0) {
-    const li = fb.sugestoes.map(t => `<li>${escHtml(t)}</li>`).join('');
-    parts.push(`<div class="mb-2"><strong class="small text-warning">Sugestões:</strong><ul class="small mb-0">${li}</ul></div>`);
+    const itens = fb.sugestoes.map(t => _li(escHtml(t), '↑', 'subir'));
+    parts.push(_prose(`<strong>Sugestões</strong>`) + _lista(itens));
   }
 
-  // Dicas de treino (D4)
+  // Dicas de treino (D4 do domínio N2 — não confundir com D4 desta rodada N3)
   const tips = generateTrainingTips(fund, entry, 3);
   if (tips.length > 0) {
-    const li = tips.map(t => `<li>${escHtml(t)}</li>`).join('');
-    parts.push(`<div class="mb-2"><strong class="small text-primary">Dicas de treino:</strong><ul class="small mb-0">${li}</ul></div>`);
+    const itens = tips.map(t => _li(escHtml(t), '•', 'nota'));
+    parts.push(_prose(`<strong>Dicas de treino</strong>`) + _lista(itens));
   }
 
   // Subtipos ativos (quando houver)
   parts.push(renderSubtypesBlock(entry));
 
-  // Apenas o fundamento de maior score (posição 1) inicia expandido; os
-  // demais permanecem colapsados para reduzir a densidade visual do modal.
+  // N3 (D2=a): <details> preservado como envelope — CSS de layout/spacing/cor
+  // migrada para format_modal-trilhas.css (seção "envelope colapsável para
+  // #fundamentalsFeedbackModal"). Removidas as utilitárias Bootstrap
+  // (mb-2, d-flex align-items-center, me-2, small, text-muted, ps-3, pt-2)
+  // pois duplicam o que a CSS escopada agora fornece.
   const openAttr = (position === 1) ? ' open' : '';
   return `
-<details class="udx-fund-block mb-2"${openAttr}>
-  <summary class="udx-fund-block__summary d-flex align-items-center">
-    <span class="udx-fund-block__chevron mdi mdi-chevron-right me-2" aria-hidden="true"></span>
-    <span class="udx-fund-block__title me-2"><strong>${position}. ${label}</strong></span>
-    <span class="badge ${badgeCls} me-2">${scoreStr} — ${rot}</span>
-    <span class="udx-fund-block__meta small text-muted">${Number(entry.events)} eventos · ${(Number(entry.density) * 100).toFixed(1)}% de densidade</span>
+<details class="udx-fund-block"${openAttr}>
+  <summary class="udx-fund-block__summary">
+    <span class="udx-fund-block__chevron mdi mdi-chevron-right" aria-hidden="true"></span>
+    <span class="udx-fund-block__title"><strong>${position}. ${label}</strong></span>
+    <span class="badge ${badgeCls}">${scoreStr} — ${rot}</span>
+    <span class="udx-fund-block__meta">${Number(entry.events)} eventos · ${(Number(entry.density) * 100).toFixed(1)}% de densidade</span>
   </summary>
-  <div class="udx-fund-block-body ps-3 pt-2">
+  <div class="udx-fund-block-body">
     ${parts.join('\n    ')}
   </div>
 </details>`.trim();
@@ -513,37 +550,37 @@ function renderFundamentalBlockSimplificado(fund, entry, position) {
   const fbAll  = entry.feedback || {};
   const fbSimp = fbAll.simplificado || {};
   if (fbSimp.diagnostico) {
-    parts.push(`<p class="mb-2"><em>${escHtml(fbSimp.diagnostico)}</em></p>`);
+    parts.push(_prose(`<em>${escHtml(fbSimp.diagnostico)}</em>`));
   }
   if (Array.isArray(fbSimp.pontosFortes) && fbSimp.pontosFortes.length > 0) {
-    const li = fbSimp.pontosFortes.map(t => `<li>${escHtml(t)}</li>`).join('');
-    parts.push(`<div class="mb-2"><strong class="small text-success">O que está bom:</strong><ul class="small mb-0">${li}</ul></div>`); /* CALIBRAR-N2b */
+    const itens = fbSimp.pontosFortes.map(t => _li(escHtml(t), '✓', 'ok'));
+    parts.push(_prose(`<strong>O que está bom</strong>`) + _lista(itens)); /* CALIBRAR-N2b */
   }
   if (Array.isArray(fbSimp.sugestoes) && fbSimp.sugestoes.length > 0) {
-    const li = fbSimp.sugestoes.map(t => `<li>${escHtml(t)}</li>`).join('');
-    parts.push(`<div class="mb-2"><strong class="small text-warning">O que dá pra melhorar:</strong><ul class="small mb-0">${li}</ul></div>`); /* CALIBRAR-N2b */
+    const itens = fbSimp.sugestoes.map(t => _li(escHtml(t), '↑', 'subir'));
+    parts.push(_prose(`<strong>O que dá pra melhorar</strong>`) + _lista(itens)); /* CALIBRAR-N2b */
   }
 
   // Dicas de treino simplificadas
   const tips = generateTrainingTipsSimplificado(fund, entry, 3);
   if (tips.length > 0) {
-    const li = tips.map(t => `<li>${escHtml(t)}</li>`).join('');
-    parts.push(`<div class="mb-2"><strong class="small text-primary">Como treinar:</strong><ul class="small mb-0">${li}</ul></div>`); /* CALIBRAR-N2b */
+    const itens = tips.map(t => _li(escHtml(t), '•', 'nota'));
+    parts.push(_prose(`<strong>Como treinar</strong>`) + _lista(itens)); /* CALIBRAR-N2b */
   }
 
   // Subtipos (contagem apenas, sem nomes técnicos)
   parts.push(renderSubtypesBlockSimplificado(entry, fund));
 
+  // Summary SEM meta técnica (P7 — preservado do N2b).
   const openAttr = (position === 1) ? ' open' : '';
-  // Summary SEM meta técnica (P7).
   return `
-<details class="udx-fund-block mb-2"${openAttr}>
-  <summary class="udx-fund-block__summary d-flex align-items-center">
-    <span class="udx-fund-block__chevron mdi mdi-chevron-right me-2" aria-hidden="true"></span>
-    <span class="udx-fund-block__title me-2"><strong>${position}. ${label}</strong></span>
-    <span class="badge ${badgeCls} me-2">${scoreStr} — ${rotSimp}</span>
+<details class="udx-fund-block"${openAttr}>
+  <summary class="udx-fund-block__summary">
+    <span class="udx-fund-block__chevron mdi mdi-chevron-right" aria-hidden="true"></span>
+    <span class="udx-fund-block__title"><strong>${position}. ${label}</strong></span>
+    <span class="badge ${badgeCls}">${scoreStr} — ${rotSimp}</span>
   </summary>
-  <div class="udx-fund-block-body ps-3 pt-2">
+  <div class="udx-fund-block-body">
     ${parts.join('\n    ')}
   </div>
 </details>`.trim();
@@ -559,10 +596,23 @@ function renderDetailedReport(scoring) {
   const metaLine = `Trecho analisado: ${meta.effectiveDurationSec ?? '—'}s efetivos, ${meta.framesUsed ?? '—'} frames usados` +
                    (meta.replayUsed ? ' <span class="badge bg-info ms-1">replay ativo</span>' : '');
 
+  // N3 (D3=a): overview como bloco-veredito. Paridade com
+  // .udx-report__block[data-bloco="veredito"] de effort/explosion —
+  // ganha superfície índigo, fio superior e accent rosa via CSS global.
+  const overviewCorpo = _prose([
+    `Nota geral: <span class="badge ${cls}">${Number(overall).toFixed(1)} — ${banda}</span>`,
+    `Cobertura: ${escHtml(String(cover))} fundamentos com presença ≥ ocasional.`,
+    metaLine
+  ]);
+  const overviewHtml = _bloco('overview', 'veredito', 'Nota geral do trecho', 'mdi-chart-line', overviewCorpo);
+
+  // N3 (D4=b): ressalvas como bloco próprio [data-bloco="ressalvas"]
+  // — tratamento visual definido em format_modal-trilhas.css (accent alerta,
+  // ver seção "envelope colapsável para #fundamentalsFeedbackModal").
   let warningsHtml = '';
   if (Array.isArray(meta.warnings) && meta.warnings.length > 0) {
-    const li = meta.warnings.map(w => `<li>${escHtml(w)}</li>`).join('');
-    warningsHtml = `<div class="alert alert-warning small mb-3"><strong>Ressalvas:</strong><ul class="mb-0">${li}</ul></div>`;
+    const itens = meta.warnings.map(w => _li(escHtml(w), '⚠', 'alerta'));
+    warningsHtml = _bloco('warnings', 'ressalvas', 'Ressalvas', 'mdi-alert-outline', _lista(itens));
   }
 
   // Ordena por score DESC — mesmo critério do ranking.
@@ -573,17 +623,14 @@ function renderDetailedReport(scoring) {
     return renderFundamentalBlock(f, entry, i + 1);
   }).join('\n');
 
+  // N3: wrapper .udx-report canônico. Grid/gap/tokens resolvidos pela CSS
+  // agrupada (#effortFeedbackModal, #explosionFeedbackModal,
+  // #fundamentalsFeedbackModal — ver N3-01 em format_modal-trilhas.css).
   return `
-<div class="udx-fund-report">
-  <div class="udx-fund-overview mb-3">
-    <h6 class="mb-2">Nota geral: <span class="badge ${cls}">${Number(overall).toFixed(1)} — ${banda}</span></h6>
-    <p class="small text-muted mb-1">Cobertura: ${escHtml(cover)} fundamentos com presença ≥ ocasional.</p>
-    <p class="small text-muted mb-2">${metaLine}</p>
-    ${warningsHtml}
-  </div>
-  <div class="udx-fund-blocks">
+<div class="udx-report udx-report--especialista" data-mode="especialista">
+  ${overviewHtml}
+  ${warningsHtml}
 ${blocks}
-  </div>
 </div>`.trim();
 }
 
@@ -606,10 +653,22 @@ function renderDetailedReportSimplificado(scoring) {
 
   const meta = scoring.meta || {};
   const wSimp = Array.isArray(meta.warnings_simplificado) ? meta.warnings_simplificado : [];
+
+  // N3 (D3=a): overview como bloco-veredito. P7 mantido — metaLine
+  // técnica (effectiveDurationSec, framesUsed, replayUsed) permanece
+  // omitida no simplificado.
+  const overviewCorpo = _prose([
+    `Nota geral: <span class="badge ${cls}">${Number(overall).toFixed(1)} — ${bandaSim}</span>`,
+    escHtml(coverText)
+  ]);
+  const overviewHtml = _bloco('overview', 'veredito', 'Nota geral do trecho', 'mdi-chart-line', overviewCorpo);
+
+  // N3 (D4=b): ressalvas simplificadas como bloco próprio (rótulo "Atenção"
+  // preservado do N2b — vocabulário acessível).
   let warningsHtml = '';
   if (wSimp.length > 0) {
-    const li = wSimp.map(w => `<li>${escHtml(w)}</li>`).join('');
-    warningsHtml = `<div class="alert alert-warning small mb-3"><strong>Atenção:</strong><ul class="mb-0">${li}</ul></div>`; /* CALIBRAR-N2b */
+    const itens = wSimp.map(w => _li(escHtml(w), '⚠', 'alerta'));
+    warningsHtml = _bloco('warnings', 'ressalvas', 'Atenção', 'mdi-alert-outline', _lista(itens)); /* CALIBRAR-N2b */
   }
 
   const ordered = (scoring.ranking || []).map(r => r.fundamento);
@@ -619,17 +678,11 @@ function renderDetailedReportSimplificado(scoring) {
     return renderFundamentalBlockSimplificado(f, entry, i + 1);
   }).join('\n');
 
-  // Meta técnica omitida por P7.
   return `
-<div class="udx-fund-report udx-fund-report--simplificado">
-  <div class="udx-fund-overview mb-3">
-    <h6 class="mb-2">Nota geral: <span class="badge ${cls}">${Number(overall).toFixed(1)} — ${bandaSim}</span></h6>
-    <p class="small text-muted mb-2">${escHtml(coverText)}</p>
-    ${warningsHtml}
-  </div>
-  <div class="udx-fund-blocks">
+<div class="udx-report udx-report--simplificado" data-mode="simplificado">
+  ${overviewHtml}
+  ${warningsHtml}
 ${blocks}
-  </div>
 </div>`.trim();
 }
 
