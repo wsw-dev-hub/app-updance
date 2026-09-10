@@ -191,15 +191,15 @@ async function fetchJsonCatalog(){
     // credentials:'same-origin' garante que o cookie de sessão viaje mesmo em
     // navegadores que não enviam credenciais por padrão em fetch same-origin
     // (Safari antigo). ts= evita cache intermediário do próprio worker.
-    const r=await fetch(`/js/music-tracks?ts=${Date.now()}`,{
+    const r=await fetch(`/api/music-tracks?ts=${Date.now()}`,{
       cache:'no-store',
       credentials:'same-origin',
       headers:{'Accept':'application/json'},
       signal:controller?.signal
     });
-    if(!r.ok) throw new Error(`/js/music-tracks retornou HTTP ${r.status}.`);
+    if(!r.ok) throw new Error(`/api/music-tracks retornou HTTP ${r.status}.`);
     const data=await r.json();
-    if(!data||!Array.isArray(data.tracks)) throw new Error('/js/music-tracks devolveu payload inválido.');
+    if(!data||!Array.isArray(data.tracks)) throw new Error('/api/music-tracks devolveu payload inválido.');
     return data.tracks;
   }finally{ if(timer)clearTimeout(timer); }
 }
@@ -238,7 +238,7 @@ function upsertCatalogMemory(record,cacheStorage='indexeddb'){
 async function postMusicReference(record){
   let r;
   try{
-    r=await fetch('/js/music-tracks',{
+    r=await fetch('/api/music-tracks',{
       method:'POST',
       credentials:'same-origin',
       headers:{'Content-Type':'application/json','Accept':'application/json'},
@@ -251,7 +251,7 @@ async function postMusicReference(record){
   let body={};try{body=raw?JSON.parse(raw):{};}catch(_){body={};}
   if(!r.ok){
     const detail=body.error||raw.slice(0,160)||r.statusText||'sem detalhes';
-    throw new Error(`POST /js/music-tracks retornou HTTP ${r.status}: ${detail}`);
+    throw new Error(`POST /api/music-tracks retornou HTTP ${r.status}: ${detail}`);
   }
   return body;
 }
