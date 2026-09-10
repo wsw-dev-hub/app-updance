@@ -105,3 +105,11 @@ h2{margin:0 0 16px}.muted{color:var(--muted)}
   .spectral-head{align-items:flex-start;flex-direction:column}
   .spectral-bars>div{grid-template-columns:52px 1fr 38px}
 }
+
+.instrument-row{margin-top:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--card);display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center}
+.instrument-row>span:first-child{color:var(--muted);font-size:.78rem}
+.instrument-row strong{font-size:.9rem}
+.instrument-confidence{font-size:.75rem;color:var(--muted);padding:4px 7px;border:1px solid var(--border);border-radius:999px}
+@media(max-width:520px){
+  .instrument-row{grid-template-columns:1fr}
+}

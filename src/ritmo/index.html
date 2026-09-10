@@ -81,6 +81,11 @@
             <strong>Características espectrais — padrão principal</strong>
             <span id="primarySpectralLabel" class="spectral-label">—</span>
           </div>
+          <div class="instrument-row">
+            <span>Classe instrumental provável</span>
+            <strong id="primaryInstrumentLabel">—</strong>
+            <span id="primaryInstrumentConfidence" class="instrument-confidence">—</span>
+          </div>
           <div class="spectral-bars">
             <div><span>Graves</span><div class="bar"><i id="primaryLowBar"></i></div><strong id="primaryLowPct">—</strong></div>
             <div><span>Médios</span><div class="bar"><i id="primaryMidBar"></i></div><strong id="primaryMidPct">—</strong></div>
@@ -101,6 +106,11 @@
             <div class="spectral-head">
               <strong>Características espectrais — padrão secundário</strong>
               <span id="secondarySpectralLabel" class="spectral-label">—</span>
+            </div>
+            <div class="instrument-row">
+              <span>Classe instrumental provável</span>
+              <strong id="secondaryInstrumentLabel">—</strong>
+              <span id="secondaryInstrumentConfidence" class="instrument-confidence">—</span>
             </div>
             <div class="spectral-bars">
               <div><span>Graves</span><div class="bar"><i id="secondaryLowBar"></i></div><strong id="secondaryLowPct">—</strong></div>
@@ -164,7 +174,11 @@
         </article>
         <article>
           <strong>Característica espectral</strong>
-          <p>Indica se cada padrão aparece com maior presença relativa em graves, médios ou agudos, sem identificar instrumentos.</p>
+          <p>Indica se cada padrão aparece com maior presença relativa em graves, médios ou agudos.</p>
+        </article>
+        <article>
+          <strong>Classe instrumental provável</strong>
+          <p>Classificação heurística do tipo de fonte percussiva mais compatível com a assinatura espectral e temporal do padrão.</p>
         </article>
       </div>
     </section>

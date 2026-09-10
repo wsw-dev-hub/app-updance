@@ -30,7 +30,12 @@ const CFG = {
   // Nível 2: caracterização espectral por padrão
   spectralWindowSec: 0.055,
   spectralDominanceThreshold: 0.12,
-  spectralMinEvents: 4
+  spectralMinEvents: 4,
+
+  // Nível 3: classificação instrumental heurística
+  instrumentMinConfidence: 0.46,
+  instrumentTransientWindowSec: 0.045,
+  instrumentTailWindowSec: 0.16
 };
 
 const state = {
@@ -787,6 +792,140 @@ function characterizeRhythmLayer(features,eventTimes){
   };
 }
 
+
+function transientShapeAt(features,time){
+  const hop=features.hopSec;
+  const center=Math.round(time/hop);
+  const attackR=Math.max(1,Math.round(CFG.instrumentTransientWindowSec/hop));
+  const tailR=Math.max(2,Math.round(CFG.instrumentTailWindowSec/hop));
+
+  const env=features.onset;
+  let peak=0;
+  for(let i=Math.max(0,center-attackR);i<=Math.min(env.length-1,center+attackR);i++){
+    peak=Math.max(peak,env[i]||0);
+  }
+
+  let tail=0,count=0;
+  for(let i=Math.max(0,center+attackR);i<=Math.min(env.length-1,center+tailR);i++){
+    tail+=(env[i]||0); count++;
+  }
+  tail=count?tail/count:0;
+
+  const sharpness=peak/(tail+1e-6);
+  return {peak,tail,sharpness};
+}
+
+function classifyInstrumentLayer(features,eventTimes,spectral){
+  if(!spectral || !Array.isArray(eventTimes) || eventTimes.length<CFG.spectralMinEvents){
+    return {label:'indeterminado',confidence:0};
+  }
+
+  const shapes=eventTimes.map(t=>transientShapeAt(features,t));
+  const sharpness=median(shapes.map(s=>s.sharpness));
+  const attack=median(shapes.map(s=>s.peak));
+  const tail=median(shapes.map(s=>s.tail));
+
+  const l=spectral.low||0;
+  const m=spectral.mid||0;
+  const h=spectral.high||0;
+
+  // Heurísticas de classes amplas, não reconhecimento de instrumento exato.
+  const candidates=[];
+
+  // Kick / bumbo: grave dominante, ataque definido, pouca sustentação relativa.
+  candidates.push({
+    label:'bumbo / fonte grave percussiva',
+    score:
+      l*.58 +
+      clamp((l-m),0,1)*.18 +
+      clamp(sharpness/4,0,1)*.14 +
+      clamp(1-h,0,1)*.10
+  });
+
+  // Snare/clap: médios/agudos presentes e ataque muito marcado.
+  candidates.push({
+    label:'caixa / palma / ataque médio-agudo',
+    score:
+      m*.34 +
+      h*.30 +
+      clamp(sharpness/5,0,1)*.24 +
+      clamp(1-l,0,1)*.12
+  });
+
+  // Hi-hat/shaker: agudos predominantes e transiente curto.
+  candidates.push({
+    label:'chimbal / shaker / fonte aguda curta',
+    score:
+      h*.60 +
+      clamp(h-m,0,1)*.16 +
+      clamp(sharpness/5.5,0,1)*.18 +
+      clamp(1-l,0,1)*.06
+  });
+
+  // Tom/conga: grave+médio, ataque menos seco e cauda um pouco maior.
+  candidates.push({
+    label:'tom / conga / fonte grave-média',
+    score:
+      (l+m)*.36 +
+      clamp(1-Math.abs(l-m),0,1)*.16 +
+      clamp(tail/(attack+1e-6)*4,0,1)*.20 +
+      clamp(1-h,0,1)*.12
+  });
+
+  // Percussão média genérica.
+  candidates.push({
+    label:'percussão média',
+    score:
+      m*.52 +
+      clamp(1-Math.abs(l-h),0,1)*.12 +
+      clamp(sharpness/4.5,0,1)*.16
+  });
+
+  candidates.sort((a,b)=>b.score-a.score);
+  const best=candidates[0];
+  const second=candidates[1]||{score:0};
+
+  // Confiança combina separação entre hipóteses e consistência espectral.
+  const margin=clamp((best.score-second.score)/.25,0,1);
+  const confidence=clamp(
+    margin*.55 +
+    (spectral.confidence||0)*.35 +
+    clamp(eventTimes.length/24,0,1)*.10,
+    0,1
+  );
+
+  if(confidence<CFG.instrumentMinConfidence){
+    return {
+      label:'classe instrumental incerta',
+      confidence
+    };
+  }
+
+  return {
+    label:best.label,
+    confidence,
+    sharpness,
+    attack,
+    tail
+  };
+}
+
+function renderInstrumentProfile(prefix,profile){
+  const label=$(`${prefix}InstrumentLabel`);
+  const confidence=$(`${prefix}InstrumentConfidence`);
+
+  if(!label || !confidence)return;
+
+  if(!profile){
+    label.textContent='—';
+    confidence.textContent='—';
+    return;
+  }
+
+  label.textContent=profile.label||'indeterminado';
+  confidence.textContent=fmtPct(profile.confidence||0);
+}
+
 function renderSpectralProfile(prefix,profile){
   const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 
@@ -905,6 +1044,18 @@ async function analyze(){
     secondary.events||[]
   );
 
+  const primaryInstrument=classifyInstrumentLayer(
+    features,
+    regularized.beats,
+    primarySpectral
+  );
+
+  const secondaryInstrument=classifyInstrumentLayer(
+    features,
+    secondary.events||[],
+    secondarySpectral
+  );
+
   const localBpms=[];
   for(let i=1;i<regularized.beats.length;i++){
     const dt=regularized.beats[i]-regularized.beats[i-1];
@@ -932,7 +1083,9 @@ async function analyze(){
     hopSec:features.hopSec,
     secondaryLayer:secondary,
     primarySpectral,
-    secondarySpectral
+    secondarySpectral,
+    primaryInstrument,
+    secondaryInstrument
   };
 
   setProgress(100,'Grade rítmica corrigida antes da reprodução.');
@@ -965,6 +1118,12 @@ function renderAnalysis(){
   renderSpectralProfile(
     'secondary',
     sec?.events?.length ? a.secondarySpectral : null
+  );
+
+  renderInstrumentProfile('primary',a.primaryInstrument);
+  renderInstrumentProfile(
+    'secondary',
+    sec?.events?.length ? a.secondaryInstrument : null
   );
 
   const badge=$('syncLock');
