@@ -28,17 +28,23 @@ const CFG = {
   cycleCandidates: [2,3,4,6,8],
 
   // Sincronização hierárquica
-  syncLookaheadSec: 0.11,
-  calibrationBeats: 10,
-  calibrationMaxBeats: 18,
+  syncLookaheadSec: 0.12,
+  visualCommitSec: 0.085,
   maxRuntimeErrorSec: 0.055,
   maxTrackOffsetSec: 0.060,
-  offsetSmoothing: 0.22,
+
+  // Offset inicial é pré-calculado antes do play.
+  preCalibrateBeats: 24,
+  minPreCalibrationSamples: 7,
+
+  // Ajustes aplicados aos marcadores são limitados e só mudam entre beats.
+  maxOffsetApplyStepSec: 0.0030,
+  maxDriftApplyStepSec: 0.00025,
 
   // Drift só é corrigido quando há tendência persistente.
-  driftWindowBeats: 12,
-  driftMinSamples: 8,
-  driftConfidenceThreshold: 0.84,
+  driftWindowBeats: 14,
+  driftMinSamples: 9,
+  driftConfidenceThreshold: 0.86,
   driftSlopeThresholdSecPerBeat: 0.0012,
   maxDriftCorrectionSec: 0.030,
   maxDriftStepSec: 0.00018,
@@ -596,22 +602,32 @@ function estimatedVisualLatency(){
 
 function createSyncTracker(){
   return {
-    state:'CALIBRANDO',
-    trackOffsetSec:0,
-    driftCorrectionSec:0,
+    state:'PRÉ-CALIBRADO',
+
+    trackOffsetTargetSec:0,
+    trackOffsetAppliedSec:0,
+
+    driftTargetSec:0,
+    driftAppliedSec:0,
+
     acceptedErrors:[],
     rawErrors:[],
     rejected:0,
     accepted:0,
     confidence:0,
     locked:false,
-    calibrated:false,
+    calibrated:true,
     lastProcessed:-1,
+
     visualLatencySec:0,
     visualLatencyFrozen:false,
     lastVisualCalibrationHz:0,
+
     driftSlopeSecPerBeat:0,
-    driftConfidence:0
+    driftConfidence:0,
+
+    lastAppliedBeat:-1,
+    committedTargets:new Map()
   };
 }
 
@@ -648,6 +664,32 @@ function runtimeOnsetEvidence(expected){
   const reliable=bestScore>=0.62 && bestStrength>=Math.max(.28,localMed*1.18);
 
   return {observed,error,reliable,strength:bestStrength,score:bestScore};
+}
+
+
+function preCalibrateTrackOffset(){
+  const a=state.analysis;
+  if(!a?.beats?.length || !a?.onset || !a?.hopSec)return {offset:0,samples:0};
+
+  const errors=[];
+  const maxBeats=Math.min(CFG.preCalibrateBeats,a.beats.length);
+
+  for(let i=0;i<maxBeats;i++){
+    const expected=a.beats[i];
+    const ev=runtimeOnsetEvidence(expected);
+    if(!ev || !ev.reliable)continue;
+    if(Math.abs(ev.error)>CFG.maxRuntimeErrorSec)continue;
+    errors.push(ev.error);
+  }
+
+  if(errors.length<CFG.minPreCalibrationSamples){
+    return {offset:0,samples:errors.length};
+  }
+
+  return {
+    offset:robustTrackOffset(errors),
+    samples:errors.length
+  };
 }
 
 function robustTrackOffset(errors){
@@ -720,7 +762,11 @@ function updateHierarchicalSync(beatIndex){
 
   s.lastProcessed=beatIndex;
 
-  const expected=a.beats[beatIndex] + s.trackOffsetSec + s.driftCorrectionSec;
+  // A observação usa o valor realmente aplicado, não o alvo ainda pendente.
+  const expected=a.beats[beatIndex] +
+                 s.trackOffsetAppliedSec +
+                 s.driftAppliedSec;
+
   const ev=runtimeOnsetEvidence(expected);
 
   if(!ev || !ev.reliable || Math.abs(ev.error)>CFG.maxRuntimeErrorSec){
@@ -733,27 +779,7 @@ function updateHierarchicalSync(beatIndex){
   s.rawErrors.push(ev.error);
   if(s.rawErrors.length>48)s.rawErrors.shift();
 
-  if(!s.calibrated){
-    s.acceptedErrors.push(ev.error);
-
-    if(
-      s.acceptedErrors.length>=CFG.calibrationBeats ||
-      beatIndex>=CFG.calibrationMaxBeats
-    ){
-      const offset=robustTrackOffset(s.acceptedErrors);
-      s.trackOffsetSec=offset;
-      s.calibrated=true;
-      s.state='TRAVADO';
-      s.acceptedErrors=[];
-    }
-
-    updateSyncConfidence();
-    return;
-  }
-
-  // Depois da calibração, erro residual é analisado para drift.
-  const residual=ev.error;
-  s.acceptedErrors.push(residual);
+  s.acceptedErrors.push(ev.error);
   if(s.acceptedErrors.length>CFG.driftWindowBeats){
     s.acceptedErrors.shift();
   }
@@ -770,21 +796,20 @@ function updateHierarchicalSync(beatIndex){
     if(persistent){
       s.state='CORRIGINDO DRIFT';
 
-      // Corrige direção do drift de forma extremamente lenta.
       const targetStep=clamp(
         reg.slope*.12,
         -CFG.maxDriftStepSec,
         CFG.maxDriftStepSec
       );
 
-      s.driftCorrectionSec=clamp(
-        s.driftCorrectionSec+targetStep,
+      // Atualiza apenas o ALVO. A camada de apresentação converge em beats futuros.
+      s.driftTargetSec=clamp(
+        s.driftTargetSec+targetStep,
         -CFG.maxDriftCorrectionSec,
         CFG.maxDriftCorrectionSec
       );
     }else{
       s.state='TRAVADO';
-      s.driftConfidence*=.98;
     }
   }
 
@@ -795,7 +820,7 @@ function updateSyncConfidence(){
   const s=state.sync;
   if(!s)return;
 
-  const recent=(s.calibrated?s.acceptedErrors:s.rawErrors).slice(-12);
+  const recent=s.acceptedErrors.slice(-12);
   const residual=recent.length?median(recent.map(Math.abs)):.050;
   const sampleScore=clamp(s.accepted/Math.max(1,CFG.calibrationBeats),0,1);
   const residualScore=clamp(1-residual/.040,0,1);
@@ -813,10 +838,63 @@ function updateSyncConfidence(){
            s.confidence>=CFG.lockConfidence;
 }
 
+function applyPendingSyncForBeat(index){
+  const s=state.sync;
+  if(!s || index<=s.lastAppliedBeat)return;
+  s.lastAppliedBeat=index;
+
+  const offsetDelta=s.trackOffsetTargetSec-s.trackOffsetAppliedSec;
+  s.trackOffsetAppliedSec += clamp(
+    offsetDelta,
+    -CFG.maxOffsetApplyStepSec,
+    CFG.maxOffsetApplyStepSec
+  );
+
+  const driftDelta=s.driftTargetSec-s.driftAppliedSec;
+  s.driftAppliedSec += clamp(
+    driftDelta,
+    -CFG.maxDriftApplyStepSec,
+    CFG.maxDriftApplyStepSec
+  );
+}
+
 function correctedBeatTime(index){
   const a=state.analysis,s=state.sync;
   if(!a || !s)return a?.beats?.[index]??0;
-  return a.beats[index] + s.trackOffsetSec + s.driftCorrectionSec;
+
+  return a.beats[index] +
+         s.trackOffsetAppliedSec +
+         s.driftAppliedSec;
+}
+
+function commitBeatTarget(index){
+  const s=state.sync;
+  if(!s)return correctedBeatTime(index);
+
+  if(s.committedTargets.has(index)){
+    return s.committedTargets.get(index);
+  }
+
+  // Só aqui a correção pendente passa a valer para o próximo marcador.
+  applyPendingSyncForBeat(index);
+
+  const t=correctedBeatTime(index);
+  s.committedTargets.set(index,t);
+
+  // Evita crescimento indefinido do mapa.
+  for(const key of s.committedTargets.keys()){
+    if(key<index-4)s.committedTargets.delete(key);
+  }
+
+  return t;
+}
+
+function beatTargetTime(index){
+  const s=state.sync;
+  if(s?.committedTargets?.has(index)){
+    return s.committedTargets.get(index);
+  }
+  return correctedBeatTime(index);
 }
 
 function updateVisualLead(){
@@ -840,8 +918,11 @@ function scheduleRuntimeClicks(elapsed){
   const horizon=elapsed+CFG.syncLookaheadSec;
 
   while(state.clickIndex<a.beats.length){
-    const target=correctedBeatTime(state.clickIndex);
-    if(target>horizon)break;
+    const preview=beatTargetTime(state.clickIndex);
+    if(preview>horizon)break;
+
+    const target=commitBeatTarget(state.clickIndex);
+
     if(target>=elapsed-.015){
       scheduleClick(state.startAt+target,(state.clickIndex%cycle)===0);
     }
@@ -857,11 +938,22 @@ function updateSyncPanel(){
   const visualSec=s.visualLatencyFrozen?s.visualLatencySec:estimatedVisualLatency();
   const visualMs=visualSec*1000;
 
-  const recent=(s.calibrated?s.acceptedErrors:s.rawErrors).slice(-12);
+  const recent=s.acceptedErrors.slice(-12);
   const residualMs=recent.length?median(recent.map(Math.abs))*1000:0;
 
-  $('trackOffset').textContent=`${s.trackOffsetSec>=0?'+':''}${(s.trackOffsetSec*1000).toFixed(1)} ms`;
-  $('driftCorrection').textContent=`${s.driftCorrectionSec>=0?'+':''}${(s.driftCorrectionSec*1000).toFixed(2)} ms`;
+  const offsetAppliedMs=s.trackOffsetAppliedSec*1000;
+  const offsetTargetMs=s.trackOffsetTargetSec*1000;
+  const driftAppliedMs=s.driftAppliedSec*1000;
+  const driftTargetMs=s.driftTargetSec*1000;
+
+  $('trackOffset').textContent=
+    `${offsetAppliedMs>=0?'+':''}${offsetAppliedMs.toFixed(1)} ms` +
+    (Math.abs(offsetTargetMs-offsetAppliedMs)>.2 ? ` → ${offsetTargetMs.toFixed(1)}` : '');
+
+  $('driftCorrection').textContent=
+    `${driftAppliedMs>=0?'+':''}${driftAppliedMs.toFixed(2)} ms` +
+    (Math.abs(driftTargetMs-driftAppliedMs)>.05 ? ` → ${driftTargetMs.toFixed(2)}` : '');
+
   $('residualError').textContent=recent.length?`±${residualMs.toFixed(1)} ms`:'—';
   $('audioLatency').textContent=`${audioMs.toFixed(1)} ms`;
   $('visualLatency').textContent=`${visualMs.toFixed(1)} ms`;
@@ -871,18 +963,15 @@ function updateSyncPanel(){
   $('rejectedSamples').textContent=String(s.rejected);
 
   const badge=$('syncLock');
-  if(!s.calibrated){
-    badge.textContent='CALIBRANDO';
-    badge.className='sync-badge calibrating';
-  }else if(s.state==='CORRIGINDO DRIFT'){
+  if(s.state==='CORRIGINDO DRIFT'){
     badge.textContent='CORRIGINDO DRIFT';
     badge.className='sync-badge drifting';
-  }else if(s.locked){
+  }else if(s.visualLatencyFrozen){
     badge.textContent='TRAVADO';
     badge.className='sync-badge locked';
   }else{
-    badge.textContent='TRAVADO';
-    badge.className='sync-badge';
+    badge.textContent='CALIBRANDO TELA';
+    badge.className='sync-badge calibrating';
   }
 }
 
@@ -927,6 +1016,15 @@ async function start(){
   state.lastRafTs=0;
   state.rafIntervals=[];
   state.sync=createSyncTracker();
+
+  // Como todo o áudio já foi analisado, o offset global pode ser estimado ANTES
+  // do primeiro flash. Isso elimina o salto de calibração observado na V4.
+  const pre=preCalibrateTrackOffset();
+  state.sync.trackOffsetTargetSec=pre.offset;
+  state.sync.trackOffsetAppliedSec=pre.offset;
+  state.sync.accepted=pre.samples;
+  state.sync.state='TRAVADO';
+
   state.hits=0;state.tapErrors=[];state.streak=0;state.tappedBeats.clear();
   updateTapStats();
   updateVisualLead();
@@ -980,9 +1078,18 @@ function loop(ts){
 
   scheduleRuntimeClicks(elapsed);
 
-  // Renderização usa o relógio do áudio e compensação visual calibrada/congelada.
+  // Quando o marcador entra na janela de compromisso, seu tempo é congelado.
+  // Correções posteriores passam a valer somente para o marcador seguinte.
+  if(state.beatIndex<a.beats.length){
+    const preview=beatTargetTime(state.beatIndex)+state.visualLeadSec;
+    if(preview-elapsed<=CFG.visualCommitSec){
+      commitBeatTarget(state.beatIndex);
+    }
+  }
+
+  // O sinal luminoso e o clique compartilham o mesmo beat comprometido.
   while(state.beatIndex<a.beats.length){
-    const target=correctedBeatTime(state.beatIndex)+state.visualLeadSec;
+    const target=beatTargetTime(state.beatIndex)+state.visualLeadSec;
     if(elapsed+.003<target)break;
     flashBeat((state.beatIndex%cycle)+1);
     state.beatIndex++;
@@ -1007,7 +1114,7 @@ function nearestBeatError(elapsed){
   }
 
   for(let i=Math.max(0,lo-3);i<=Math.min(beats.length-1,lo+3);i++){
-    const diff=Math.abs(elapsed-correctedBeatTime(i));
+    const diff=Math.abs(elapsed-beatTargetTime(i));
     if(diff<d){d=diff;best=i;}
   }
   return {index:best,error:d};
