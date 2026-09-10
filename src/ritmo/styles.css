@@ -66,3 +66,6 @@ h2{margin:0 0 16px}.muted{color:var(--muted)}
 .sync-metrics span{display:block;color:var(--muted);font-size:.72rem}
 .sync-metrics strong{font-size:1rem}
 @media(max-width:600px){.sync-metrics{grid-template-columns:repeat(2,1fr)}}
+
+.sync-badge.calibrating{color:var(--warn);border-color:rgba(255,189,89,.5)}
+.sync-badge.drifting{color:#8dc7ff;border-color:rgba(141,199,255,.5)}

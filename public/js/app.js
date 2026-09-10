@@ -27,18 +27,28 @@ const CFG = {
   maxIntervalChange: 0.025,
   cycleCandidates: [2,3,4,6,8],
 
-  // Sincronização dinâmica em reprodução
+  // Sincronização hierárquica
   syncLookaheadSec: 0.11,
-  phaseGain: 0.12,
-  phaseGainLocked: 0.07,
-  periodGain: 0.0015,
-  maxPhaseSec: 0.040,
-  maxPeriodCorrectionSec: 0.003,
-  maxRuntimeErrorSec: 0.050,
-  maxPhaseStepSec: 0.006,
-  lockMinSamples: 5,
+  calibrationBeats: 10,
+  calibrationMaxBeats: 18,
+  maxRuntimeErrorSec: 0.055,
+  maxTrackOffsetSec: 0.060,
+  offsetSmoothing: 0.22,
+
+  // Drift só é corrigido quando há tendência persistente.
+  driftWindowBeats: 12,
+  driftMinSamples: 8,
+  driftConfidenceThreshold: 0.84,
+  driftSlopeThresholdSecPerBeat: 0.0012,
+  maxDriftCorrectionSec: 0.030,
+  maxDriftStepSec: 0.00018,
+
+  // Latência visual é calibrada e congelada.
+  visualCalibrationFrames: 90,
+  visualRecalibrationThresholdMs: 3.5,
+
   lockResidualSec: 0.014,
-  lockConfidence: 0.72
+  lockConfidence: 0.78
 };
 
 function setProgress(v,text){
@@ -556,12 +566,15 @@ function renderAnalysis(){
   if($('syncLock')){
     $('syncLock').textContent='AGUARDANDO';
     $('syncLock').className='sync-badge';
-    $('phaseCorrection').textContent='—';
+    $('trackOffset').textContent='—';
+    $('driftCorrection').textContent='—';
     $('residualError').textContent='—';
     $('audioLatency').textContent='—';
     $('visualLatency').textContent='—';
     $('trackerConfidence').textContent='—';
-    $('adjustedBeats').textContent='0';
+    $('driftSlope').textContent='—';
+    $('syncSamples').textContent='0';
+    $('rejectedSamples').textContent='0';
   }
 }
 
@@ -583,16 +596,22 @@ function estimatedVisualLatency(){
 
 function createSyncTracker(){
   return {
-    phaseSec:0,
-    periodSec:0,
-    errors:[],
-    accepted:0,
+    state:'CALIBRANDO',
+    trackOffsetSec:0,
+    driftCorrectionSec:0,
+    acceptedErrors:[],
+    rawErrors:[],
     rejected:0,
+    accepted:0,
     confidence:0,
     locked:false,
+    calibrated:false,
     lastProcessed:-1,
-    adjustedBeats:0,
-    nextTargets:new Map()
+    visualLatencySec:0,
+    visualLatencyFrozen:false,
+    lastVisualCalibrationHz:0,
+    driftSlopeSecPerBeat:0,
+    driftConfidence:0
   };
 }
 
@@ -600,12 +619,11 @@ function runtimeOnsetEvidence(expected){
   const a=state.analysis;
   if(!a?.onset || !a?.hopSec)return null;
 
-  // Procura evidência ao redor do beat previsto, mas a distância também pesa.
-  const window=Math.min(CFG.maxRuntimeErrorSec,a.interval*.08);
+  const window=Math.min(CFG.maxRuntimeErrorSec,a.interval*.085);
   const center=Math.round(expected/a.hopSec);
   const radius=Math.max(2,Math.round(window/a.hopSec));
 
-  let neighborhood=[];
+  const neighborhood=[];
   for(let i=Math.max(0,center-radius*3);i<=Math.min(a.onset.length-1,center+radius*3);i++){
     neighborhood.push(a.onset[i]||0);
   }
@@ -617,35 +635,93 @@ function runtimeOnsetEvidence(expected){
     const strength=a.onset[i]||0;
     const dist=Math.abs(i-center)/Math.max(1,radius);
     const prominence=(strength-localMed)/(localSd+1e-6);
-    const score=prominence*(1-.38*dist);
+    const score=prominence*(1-.40*dist);
     if(score>bestScore){
-      bestScore=score;bestIdx=i;bestStrength=strength;
+      bestScore=score;
+      bestIdx=i;
+      bestStrength=strength;
     }
   }
 
   const observed=bestIdx*a.hopSec;
   const error=observed-expected;
-  const reliable=bestScore>=0.55 && bestStrength>=Math.max(.25,localMed*1.15);
+  const reliable=bestScore>=0.62 && bestStrength>=Math.max(.28,localMed*1.18);
 
-  return {
-    observed,error,reliable,
-    strength:bestStrength,
-    score:bestScore
-  };
+  return {observed,error,reliable,strength:bestStrength,score:bestScore};
 }
 
-function updateDynamicSync(beatIndex){
+function robustTrackOffset(errors){
+  if(!errors.length)return 0;
+  const sorted=[...errors].sort((a,b)=>a-b);
+  const q1=sorted[Math.floor((sorted.length-1)*.25)];
+  const q3=sorted[Math.floor((sorted.length-1)*.75)];
+  const iqr=Math.max(.004,q3-q1);
+  const filtered=sorted.filter(v=>v>=q1-1.5*iqr && v<=q3+1.5*iqr);
+  return clamp(median(filtered.length?filtered:sorted),-CFG.maxTrackOffsetSec,CFG.maxTrackOffsetSec);
+}
+
+function linearRegressionSlope(values){
+  if(values.length<2)return {slope:0,r2:0};
+  const n=values.length;
+  const mx=(n-1)/2;
+  const my=mean(values);
+  let num=0,den=0,ssTot=0,ssRes=0;
+  for(let i=0;i<n;i++){
+    num+=(i-mx)*(values[i]-my);
+    den+=(i-mx)*(i-mx);
+  }
+  const slope=den?num/den:0;
+  const intercept=my-slope*mx;
+  for(let i=0;i<n;i++){
+    const pred=intercept+slope*i;
+    ssTot+=(values[i]-my)*(values[i]-my);
+    ssRes+=(values[i]-pred)*(values[i]-pred);
+  }
+  const r2=ssTot>1e-12?clamp(1-ssRes/ssTot,0,1):0;
+  return {slope,r2};
+}
+
+function calibrateVisualLatency(){
+  const s=state.sync;
+  if(!s || s.visualLatencyFrozen)return;
+
+  const arr=state.rafIntervals
+    .slice(-CFG.visualCalibrationFrames)
+    .filter(v=>v>5&&v<80);
+
+  if(arr.length<Math.min(45,CFG.visualCalibrationFrames))return;
+
+  const frameMs=median(arr);
+  s.visualLatencySec=clamp(frameMs/2000,0,.035);
+  s.lastVisualCalibrationHz=1000/frameMs;
+  s.visualLatencyFrozen=true;
+}
+
+function maybeRecalibrateVisualLatency(){
+  const s=state.sync;
+  if(!s || !s.visualLatencyFrozen)return;
+
+  const arr=state.rafIntervals.slice(-60).filter(v=>v>5&&v<80);
+  if(arr.length<45)return;
+
+  const frameMs=median(arr);
+  const currentMs=s.visualLatencySec*2000;
+  if(Math.abs(frameMs-currentMs)>=CFG.visualRecalibrationThresholdMs){
+    // Só reabre calibração quando há mudança sustentada no frame pacing.
+    s.visualLatencyFrozen=false;
+  }
+}
+
+function updateHierarchicalSync(beatIndex){
   const s=state.sync;
   const a=state.analysis;
   if(!s || !a || beatIndex<0 || beatIndex>=a.beats.length)return;
-
-  // Nunca reaprende o mesmo beat.
   if(beatIndex<=s.lastProcessed)return;
+
   s.lastProcessed=beatIndex;
 
-  const base=a.beats[beatIndex];
-  const predicted=base+s.phaseSec+s.periodSec*beatIndex;
-  const ev=runtimeOnsetEvidence(predicted);
+  const expected=a.beats[beatIndex] + s.trackOffsetSec + s.driftCorrectionSec;
+  const ev=runtimeOnsetEvidence(expected);
 
   if(!ev || !ev.reliable || Math.abs(ev.error)>CFG.maxRuntimeErrorSec){
     s.rejected++;
@@ -653,45 +729,86 @@ function updateDynamicSync(beatIndex){
     return;
   }
 
-  s.errors.push(ev.error);
-  if(s.errors.length>24)s.errors.shift();
+  s.accepted++;
+  s.rawErrors.push(ev.error);
+  if(s.rawErrors.length>48)s.rawErrors.shift();
 
-  // Consenso recente: evita reagir a um único transiente.
-  const recent=s.errors.slice(-4);
-  const medErr=median(recent);
-  const consistent = recent.length<3 ||
-    stdev(recent) <= .018 ||
-    recent.filter(v=>Math.sign(v)===Math.sign(medErr)).length>=3;
+  if(!s.calibrated){
+    s.acceptedErrors.push(ev.error);
 
-  if(!consistent){
-    s.rejected++;
+    if(
+      s.acceptedErrors.length>=CFG.calibrationBeats ||
+      beatIndex>=CFG.calibrationMaxBeats
+    ){
+      const offset=robustTrackOffset(s.acceptedErrors);
+      s.trackOffsetSec=offset;
+      s.calibrated=true;
+      s.state='TRAVADO';
+      s.acceptedErrors=[];
+    }
+
     updateSyncConfidence();
     return;
   }
 
-  const gain=s.locked?CFG.phaseGainLocked:CFG.phaseGain;
-  let phaseStep=clamp(medErr*gain,-CFG.maxPhaseStepSec,CFG.maxPhaseStepSec);
-  s.phaseSec=clamp(s.phaseSec+phaseStep,-CFG.maxPhaseSec,CFG.maxPhaseSec);
+  // Depois da calibração, erro residual é analisado para drift.
+  const residual=ev.error;
+  s.acceptedErrors.push(residual);
+  if(s.acceptedErrors.length>CFG.driftWindowBeats){
+    s.acceptedErrors.shift();
+  }
 
-  // Correção de período é propositalmente muito lenta.
-  const periodStep=clamp(medErr*CFG.periodGain,-0.00035,0.00035);
-  s.periodSec=clamp(s.periodSec+periodStep,-CFG.maxPeriodCorrectionSec,CFG.maxPeriodCorrectionSec);
+  if(s.acceptedErrors.length>=CFG.driftMinSamples){
+    const reg=linearRegressionSlope(s.acceptedErrors);
+    s.driftSlopeSecPerBeat=reg.slope;
+    s.driftConfidence=reg.r2;
 
-  s.accepted++;
-  if(Math.abs(phaseStep)>.0005)s.adjustedBeats++;
+    const persistent =
+      reg.r2>=CFG.driftConfidenceThreshold &&
+      Math.abs(reg.slope)>=CFG.driftSlopeThresholdSecPerBeat;
+
+    if(persistent){
+      s.state='CORRIGINDO DRIFT';
+
+      // Corrige direção do drift de forma extremamente lenta.
+      const targetStep=clamp(
+        reg.slope*.12,
+        -CFG.maxDriftStepSec,
+        CFG.maxDriftStepSec
+      );
+
+      s.driftCorrectionSec=clamp(
+        s.driftCorrectionSec+targetStep,
+        -CFG.maxDriftCorrectionSec,
+        CFG.maxDriftCorrectionSec
+      );
+    }else{
+      s.state='TRAVADO';
+      s.driftConfidence*=.98;
+    }
+  }
+
   updateSyncConfidence();
 }
 
 function updateSyncConfidence(){
   const s=state.sync;
   if(!s)return;
-  const recent=s.errors.slice(-12);
-  const residual=recent.length?median(recent.map(Math.abs)):1;
-  const sampleScore=clamp(s.accepted/Math.max(1,CFG.lockMinSamples),0,1);
-  const residualScore=clamp(1-residual/.035,0,1);
+
+  const recent=(s.calibrated?s.acceptedErrors:s.rawErrors).slice(-12);
+  const residual=recent.length?median(recent.map(Math.abs)):.050;
+  const sampleScore=clamp(s.accepted/Math.max(1,CFG.calibrationBeats),0,1);
+  const residualScore=clamp(1-residual/.040,0,1);
   const acceptance=s.accepted/Math.max(1,s.accepted+s.rejected);
-  s.confidence=clamp(sampleScore*.35+residualScore*.40+acceptance*.25,0,1);
-  s.locked=s.accepted>=CFG.lockMinSamples &&
+
+  s.confidence=clamp(
+    sampleScore*.30+
+    residualScore*.45+
+    acceptance*.25,
+    0,1
+  );
+
+  s.locked=s.calibrated &&
            residual<=CFG.lockResidualSec &&
            s.confidence>=CFG.lockConfidence;
 }
@@ -699,14 +816,20 @@ function updateSyncConfidence(){
 function correctedBeatTime(index){
   const a=state.analysis,s=state.sync;
   if(!a || !s)return a?.beats?.[index]??0;
-  return a.beats[index] + s.phaseSec + s.periodSec*index;
+  return a.beats[index] + s.trackOffsetSec + s.driftCorrectionSec;
 }
 
 function updateVisualLead(){
+  const s=state.sync;
+  if(!s)return;
+
+  calibrateVisualLatency();
+  maybeRecalibrateVisualLatency();
+
   const audio=estimatedAudioLatency();
-  const visual=estimatedVisualLatency();
-  // Se o áudio demora mais para chegar ao usuário que a tela, o visual pode aguardar.
-  // Se a tela for mais lenta, o evento visual é preparado antes.
+  const visual=s.visualLatencyFrozen?s.visualLatencySec:estimatedVisualLatency();
+
+  // Compensação fixa enquanto a calibração visual estiver congelada.
   state.visualLeadSec=clamp(visual-audio,-.080,.080);
 }
 
@@ -731,26 +854,34 @@ function updateSyncPanel(){
   if(!s)return;
 
   const audioMs=estimatedAudioLatency()*1000;
-  const visualMs=estimatedVisualLatency()*1000;
-  const recent=s.errors.slice(-12);
+  const visualSec=s.visualLatencyFrozen?s.visualLatencySec:estimatedVisualLatency();
+  const visualMs=visualSec*1000;
+
+  const recent=(s.calibrated?s.acceptedErrors:s.rawErrors).slice(-12);
   const residualMs=recent.length?median(recent.map(Math.abs))*1000:0;
 
-  $('phaseCorrection').textContent=`${s.phaseSec>=0?'+':''}${(s.phaseSec*1000).toFixed(1)} ms`;
+  $('trackOffset').textContent=`${s.trackOffsetSec>=0?'+':''}${(s.trackOffsetSec*1000).toFixed(1)} ms`;
+  $('driftCorrection').textContent=`${s.driftCorrectionSec>=0?'+':''}${(s.driftCorrectionSec*1000).toFixed(2)} ms`;
   $('residualError').textContent=recent.length?`±${residualMs.toFixed(1)} ms`:'—';
   $('audioLatency').textContent=`${audioMs.toFixed(1)} ms`;
   $('visualLatency').textContent=`${visualMs.toFixed(1)} ms`;
   $('trackerConfidence').textContent=fmtPct(s.confidence);
-  $('adjustedBeats').textContent=String(s.adjustedBeats);
+  $('driftSlope').textContent=`${(s.driftSlopeSecPerBeat*1000).toFixed(3)} ms/beat`;
+  $('syncSamples').textContent=String(s.accepted);
+  $('rejectedSamples').textContent=String(s.rejected);
 
   const badge=$('syncLock');
-  if(s.locked){
+  if(!s.calibrated){
+    badge.textContent='CALIBRANDO';
+    badge.className='sync-badge calibrating';
+  }else if(s.state==='CORRIGINDO DRIFT'){
+    badge.textContent='CORRIGINDO DRIFT';
+    badge.className='sync-badge drifting';
+  }else if(s.locked){
     badge.textContent='TRAVADO';
     badge.className='sync-badge locked';
-  }else if(s.accepted>0){
-    badge.textContent='APRENDENDO';
-    badge.className='sync-badge learning';
   }else{
-    badge.textContent='AGUARDANDO';
+    badge.textContent='TRAVADO';
     badge.className='sync-badge';
   }
 }
@@ -839,17 +970,17 @@ function loop(ts){
   const a=state.analysis;
   const cycle=a.cycleLength||4;
 
-  // Tracker aprende somente com beats que já ocorreram; correções afetam o futuro.
+  // Aprende somente depois do pulso já ter ocorrido. Nenhum beat já exibido é movido.
   while(state.sync.lastProcessed+1<a.beats.length){
     const i=state.sync.lastProcessed+1;
     const expected=correctedBeatTime(i);
-    if(elapsed<expected+.018)break;
-    updateDynamicSync(i);
+    if(elapsed<expected+.022)break;
+    updateHierarchicalSync(i);
   }
 
   scheduleRuntimeClicks(elapsed);
 
-  // Renderização usa o mesmo relógio do áudio e compensação relativa de saída.
+  // Renderização usa o relógio do áudio e compensação visual calibrada/congelada.
   while(state.beatIndex<a.beats.length){
     const target=correctedBeatTime(state.beatIndex)+state.visualLeadSec;
     if(elapsed+.003<target)break;
