@@ -385,7 +385,18 @@ function runRhythmWorker(mono,sampleRate){
     let worker;try{worker=new Worker('./rhythm-worker.js');}catch(e){reject(new Error('Não foi possível iniciar o analisador. Execute o projeto via localhost/HTTPS.'));return;}
     state.worker=worker;
     worker.onmessage=e=>{const m=e.data||{};if(m.type==='progress'){setAnalysisProgress(m.value);setAnalysisStatus(m.message+'…');}else if(m.type==='result'){worker.terminate();state.worker=null;resolve(m.result);}else if(m.type==='error'){worker.terminate();state.worker=null;reject(new Error(m.message));}};
-    worker.onerror=e=>{worker.terminate();state.worker=null;reject(new Error(`Falha no Worker: ${e.message||'erro desconhecido'}`));};
+        worker.onerror=(err)=>{
+      // ErrorEvent vazio em Chrome tipicamente indica: (a) script 404, (b) MIME
+      // não-JS, (c) violação de CSP worker-src. filename/lineno chegam vazios
+      // no caso (a), mas presentes em (b) e (c). Logamos o cru para diagnóstico.
+      const detail = err && (err.message || err.filename || err.type)
+        ? `${err.message || 'sem mensagem'} @ ${err.filename || '?'}:${err.lineno || '?'}`
+        : 'erro desconhecido (provável 404, MIME não-JS ou CSP em rhythm-worker.js)';
+      console.error('[runRhythmWorker] onerror:', err);
+      reject(new Error(`Falha no Worker: ${detail}`));
+      worker.terminate();
+      state.worker=null;
+    };
     worker.postMessage({samples:mono,sampleRate},[mono.buffer]);
   });
 }
