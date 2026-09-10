@@ -73,6 +73,13 @@
     --md-transition:    240ms ease;
 }
 
+button {
+    /* margin: 5px; */
+    margin-right: 5px;
+    margin-bottom: 12px;
+    /* padding-right: 1.5rem !important; */
+}
+
 /* ════════════════════════════════════════════════
    2) PAINEL DE ANÁLISE (BPM / Confiança / Estabilidade)
    ------------------------------------------------
