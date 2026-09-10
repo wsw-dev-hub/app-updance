@@ -1,0 +1,325 @@
+/* ============================================================
+   PERFORMANCE ANALYZER — organização visual alinhada ao app de Ritmo
+   Base cromática: tokens UDX existentes em blog.css / trailsFormat.css
+============================================================ */
+
+.performance-page{
+    --pf-surface: rgba(2,2,26,.66);
+    --pf-surface-2: rgba(17,2,115,.13);
+    --pf-border: var(--udx-border, rgba(223,224,242,.12));
+    --pf-grad: var(--seg-grad, var(--udx-grad-apps, linear-gradient(135deg,#BF0449,#6610f2)));
+    --pf-glow: var(--seg-glow, rgba(191,4,73,.32));
+}
+
+.performance-page .performance-module-badge{
+    background: var(--pf-grad);
+}
+
+.performance-hero{
+    padding-top: clamp(58px,7vw,96px);
+    padding-bottom: clamp(38px,5vw,64px);
+}
+
+.performance-hero .apps-hero__inner{
+    max-width: 900px;
+}
+
+.performance-main{
+    max-width: 1280px;
+}
+
+.performance-page-heading{
+    position: relative;
+}
+
+.performance-section-index,
+.performance-eyebrow{
+    display: inline-block;
+    color: var(--udx-primary-hot, #FA33A1);
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+}
+
+.performance-page-heading .page-heading{
+    margin-top: .3rem;
+    margin-bottom: .35rem;
+}
+
+.performance-workspace{
+    align-items: stretch;
+    margin-bottom: 30px;
+}
+
+.performance-controls-column{
+    display: flex;
+    flex-direction: column;
+}
+
+.performance-controls-column .performance-settings-card{
+    flex: 1;
+}
+
+.performance-page .udx-card,
+.performance-page .chart-section{
+    border: 1px solid var(--pf-border);
+    background:
+        linear-gradient(180deg, rgba(255,255,255,.012), transparent),
+        var(--pf-surface);
+    box-shadow: var(--udx-shadow-card, 0 4px 28px rgba(0,0,0,.42));
+}
+
+.performance-page .udx-card{
+    border-radius: var(--udx-radius-lg, 16px);
+}
+
+.performance-upload-card .card-body,
+.performance-settings-card .card-body,
+.performance-preview-card .card-body{
+    padding: 20px;
+}
+
+.performance-upload-card .form-control,
+.performance-settings-card .form-select{
+    border-color: var(--pf-border);
+    background-color: rgba(17,2,115,.12);
+}
+
+.performance-upload-card .progress{
+    height: 8px;
+    background: rgba(223,224,242,.08);
+}
+
+.performance-upload-card .progress-bar{
+    background: var(--pf-grad);
+}
+
+.performance-preview-column{
+    display: flex;
+}
+
+.performance-preview-card{
+    width: 100%;
+    min-height: 100%;
+}
+
+.performance-card-head{
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.performance-card-title{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.performance-card-icon{
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    color: #fff;
+    background: var(--pf-grad);
+    box-shadow: 0 7px 22px var(--pf-glow);
+    font-size: 1.25rem;
+}
+
+.performance-card-icon--preview{
+    background: linear-gradient(135deg,#6f42c1,#430ABF);
+}
+
+.performance-status-pill{
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(111,66,193,.30);
+    background: rgba(111,66,193,.12);
+    color: #c8b8ef;
+    font-size: .67rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.performance-preview-card .video-canvas-wrapper{
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid var(--pf-border);
+    background: #000;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.02);
+}
+
+.performance-preview-card .timeline-container{
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+
+.performance-preview-card .timeline{
+    border-radius: 999px;
+}
+
+.performance-analysis-heading{
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    margin: 12px 0 18px;
+    padding-top: 8px;
+}
+
+.performance-analysis-heading h2{
+    margin: 0 0 4px;
+    font-size: clamp(1.25rem,2vw,1.7rem);
+    color: var(--udx-text, #DFE0F2);
+}
+
+.performance-analysis-grid{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 18px;
+}
+
+.performance-analysis-grid .chart-section{
+    margin-top: 0;
+    min-width: 0;
+    border-radius: var(--udx-radius-lg, 16px);
+}
+
+.performance-chart-card--explosion,
+.performance-chart-card--effort{
+    min-height: 100%;
+}
+
+.performance-chart-card--fundamentals,
+.performance-results-card{
+    grid-column: 1 / -1;
+}
+
+.performance-analysis-grid .chart-section h3{
+    position: relative;
+    margin-bottom: .35rem;
+    padding-left: 13px;
+}
+
+.performance-analysis-grid .chart-section h3::before{
+    content: "";
+    position: absolute;
+    left: 0;
+    top: .15em;
+    bottom: .15em;
+    width: 4px;
+    border-radius: 999px;
+    background: var(--pf-grad);
+    box-shadow: 0 0 16px var(--pf-glow);
+}
+
+.performance-analysis-grid .chart-canvas-wrap{
+    margin-top: 12px;
+}
+
+.performance-results-card #output{
+    border: 1px solid var(--pf-border);
+    border-radius: 10px;
+    background: rgba(2,2,26,.42);
+}
+
+.performance-page .udx-mode-switch{
+    flex-wrap: wrap;
+}
+
+.performance-page .btn-udx-modal{
+    border-radius: 8px;
+}
+
+.performance-page .type-chip{
+    max-width: max-content;
+}
+
+[data-bs-theme="light"] .performance-page .udx-card,
+[data-bs-theme="light"] .performance-page .chart-section{
+    background: rgba(255,255,255,.78);
+}
+
+[data-bs-theme="light"] .performance-upload-card .form-control,
+[data-bs-theme="light"] .performance-settings-card .form-select{
+    background-color: rgba(87,8,166,.04);
+}
+
+[data-bs-theme="light"] .performance-analysis-heading h2{
+    color: #270140;
+}
+
+@media (max-width: 991.98px){
+    .performance-controls-column,
+    .performance-preview-column{
+        width: 100%;
+    }
+
+    .performance-analysis-grid{
+        grid-template-columns: 1fr;
+    }
+
+    .performance-chart-card--fundamentals,
+    .performance-results-card{
+        grid-column: auto;
+    }
+}
+
+@media (max-width: 767.98px){
+    .performance-module-badge{
+        display: none !important;
+    }
+
+    .performance-topbar{
+        gap: .5rem !important;
+        padding: 9px 12px !important;
+    }
+
+    .performance-preview-card .card-body{
+        padding: 14px;
+    }
+
+    .performance-card-head{
+        flex-direction: column;
+    }
+
+    .performance-analysis-heading{
+        margin-top: 4px;
+    }
+}
+
+@media (max-width: 575.98px){
+    .performance-hero{
+        padding-top: 48px;
+        padding-bottom: 34px;
+    }
+
+    .performance-hero h1{
+        font-size: clamp(1.7rem,9vw,2.25rem);
+    }
+
+    .performance-upload-card .card-body,
+    .performance-settings-card .card-body{
+        padding: 16px 14px;
+    }
+
+    .performance-analysis-grid{
+        gap: 14px;
+    }
+
+    .performance-analysis-grid .chart-section{
+        padding: 16px 12px 14px;
+    }
+
+    .performance-analysis-grid .chart-canvas-wrap{
+        height: 240px;
+    }
+
+    .performance-page .udx-mode-switch__btn{
+        flex: 1 1 auto;
+    }
+}
