@@ -35,13 +35,7 @@ const CFG = {
   // Nível 3: classificação instrumental heurística
   instrumentMinConfidence: 0.46,
   instrumentTransientWindowSec: 0.045,
-  instrumentTailWindowSec: 0.16,
-
-  // V11: espectro mais relevante por segmento para marcar pulsos
-  segmentBars: 4,
-  segmentMinSec: 6,
-  segmentMaxSec: 18,
-  relevanceFloor: 0.20
+  instrumentTailWindowSec: 0.16
 };
 
 const state = {
@@ -224,82 +218,6 @@ function extractOnsetEnvelope(samples,sr){
   };
 }
 
-
-function segmentLengthSec(duration,bpm){
-  const barSec=(60/bpm)*4;
-  return clamp(
-    barSec*CFG.segmentBars,
-    CFG.segmentMinSec,
-    CFG.segmentMaxSec
-  );
-}
-
-function sliceArray(arr,start,end){
-  const s=Math.max(0,Math.floor(start));
-  const e=Math.min(arr.length,Math.ceil(end));
-  return arr.slice ? arr.slice(s,e) : Float32Array.from(Array.from(arr).slice(s,e));
-}
-
-function relevantEnvelopeForSegment(features,startSec,endSec){
-  const start=Math.round(startSec/features.hopSec);
-  const end=Math.round(endSec/features.hopSec);
-
-  const bands=[
-    {name:'grave',env:features.onsetLow},
-    {name:'médio',env:features.onsetMid},
-    {name:'agudo',env:features.onsetHigh}
-  ];
-
-  const stats=bands.map(b=>{
-    const seg=Array.from(b.env.slice(start,end));
-    const med=median(seg);
-    const sd=stdev(seg);
-    const peak=seg.length?Math.max(...seg):0;
-    const info=sd*.62 + peak*.25 + med*.13;
-    return {...b,info};
-  });
-
-  stats.sort((a,b)=>b.info-a.info);
-  const best=stats[0];
-
-  return {
-    name:best?.name||'combinado',
-    env:best?.env||features.onset,
-    score:best?.info||0,
-    alternatives:stats
-  };
-}
-
-function buildSegmentSpectrumMap(features,bpm,duration){
-  const segSec=segmentLengthSec(duration,bpm);
-  const segments=[];
-
-  for(let start=0; start<duration; start+=segSec){
-    const end=Math.min(duration,start+segSec);
-    const rel=relevantEnvelopeForSegment(features,start,end);
-
-    segments.push({
-      start,
-      end,
-      band:rel.name,
-      score:rel.score,
-      env:rel.env
-    });
-  }
-
-  return segments;
-}
-
-function envelopeAtTimeFromSegments(features,segments,time){
-  const seg=segments.find(s=>time>=s.start && time<s.end) || segments[segments.length-1];
-  return seg?.env || features.onset;
-}
-
-function segmentBandAtTime(segments,time){
-  const seg=segments.find(s=>time>=s.start && time<s.end) || segments[segments.length-1];
-  return seg?.band || 'combinado';
-}
-
 function autocorrAt(arr,lag){
   lag=Math.max(1,Math.round(lag));
   let xy=0,xx=0,yy=0;
@@ -319,83 +237,53 @@ function tempoScore(onset,hopSec,bpm){
   return base*.68+dbl*.22+half*.10;
 }
 
-function estimateTempo(features,duration){
-  const onset=features.onset;
-  const hopSec=features.hopSec;
-
+function estimateTempo(onset,hopSec){
   const candidates=[];
   for(let bpm=CFG.minBpm;bpm<=CFG.maxBpm;bpm+=CFG.bpmStep){
     candidates.push({bpm,score:tempoScore(onset,hopSec,bpm)});
   }
   candidates.sort((a,b)=>b.score-a.score);
 
+  // compara explicitamente half/double das melhores hipóteses
   const pool=new Map();
   for(const c of candidates.slice(0,10)){
     for(const f of [.5,1,2]){
       const bpm=c.bpm*f;
       if(bpm>=CFG.minBpm&&bpm<=CFG.maxBpm){
-        const key=(Math.round(bpm*2)/2).toFixed(1);
-        if(!pool.has(key)) pool.set(key,Number(key));
+        const k=(Math.round(bpm*2)/2).toFixed(1);
+        if(!pool.has(k)){
+          pool.set(k,{bpm:Number(k),score:tempoScore(onset,hopSec,Number(k))});
+        }
       }
     }
   }
 
-  const evaluated=[];
-  for(const bpm of pool.values()){
-    const segments=buildSegmentSpectrumMap(features,bpm,duration);
-    let total=0,weight=0;
-
-    for(const seg of segments){
-      const start=Math.round(seg.start/hopSec);
-      const end=Math.round(seg.end/hopSec);
-      const local=tempoScore(seg.env,hopSec,bpm);
-      const span=Math.max(1,end-start);
-      total+=local*span;
-      weight+=span;
-    }
-
-    evaluated.push({
-      bpm,
-      score:weight?total/weight:tempoScore(onset,hopSec,bpm),
-      segments
-    });
-  }
-
-  evaluated.sort((a,b)=>b.score-a.score);
-  return evaluated[0] || {
-    bpm:candidates[0].bpm,
-    score:candidates[0].score,
-    segments:buildSegmentSpectrumMap(features,candidates[0].bpm,duration)
-  };
+  const ranked=[...pool.values()].sort((a,b)=>b.score-a.score);
+  return ranked[0]||candidates[0];
 }
 
-function phaseScoreSegmentAware(features,segments,bpm,phase){
+function phaseScore(onset,hopSec,bpm,phase){
   const interval=60/bpm;
-  const duration=features.onset.length*features.hopSec;
+  const duration=onset.length*hopSec;
   let sum=0,count=0;
-
   for(let t=phase;t<duration;t+=interval){
-    const env=envelopeAtTimeFromSegments(features,segments,t);
-    const idx=Math.round(t/features.hopSec);
+    const idx=Math.round(t/hopSec);
     let p=0;
-    for(let k=-2;k<=2;k++) p=Math.max(p,env[idx+k]||0);
+    for(let k=-2;k<=2;k++) p=Math.max(p,onset[idx+k]||0);
     sum+=p;
     count++;
   }
-
   return count?sum/count:0;
 }
 
-function estimatePhaseSegmentAware(features,segments,bpm){
+function estimatePhase(onset,hopSec,bpm){
   const interval=60/bpm;
   let best={phase:0,score:-Infinity};
-
   for(let i=0;i<96;i++){
     const phase=interval*i/96;
-    const score=phaseScoreSegmentAware(features,segments,bpm,phase);
+    const score=phaseScore(onset,hopSec,bpm,phase);
     if(score>best.score) best={phase,score};
   }
-
   return best;
 }
 
@@ -408,10 +296,7 @@ function buildInitialGrid(bpm,phase,duration){
   return {beats,interval};
 }
 
-function collectCandidates(features,segments,predicted,interval){
-  const hopSec=features.hopSec;
-  const env=envelopeAtTimeFromSegments(features,segments,predicted);
-
+function collectCandidates(onset,hopSec,predicted,interval){
   const window=clamp(
     interval*CFG.candidateWindowRatio,
     CFG.candidateWindowMinSec,
@@ -422,14 +307,13 @@ function collectCandidates(features,segments,predicted,interval){
   const radius=Math.max(2,Math.round(window/hopSec));
   const out=[];
 
-  for(let i=Math.max(1,center-radius);i<=Math.min(env.length-2,center+radius);i++){
-    const v=env[i]||0;
-    if(v>=(env[i-1]||0) && v>(env[i+1]||0)){
+  for(let i=Math.max(1,center-radius);i<=Math.min(onset.length-2,center+radius);i++){
+    const v=onset[i]||0;
+    if(v>=(onset[i-1]||0) && v>(onset[i+1]||0)){
       out.push({
         time:i*hopSec,
         strength:v,
-        fallback:false,
-        band:segmentBandAtTime(segments,predicted)
+        fallback:false
       });
     }
   }
@@ -441,13 +325,7 @@ function collectCandidates(features,segments,predicted,interval){
   });
 
   const selected=out.slice(0,CFG.maxCandidatesPerBeat-1);
-  selected.push({
-    time:predicted,
-    strength:0,
-    fallback:true,
-    band:segmentBandAtTime(segments,predicted)
-  });
-
+  selected.push({time:predicted,strength:0,fallback:true});
   selected.sort((a,b)=>a.time-b.time);
   return selected;
 }
@@ -467,8 +345,8 @@ function normalizeCandidateStrength(rows){
   }
 }
 
-function alignGridGlobal(initialBeats,features,segments,interval){
-  const rows=initialBeats.map(t=>collectCandidates(features,segments,t,interval));
+function alignGridGlobal(initialBeats,onset,hopSec,interval){
+  const rows=initialBeats.map(t=>collectCandidates(onset,hopSec,t,interval));
   normalizeCandidateStrength(rows);
 
   const dp=[];
@@ -1110,13 +988,8 @@ async function analyze(){
   const features=extractOnsetEnvelope(mono,state.buffer.sampleRate);
 
   setProgress(43,'Estimando BPM e fase inicial…');
-  const tempo=estimateTempo(features,state.buffer.duration);
-  const segmentSpectrumMap=tempo.segments;
-  const phase=estimatePhaseSegmentAware(
-    features,
-    segmentSpectrumMap,
-    tempo.bpm
-  );
+  const tempo=estimateTempo(features.onset,features.hopSec);
+  const phase=estimatePhase(features.onset,features.hopSec,tempo.bpm);
   const initial=buildInitialGrid(
     tempo.bpm,
     phase.phase,
@@ -1127,8 +1000,8 @@ async function analyze(){
   await new Promise(r=>setTimeout(r,10));
   const aligned=alignGridGlobal(
     initial.beats,
-    features,
-    segmentSpectrumMap,
+    features.onset,
+    features.hopSec,
     initial.interval
   );
 
@@ -1212,13 +1085,7 @@ async function analyze(){
     primarySpectral,
     secondarySpectral,
     primaryInstrument,
-    secondaryInstrument,
-    segmentSpectrumMap:segmentSpectrumMap.map(s=>({
-      start:s.start,
-      end:s.end,
-      band:s.band,
-      score:s.score
-    }))
+    secondaryInstrument
   };
 
   setProgress(100,'Grade rítmica corrigida antes da reprodução.');
@@ -1273,8 +1140,7 @@ function renderAnalysis(){
       O sistema estimou <strong>${a.bpm.toFixed(1)} BPM</strong> e alinhou a grade
       métrica aos eventos rítmicos mais coerentes da música antes da reprodução.
       A execução usa diretamente a grade corrigida, sem alterar BPM ou drift
-      durante o play. A marcação dos pulsos utiliza, em cada segmento da faixa,
-      o espectro de maior relevância rítmica entre graves, médios e agudos.
+      durante o play.
     </p>
     <div class="confidence-note ${cls}">
       Confiança do alinhamento: <strong>${fmtPct(a.alignment.confidence)}</strong>.
