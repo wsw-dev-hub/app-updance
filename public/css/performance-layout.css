@@ -1,0 +1,404 @@
+/* ==========================================================
+   PERFORMANCE — REDESENHO DE LAYOUT
+   Mantém a linguagem visual UP Dance:
+   .page-apps, --udx-*, --seg-*, .udx-card, .chart-section,
+   .apps-hero, .members-topbar, .blog-footer.
+========================================================== */
+
+.performance-redesign{
+    --pf-surface: rgba(2,2,26,.68);
+    --pf-surface-soft: rgba(17,2,115,.14);
+    --pf-border: var(--udx-border);
+    --pf-grad: var(--seg-grad, var(--udx-grad-apps));
+    --pf-glow: var(--seg-glow, rgba(191,4,73,.32));
+}
+
+.performance-main{
+    max-width: 1280px;
+}
+
+.performance-page-title{
+    position: relative;
+}
+
+.performance-kicker,
+.performance-analysis-card__eyebrow{
+    color: var(--udx-primary-hot);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+}
+
+.performance-stage{
+    border-top: 1px solid var(--udx-border);
+    padding-top: 24px;
+}
+
+.performance-stage__head{
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 18px;
+    margin-bottom: 18px;
+}
+
+.performance-stage__head > div{
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.performance-stage__index{
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--udx-grad-apps);
+    color: #fff;
+    box-shadow: 0 6px 18px rgba(191,4,73,.25);
+    font-size: .72rem;
+    font-weight: 800;
+}
+
+.performance-stage__head h2{
+    margin: 0 0 4px;
+    color: var(--udx-text);
+    font-size: clamp(1.15rem,2vw,1.45rem);
+    font-weight: 700;
+}
+
+.performance-stage__head p{
+    margin: 0;
+    color: var(--udx-text-muted);
+    font-size: .78rem;
+}
+
+.performance-stage__tag,
+.performance-pill{
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(111,66,193,.30);
+    background: rgba(111,66,193,.12);
+    color: #c9b8f1;
+    font-size: .66rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.performance-capture-grid{
+    display: grid;
+    grid-template-columns: minmax(280px,.72fr) minmax(0,1.55fr);
+    gap: 18px;
+    align-items: stretch;
+}
+
+.performance-panel{
+    border: 1px solid var(--udx-border);
+    border-radius: var(--udx-radius-lg);
+    background: var(--pf-surface);
+    box-shadow: var(--udx-shadow-card);
+}
+
+.performance-upload-panel,
+.performance-preview-panel{
+    height: 100%;
+}
+
+.performance-panel .card-body{
+    padding: 20px;
+}
+
+.performance-panel__title{
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    margin-bottom: 14px;
+}
+
+.performance-panel__title--split{
+    justify-content: space-between;
+}
+
+.performance-panel__title > .mdi,
+.performance-panel__title > div > .mdi{
+    font-size: 1.35rem;
+    color: var(--udx-primary-hot);
+}
+
+.performance-panel__title small{
+    display: block;
+    color: var(--udx-text-muted);
+    font-size: .65rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.performance-panel__title h3{
+    margin: 2px 0 0;
+    color: var(--udx-text);
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.performance-file-box{
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 92px;
+    padding: 15px;
+    border: 1px dashed rgba(223,224,242,.24);
+    border-radius: var(--udx-radius-md);
+    background: rgba(17,2,115,.14);
+    cursor: pointer;
+    transition: border-color 220ms ease, background 220ms ease;
+}
+
+.performance-file-box:hover{
+    border-color: var(--udx-primary-hot);
+    background: rgba(111,66,193,.14);
+}
+
+.performance-file-box input{
+    display: none;
+}
+
+.performance-file-box > .mdi{
+    font-size: 1.7rem;
+    color: var(--udx-primary-hot);
+}
+
+.performance-file-box > span:last-child{
+    display: flex;
+    flex-direction: column;
+}
+
+.performance-file-box strong{
+    color: var(--udx-text);
+    font-size: .86rem;
+}
+
+.performance-file-box small{
+    color: var(--udx-text-muted);
+    font-size: .72rem;
+}
+
+.performance-status-stack{
+    min-height: 52px;
+}
+
+.performance-progress{
+    height: 8px;
+    background: rgba(223,224,242,.08);
+}
+
+.performance-progress .progress-bar{
+    background: var(--udx-grad-apps);
+}
+
+.performance-video-wrap{
+    overflow: hidden;
+    border-radius: 14px;
+    border: 1px solid var(--udx-border);
+    background: #000;
+}
+
+.performance-timeline{
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+
+.performance-settings-panel .card-body{
+    padding: 18px;
+}
+
+.performance-settings-grid{
+    display: grid;
+    grid-template-columns: minmax(280px,1.4fr) repeat(2,minmax(190px,.8fr));
+    gap: 12px;
+    align-items: stretch;
+}
+
+.performance-toggle-card{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--udx-border);
+    border-radius: var(--udx-radius-md);
+    background: rgba(17,2,115,.12);
+}
+
+.performance-toggle-card > .mdi{
+    flex: 0 0 auto;
+    font-size: 1.35rem;
+    color: var(--udx-primary-hot);
+}
+
+.performance-toggle-card label{
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.performance-toggle-card .form-check-label{
+    color: var(--udx-text);
+}
+
+.performance-toggle-card .form-check-label strong,
+.performance-toggle-card .form-check-label small{
+    display: block;
+}
+
+.performance-toggle-card .form-check-label strong{
+    font-size: .78rem;
+}
+
+.performance-toggle-card .form-check-label small{
+    margin-top: 2px;
+    color: var(--udx-text-muted);
+    font-size: .68rem;
+}
+
+.performance-analysis-grid{
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 18px;
+}
+
+.performance-analysis-card{
+    margin-top: 0 !important;
+    min-width: 0;
+    border-radius: var(--udx-radius-lg);
+}
+
+.performance-analysis-card--fundamentals{
+    grid-column: 1 / -1;
+}
+
+.performance-analysis-card__head{
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: flex-start;
+}
+
+.performance-analysis-card__head h3{
+    margin-top: 4px;
+}
+
+.performance-analysis-icon{
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    color: var(--udx-primary-hot);
+    background: rgba(191,4,73,.12);
+    border: 1px solid rgba(191,4,73,.22);
+    font-size: 1.2rem;
+}
+
+.performance-analysis-grid .chart-canvas-wrap{
+    margin-top: 12px;
+}
+
+.performance-results{
+    margin-top: 0 !important;
+    border-radius: var(--udx-radius-lg);
+}
+
+.performance-results #output{
+    border: 1px solid var(--udx-border);
+    border-radius: var(--udx-radius-md);
+    background: rgba(2,2,26,.42);
+}
+
+[data-bs-theme="light"] .performance-stage__head h2,
+[data-bs-theme="light"] .performance-panel__title h3,
+[data-bs-theme="light"] .performance-file-box strong{
+    color: #270140;
+}
+
+[data-bs-theme="light"] .performance-panel,
+[data-bs-theme="light"] .performance-redesign .chart-section{
+    background: rgba(255,255,255,.78);
+}
+
+[data-bs-theme="light"] .performance-file-box,
+[data-bs-theme="light"] .performance-toggle-card{
+    background: rgba(87,8,166,.045);
+}
+
+@media (max-width: 991.98px){
+    .performance-capture-grid{
+        grid-template-columns: 1fr;
+    }
+
+    .performance-settings-grid{
+        grid-template-columns: 1fr;
+    }
+
+    .performance-analysis-grid{
+        grid-template-columns: 1fr;
+    }
+
+    .performance-analysis-card--fundamentals{
+        grid-column: auto;
+    }
+}
+
+@media (max-width: 575.98px){
+    .performance-stage__head{
+        flex-direction: column;
+    }
+
+    .performance-stage__head > div{
+        gap: 9px;
+    }
+
+    .performance-stage__tag{
+        align-self: flex-start;
+    }
+
+    .performance-panel .card-body{
+        padding: 14px;
+    }
+
+    .performance-panel__title--split{
+        align-items: flex-start;
+    }
+
+    .performance-pill{
+        display: none;
+    }
+
+    .performance-analysis-grid{
+        gap: 14px;
+    }
+
+    .performance-redesign .chart-section{
+        padding: 16px 12px 14px;
+    }
+
+    .performance-redesign .chart-canvas-wrap{
+        height: 235px;
+    }
+
+    .performance-redesign .udx-mode-switch{
+        flex-wrap: wrap;
+    }
+
+    .performance-redesign .udx-mode-switch__btn{
+        flex: 1 1 auto;
+    }
+}
