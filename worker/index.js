@@ -529,6 +529,15 @@ async function meusAcessos(request, env) {
       }
       return json({ version: 1, tracks });
     } catch (err) {
+      const msg = String(err?.message || err);
+      // Tabela ausente é um estado esperado em ambiente novo/rollback: degradar
+      // para catálogo vazio permite ao client cair em IndexedDB e seguir para
+      // DSP sem bloquear a UX. Qualquer outro erro D1 (sintaxe, timeout, quota)
+      // ainda vira 500 para não mascarar defeitos reais.
+      if (/no such table|SQLITE_ERROR.*music_tracks/i.test(msg)) {
+        console.warn('[music-tracks/list] tabela ausente — retornando catálogo vazio. Aplicar migração B.3.');
+        return json({ version: 1, tracks: [] });
+      }
       console.error('[music-tracks/list] erro:', err);
       return json({ error: 'Falha ao ler catálogo.', tracks: [] }, 500);
     }
