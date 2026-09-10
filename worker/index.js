@@ -19,7 +19,8 @@
  * NEWSLETTER (e-mail + telefone opcional, double opt-in):
  *   POST /api/newsletter/subscribe / GET /api/newsletter/confirm
  *
- * Páginas protegidas: /membros/* (sessão de membro), /admin/* (sessão de admin).
+ * Páginas protegidas: /membros/*, /apps/*, /src/performer-analyzer/*,
+ * /src/rhythm-analyzer/* e /src/rhythm-pedagogico/* (sessão de membro); /admin/* (admin).
  * Sessões e cookies SEPARADOS: m_session (membro) e a_session (admin).
  *
  * Bindings: KV, DB (D1), ASSETS. Vars: GMAIL_USER. Secrets: GMAIL_APP_PASSWORD, ADMIN_SETUP_KEY.
@@ -284,14 +285,50 @@ export default {
       //   e devolve para app.*/api/session/adopt, evitando re-login;
       // • se não tem, a bridge segue para blog.*/entrar/, atendendo ao
       //   requisito de "redirecionar para a página de acesso, em membros".
-      if (pathname === '/apps' || pathname.startsWith('/apps/')
-          || pathname.startsWith('/src/performer-analyzer/')) {
+      // ---- páginas protegidas: APPS / ANALISADORES ----
+      // Proteção real é server-side. O guard no HTML apenas complementa a UX.
+      // Inclui o Ritmo Pedagógico e mantém compatibilidade com rotas legadas.
+      const isProtectedAppPath =
+        pathname === '/apps' ||
+        pathname.startsWith('/apps/') ||
+        pathname.startsWith('/src/performer-analyzer/') ||
+        pathname.startsWith('/src/rhythm-analyzer/') ||
+        pathname.startsWith('/src/ritmo/') ||
+        pathname.startsWith('/src/rhythm-pedagogico/');
+
+      if (isProtectedAppPath) {
         const m = await getMember(request, env);
+
         if (!m) {
           return Response.redirect(
             BLOG_ORIGIN + '/api/session/bridge?next=' + encodeURIComponent(url.toString()),
             302
           );
+        }
+
+        // Se houver um recurso cadastrado para este path_prefix,
+        // aplica também a regra de acesso por tipo de membro.
+        const recurso = await env.DB.prepare(
+          'SELECT key FROM resources ' +
+          ' WHERE path_prefix IS NOT NULL ' +
+          '   AND path_prefix <> \'\' ' +
+          '   AND substr(?1, 1, length(path_prefix)) = path_prefix ' +
+          ' ORDER BY length(path_prefix) DESC ' +
+          ' LIMIT 1'
+        ).bind(pathname).first();
+
+        if (recurso) {
+          const types = Array.isArray(m.types) && m.types.length
+            ? m.types
+            : [m.type || 'Free'];
+
+          const ok = await podeAcessar(env, types, recurso.key);
+          if (!ok) {
+            return Response.redirect(
+              BLOG_ORIGIN + '/membros/?erro=sem_acesso',
+              302
+            );
+          }
         }
       }
     } catch (err) {
