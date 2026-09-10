@@ -558,7 +558,7 @@ function renderGridDiagnostic(){
 function runRhythmWorker(mono,sampleRate){
   return new Promise((resolve,reject)=>{
     if(state.worker){try{state.worker.terminate()}catch(_){}}
-    let worker;try{worker=new Worker('./rhythm-worker.js');}catch(e){reject(new Error('Não foi possível iniciar o analisador. Execute o projeto via localhost/HTTPS.'));return;}
+    let worker;try{worker=new Worker('/js/rhythm-worker.js');}catch(e){reject(new Error('Não foi possível iniciar o analisador. Execute o projeto via localhost/HTTPS.'));return;}
     state.worker=worker;
     worker.onmessage=e=>{const m=e.data||{};if(m.type==='progress'){setAnalysisProgress(m.value);setAnalysisStatus(m.message+'…');}else if(m.type==='result'){worker.terminate();state.worker=null;resolve(m.result);}else if(m.type==='error'){worker.terminate();state.worker=null;reject(new Error(m.message));}};
         worker.onerror=(err)=>{
