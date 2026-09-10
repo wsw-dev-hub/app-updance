@@ -19,7 +19,13 @@ const CFG = {
   maxCorrectionStepSec: 0.016,
   maxIntervalRatioChange: 0.05,
 
-  visualCalibrationFrames: 90
+  visualCalibrationFrames: 90,
+
+  // Nível 1: camada rítmica secundária temporal
+  secondaryMinConfidence: 0.58,
+  secondaryCandidateRatios: [0.5, 1.5, 2],
+  secondaryMinSeparationSec: 0.09,
+  secondaryEventWindowRatio: 0.16
 };
 
 const state = {
@@ -31,8 +37,10 @@ const state = {
   running: false,
   startAt: 0,
   beatIndex: 0,
+  secondaryIndex: 0,
   raf: 0,
   lastVisual: -1,
+  lastSecondaryVisual: -1,
   lastRafTs: 0,
   rafIntervals: [],
   visualLatencySec: 0,
@@ -190,7 +198,14 @@ function extractOnsetEnvelope(samples,sr){
     onset[i]=p*.16+x*.68+q*.16;
   }
 
-  return {onset,hopSec:hop/sr};
+  return {
+    onset,
+    onsetLow:fL,
+    onsetMid:fM,
+    onsetHigh:fH,
+    hopSec:hop/sr,
+    weights
+  };
 }
 
 function autocorrAt(arr,lag){
@@ -541,6 +556,137 @@ function detectCycle(onset,hopSec,beats){
     : {length:best.length,confidence};
 }
 
+
+function eventStrengthNear(env,hopSec,time,windowSec){
+  const c=Math.round(time/hopSec);
+  const r=Math.max(1,Math.round(windowSec/hopSec));
+  let best=0,bestTime=time;
+  for(let i=Math.max(1,c-r);i<=Math.min(env.length-2,c+r);i++){
+    const v=env[i]||0;
+    if(v>best){
+      best=v;
+      bestTime=i*hopSec;
+    }
+  }
+  return {strength:best,time:bestTime};
+}
+
+function buildSecondaryCandidates(features,primaryBeats,primaryInterval){
+  if(primaryBeats.length<4){
+    return {events:[],confidence:0,relation:'—'};
+  }
+
+  // Usa bandas separadas e procura regularidades temporais que não coincidam
+  // com a grade principal. Não tenta identificar instrumento.
+  const envs=[
+    {name:'grave',env:features.onsetLow},
+    {name:'médio',env:features.onsetMid},
+    {name:'agudo',env:features.onsetHigh}
+  ];
+
+  const hypotheses=[];
+
+  for(const ratio of CFG.secondaryCandidateRatios){
+    const secInterval=primaryInterval*ratio;
+    if(secInterval<.18 || secInterval>2.2) continue;
+
+    for(const band of envs){
+      let events=[];
+      let strengths=[];
+      let distances=[];
+
+      // testa duas fases: no pulso e no meio do pulso; a hipótese que coincide
+      // demais com o primário é penalizada.
+      const phaseOffsets=[0, secInterval*.5];
+
+      for(const phaseOffset of phaseOffsets){
+        events=[];
+        strengths=[];
+        distances=[];
+
+        const start=primaryBeats[0]+phaseOffset;
+        const end=primaryBeats[primaryBeats.length-1];
+
+        for(let t=start;t<=end;t+=secInterval){
+          const w=clamp(secInterval*CFG.secondaryEventWindowRatio,.035,.09);
+          const ev=eventStrengthNear(band.env,features.hopSec,t,w);
+
+          // distância ao beat principal mais próximo
+          let nearest=Infinity;
+          const approx=Math.round((ev.time-primaryBeats[0])/primaryInterval);
+          for(let k=Math.max(0,approx-2);k<=Math.min(primaryBeats.length-1,approx+2);k++){
+            nearest=Math.min(nearest,Math.abs(ev.time-primaryBeats[k]));
+          }
+
+          if(nearest<CFG.secondaryMinSeparationSec) continue;
+
+          events.push(ev.time);
+          strengths.push(ev.strength);
+          distances.push(nearest);
+        }
+
+        if(events.length<4) continue;
+
+        const medStrength=median(strengths);
+        const strongRatio=strengths.filter(v=>v>=Math.max(.35,medStrength*.65)).length/events.length;
+
+        const intervals=[];
+        for(let i=1;i<events.length;i++) intervals.push(events[i]-events[i-1]);
+        const intervalMed=median(intervals)||secInterval;
+        const intervalCv=stdev(intervals)/(intervalMed||1);
+        const regularity=clamp(1-intervalCv*8,0,1);
+
+        const separation=clamp(mean(distances)/(primaryInterval*.5),0,1);
+
+        // periodicidade na própria banda
+        const lag=Math.round(secInterval/features.hopSec);
+        const periodicity=clamp(autocorrAt(band.env,lag),0,1);
+
+        const confidence=clamp(
+          strongRatio*.30+
+          regularity*.30+
+          periodicity*.25+
+          separation*.15,
+          0,1
+        );
+
+        hypotheses.push({
+          band:band.name,
+          ratio,
+          interval:secInterval,
+          events,
+          confidence,
+          regularity,
+          periodicity,
+          separation
+        });
+      }
+    }
+  }
+
+  hypotheses.sort((a,b)=>b.confidence-a.confidence);
+  const best=hypotheses[0];
+
+  if(!best || best.confidence<CFG.secondaryMinConfidence){
+    return {events:[],confidence:best?.confidence||0,relation:'não confirmada'};
+  }
+
+  let relation;
+  if(Math.abs(best.ratio-.5)<.01) relation='2 eventos por pulso';
+  else if(Math.abs(best.ratio-1)<.01) relation='1:1 deslocado';
+  else if(Math.abs(best.ratio-1.5)<.01) relation='3:2';
+  else if(Math.abs(best.ratio-2)<.01) relation='1 evento a cada 2 pulsos';
+  else relation=`${best.ratio.toFixed(2)}×`;
+
+  return {
+    events:best.events,
+    confidence:best.confidence,
+    relation,
+    band:best.band,
+    interval:best.interval
+  };
+}
+
 function stabilityFromBeats(beats){
   if(beats.length<4) return 0;
   const ints=[];
@@ -606,6 +752,12 @@ async function analyze(){
 
   const stability=stabilityFromBeats(regularized.beats);
 
+  const secondary=buildSecondaryCandidates(
+    features,
+    regularized.beats,
+    initial.interval
+  );
+
   const localBpms=[];
   for(let i=1;i<regularized.beats.length;i++){
     const dt=regularized.beats[i]-regularized.beats[i-1];
@@ -630,7 +782,8 @@ async function analyze(){
     ),
     bpmVariation:stdev(localBpms),
     onset:features.onset,
-    hopSec:features.hopSec
+    hopSec:features.hopSec,
+    secondaryLayer:secondary
   };
 
   setProgress(100,'Grade rítmica corrigida antes da reprodução.');
@@ -653,6 +806,11 @@ function renderAnalysis(){
   $('alignedBeats').textContent=String(a.alignment.aligned);
   $('preservedBeats').textContent=String(a.alignment.preserved);
   $('gridMode').textContent='OFFLINE CORRIGIDA';
+
+  const sec=a.secondaryLayer;
+  $('secondaryRelation').textContent=sec?.relation||'—';
+  $('secondaryConfidence').textContent=sec?.events?.length?fmtPct(sec.confidence):'não confirmada';
+  $('secondaryEvents').textContent=String(sec?.events?.length||0);
 
   const badge=$('syncLock');
   badge.textContent=a.alignment.confidence>=.72?'PRONTA':'REVISAR';
@@ -680,6 +838,7 @@ function renderAnalysis(){
   $('tapBtn').disabled=false;
 
   buildCountGrid();
+  buildSecondaryGrid();
   updateDevicePanel();
 }
 
@@ -703,6 +862,48 @@ function buildCountGrid(){
     'show-sub',
     !!$('subdivisionToggle')?.checked
   );
+}
+
+
+function buildSecondaryGrid(){
+  const wrap=$('secondaryLayerWrap');
+  const grid=$('secondaryGrid');
+  if(!wrap || !grid)return;
+
+  const sec=state.analysis?.secondaryLayer;
+  const enabled=$('secondaryToggle')?.checked!==false;
+
+  if(!sec || !sec.events?.length || !enabled){
+    wrap.style.display='none';
+    grid.innerHTML='';
+    return;
+  }
+
+  wrap.style.display='';
+  grid.innerHTML='';
+
+  const count=Math.min(8,Math.max(2,Math.round(
+    (state.analysis.cycleLength||4) *
+    (state.analysis.interval/(sec.interval||state.analysis.interval))
+  )));
+
+  grid.style.gridTemplateColumns=`repeat(${count},1fr)`;
+
+  for(let i=1;i<=count;i++){
+    const el=document.createElement('div');
+    el.className='beat';
+    el.id=`secondary-beat-${i}`;
+    el.innerHTML=`<span>${i}</span>`;
+    grid.appendChild(el);
+  }
+}
+
+function flashSecondaryBeat(n){
+  if(state.lastSecondaryVisual>0){
+    $(`secondary-beat-${state.lastSecondaryVisual}`)?.classList.remove('active');
+  }
+  $(`secondary-beat-${n}`)?.classList.add('active');
+  state.lastSecondaryVisual=n;
 }
 
 function estimatedAudioLatency(){
@@ -809,7 +1010,9 @@ async function start(){
 
   state.running=true;
   state.beatIndex=0;
+  state.secondaryIndex=0;
   state.lastVisual=-1;
+  state.lastSecondaryVisual=-1;
   state.lastRafTs=0;
   state.rafIntervals=[];
   state.visualLatencyFrozen=false;
@@ -855,8 +1058,12 @@ function stop(){
   if(state.lastVisual>0){
     $(`beat-${state.lastVisual}`)?.classList.remove('active');
   }
+  if(state.lastSecondaryVisual>0){
+    $(`secondary-beat-${state.lastSecondaryVisual}`)?.classList.remove('active');
+  }
 
   state.lastVisual=-1;
+  state.lastSecondaryVisual=-1;
 
   const fill=$('timelineFill');
   if(fill) fill.style.width='0%';
@@ -882,6 +1089,21 @@ function loop(ts){
 
     flashBeat((state.beatIndex%cycle)+1);
     state.beatIndex++;
+  }
+
+  const sec=a.secondaryLayer;
+  if(sec?.events?.length && $('secondaryToggle')?.checked){
+    const secGridCount=$('secondaryGrid')?.children.length||0;
+
+    while(state.secondaryIndex<sec.events.length){
+      const target=sec.events[state.secondaryIndex]+visualLead;
+      if(elapsed+.003<target) break;
+
+      if(secGridCount>0){
+        flashSecondaryBeat((state.secondaryIndex%secGridCount)+1);
+      }
+      state.secondaryIndex++;
+    }
   }
 
   $('timelineFill').style.width=
@@ -982,6 +1204,7 @@ $('playBtn')?.addEventListener('click',start);
 $('stopBtn')?.addEventListener('click',stop);
 $('tapBtn')?.addEventListener('click',tap);
 $('subdivisionToggle')?.addEventListener('change',buildCountGrid);
+$('secondaryToggle')?.addEventListener('change',buildSecondaryGrid);
 $('themeBtn')?.addEventListener(
   'click',
   ()=>document.body.classList.toggle('light')

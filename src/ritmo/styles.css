@@ -84,3 +84,10 @@ h2{margin:0 0 16px}.muted{color:var(--muted)}
 
 .sync-badge.ready{color:var(--ok);border-color:rgba(72,213,151,.45)}
 .sync-badge.warn{color:var(--warn);border-color:rgba(255,189,89,.5)}
+
+.secondary-layer-wrap{margin-top:18px;padding-top:12px;border-top:1px solid var(--border)}
+.secondary-grid .beat{opacity:.78}
+.secondary-grid .beat.active{opacity:1;transform:scale(1.045);box-shadow:0 0 0 3px rgba(123,97,255,.18)}
+.secondary-summary{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;color:var(--muted);font-size:.88rem}
+.secondary-summary strong{color:var(--text)}
+.transport label{display:inline-flex;align-items:center;gap:6px}

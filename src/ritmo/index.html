@@ -67,10 +67,24 @@
             <input id="clickToggle" type="checkbox">
             clique sonoro
           </label>
+          <label>
+            <input id="secondaryToggle" type="checkbox" checked>
+            camada rítmica secundária
+          </label>
         </div>
 
-        <div class="count-caption">Contagem do padrão detectado</div>
+        <div class="count-caption">Padrão principal</div>
         <div id="countGrid" class="count-grid"></div>
+
+        <div id="secondaryLayerWrap" class="secondary-layer-wrap">
+          <div class="count-caption">Padrão secundário temporal</div>
+          <div id="secondaryGrid" class="count-grid secondary-grid"></div>
+          <div class="secondary-summary">
+            <span>Relação <strong id="secondaryRelation">—</strong></span>
+            <span>Confiança <strong id="secondaryConfidence">—</strong></span>
+            <span>Eventos <strong id="secondaryEvents">0</strong></span>
+          </div>
+        </div>
 
         <div class="timeline">
           <div id="timelineFill"></div>
