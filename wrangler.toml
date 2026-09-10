@@ -18,6 +18,11 @@ id      = "10d76ce53a5049fbab9cab01b68936e2"
 MAIL_FROM = "Up Dance <onboarding@resend.dev>"
 GMAIL_USER = "updancexperience@gmail.com"
 
+[[assets.headers]]
+for = "/apps/ritmo/*.js"
+[assets.headers.values]
+content-type = "text/javascript"
+
 [[d1_databases]]
 binding       = "DB"
 database_name = "updance_db"
