@@ -131,6 +131,19 @@ export default {
       if (pathname === '/api/me')                                           return quemSouEu(request, env);
       if (pathname === '/api/me/access')                                    return meusAcessos(request, env);
 
+      // ---- MUSICALITY DRILLS: catálogo compartilhado de referências rítmicas ----
+      // Ambas as rotas exigem sessão de membro. O catálogo é GLOBAL (dedup por
+      // fingerprint SHA-256), portanto não filtra por email. Handlers definidos
+      // abaixo (após meusAcessos).
+      if (pathname === '/api/music-tracks' && request.method === 'GET') {
+        const m = await getMember(request, env);
+        return m ? musicTracksList(env) : json({ erro: 'não autorizado' }, 401);
+      }
+      if (pathname === '/api/music-tracks' && request.method === 'POST') {
+        const m = await getMember(request, env);
+        return m ? musicTracksSave(request, env, m) : json({ erro: 'não autorizado' }, 401);
+      }
+
       if (pathname === '/api/session/adopt')                                return sessionAdopt(request, url, env);
 
       // ---- ÁRVORE DE TALENTOS (membro) ----
@@ -479,6 +492,107 @@ async function meusAcessos(request, env) {
     products: liberados.has(r.key) ? (produtosPorRecurso[r.key] || []) : [],
   }));
 
+  /* ─────────────────────────────────────────────────────────────
+   MUSICALITY DRILLS · persistência do catálogo de referências
+   ------------------------------------------------------------------
+   Persistência via D1 na tabela music_tracks (ver migração ao final
+   deste patch). Chave primária: fingerprint SHA-256 (64 hex). Dados
+   completos (bpm, beats[], confidence, tempoStability, tempoCandidates,
+   metadados do arquivo) serializados em `data` como JSON.
+   O catálogo é GLOBAL: o mesmo arquivo carregado por dois membros
+   diferentes gera o mesmo fingerprint e reutiliza a análise já feita.
+  ───────────────────────────────────────────────────────────── */
+
+  function validFingerprint(v){ return /^[a-f0-9]{64}$/.test(v||''); }
+
+  function validMusicTrack(t){
+    if (!t || !validFingerprint(t.fingerprint)) return false;
+    if (!Number.isFinite(Number(t.bpm)) || Number(t.bpm) <= 0) return false;
+    if (!Array.isArray(t.beats) || t.beats.length < 4) return false;
+    return t.beats.every(v => Number.isFinite(Number(v)) && Number(v) >= 0);
+  }
+
+  async function musicTracksList(env){
+    try {
+      const rows = await env.DB.prepare(
+        'SELECT fingerprint, data, updated_at FROM music_tracks ORDER BY updated_at DESC LIMIT 500'
+      ).all();
+
+      const tracks = [];
+      for (const r of (rows.results || [])) {
+        try {
+          const parsed = JSON.parse(r.data);
+          if (parsed && parsed.fingerprint === r.fingerprint) {
+            tracks.push({ ...parsed, updatedAt: r.updated_at });
+          }
+        } catch (_) { /* linha corrompida — ignora silenciosamente */ }
+      }
+      return json({ version: 1, tracks });
+    } catch (err) {
+      console.error('[music-tracks/list] erro:', err);
+      return json({ error: 'Falha ao ler catálogo.', tracks: [] }, 500);
+    }
+  }
+
+  async function musicTracksSave(request, env, member){
+    let payload;
+    try {
+      const raw = await request.text();
+      payload = raw ? JSON.parse(raw) : {};
+    } catch (_) {
+      return json({ error: 'JSON inválido.' }, 400);
+    }
+    const incoming = payload.track;
+    if (!validMusicTrack(incoming)) {
+      return json({ error: 'Registro inválido: fingerprint SHA-256, bpm e beats[] válidos são obrigatórios.' }, 400);
+    }
+
+    const now = new Date().toISOString();
+    const n = (v, fallback=0) => { const x = Number(v); return Number.isFinite(x) ? x : fallback; };
+
+    // Merge defensivo com o registro anterior, se existir (preserva createdAt).
+    let previous = null;
+    try {
+      const row = await env.DB.prepare(
+        'SELECT data FROM music_tracks WHERE fingerprint = ?'
+      ).bind(String(incoming.fingerprint)).first();
+      if (row && row.data) { try { previous = JSON.parse(row.data); } catch (_) { previous = null; } }
+    } catch (_) { /* segue com previous=null */ }
+
+    const merged = {
+      fingerprint:      String(incoming.fingerprint),
+      fileName:         String(incoming.fileName || previous?.fileName || ''),
+      title:            String(incoming.title || previous?.title || incoming.fileName || 'Faixa sem título'),
+      mimeType:         String(incoming.mimeType || previous?.mimeType || ''),
+      fileSize:         n(incoming.fileSize, n(previous?.fileSize, 0)),
+      lastModified:     n(incoming.lastModified, n(previous?.lastModified, 0)),
+      duration:         n(incoming.duration, n(previous?.duration, 0)),
+      bpm:              Number(incoming.bpm),
+      beats:            incoming.beats.map(Number),
+      confidence:       n(incoming.confidence, 0),
+      tempoStability:   n(incoming.tempoStability, 0),
+      tempoCandidates:  Array.isArray(incoming.tempoCandidates) ? incoming.tempoCandidates : [],
+      status:           'ready',
+      source:           String(incoming.source || 'local-dsp'),
+      createdAt:        String(previous?.createdAt || incoming.createdAt || now),
+      updatedAt:        String(incoming.updatedAt || now),
+      // Auditoria mínima: qual membro registrou por último. Não filtra reads
+      // (catálogo é global) — apenas rastreável em consultas administrativas.
+      lastEditedBy:     member?.email || null
+    };
+
+    try {
+      await env.DB.prepare(
+        'INSERT INTO music_tracks (fingerprint, data, updated_at) VALUES (?, ?, ?) ' +
+        'ON CONFLICT(fingerprint) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at'
+      ).bind(merged.fingerprint, JSON.stringify(merged), merged.updatedAt).run();
+
+      return json({ ok: true, fingerprint: merged.fingerprint, status: 'ready' });
+    } catch (err) {
+      console.error('[music-tracks/save] erro:', err);
+      return json({ error: err.message || 'Falha ao salvar referência rítmica.' }, 500);
+    }
+  }
   return json({ types, type: types[0], resources });
 }
 

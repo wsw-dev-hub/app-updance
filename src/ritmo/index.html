@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-bs-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Up Dance Experience | Musicality Drills</title>
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="/public/images/icons/udx-icon.ico">
+    <link rel="shortcut icon" type="image/png" href="/public/images/icons/udx-icon.ico">
+
+    <!-- Tipografia oficial do projeto (Poppins) + Playfair Display para o
+         mesmo tratamento tipográfico de destaque usado no <h1><em> do hero
+         do template (trailsFormat.css, .apps-hero h1 em). -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;1,600&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap + Material Design Icons: mesma cascata do performer-analyzer -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" rel="stylesheet">
+
+    <!-- Folhas do projeto (paleta + formatação + responsividade).
+         Ordem obrigatória: blog.css estabelece os tokens --udx-*,
+         trailsFormat.css injeta os aliases --seg-* das camadas de página,
+         format.css e format_modal-trilhas.css consomem esses tokens,
+         mediaQuery.css ajusta o responsivo geral. styles.css entra por
+         último para especializar componentes exclusivos deste app. -->
+    <link rel="stylesheet" href="/css/blog.css">
+    <link rel="stylesheet" href="/css/trailsFormat.css">
+    <link rel="stylesheet" href="/css/format.css">
+    <link rel="stylesheet" href="/css/format_modal-trilhas.css">
+    <link rel="stylesheet" href="/css/mediaQuery.css">
+    <link rel="stylesheet" href="./styles.css">
+
+    <!-- Anti-FOUC: lê o tema salvo antes do <body> pintar (idêntico ao
+         performer-analyzer para manter paridade visual entre os apps). -->
+    <script>
+        (function () {
+            try {
+                const saved = localStorage.getItem('theme');
+                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                const theme = saved || (prefersDark ? 'dark' : 'light');
+                document.documentElement.setAttribute('data-bs-theme', theme);
+            } catch (_) { /* localStorage indisponível — mantém padrão dark */ }
+        })();
+    </script>
+
+    <!-- ==========================================================
+         Barra de identificação do membro (paridade com performer-analyzer).
+         Preenchida por JS após GET /api/me confirmar sessão. Fallbacks
+         inline garantem renderização mesmo se --seg-grad/--seg-glow não
+         estiverem definidos na cascata de .page-apps.
+    ========================================================== -->
+    <style>
+        .members-topbar{
+            position: sticky; top: 0; z-index: 300;
+            display: flex; align-items: center; gap: .8rem;
+            padding: 12px 22px;
+            background: rgba(2, 2, 26, 0.96);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--udx-border, rgba(255,255,255,.10));
+            box-shadow: 0 2px 24px rgba(0, 0, 0, 0.50);
+            flex-wrap: wrap;
+        }
+        .members-topbar img{ width: 34px; height: 34px; }
+        .members-topbar .marca{
+            font-family: 'Playfair Display', serif;
+            font-style: italic; font-size: 1.25rem;
+            background: linear-gradient(to top, #fb8460, #f13aa1);
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .members-topbar .type-badge{
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 4px 12px; border-radius: 50px;
+            font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+            background: var(--seg-grad, linear-gradient(135deg, #F434A1 0%, #ff8442 100%));
+            color: #fff;
+            box-shadow: 0 6px 18px var(--seg-glow, rgba(244, 52, 161, 0.32));
+            max-width: 60vw; white-space: normal; line-height: 1.15;
+            font-size: 10.5px;
+        }
+        .members-topbar .type-badge .mdi{ font-size: 14px; }
+        .members-topbar .spacer{ flex: 1; }
+        .members-topbar .btn-voltar,
+        .members-topbar .btn-sair{
+            background: transparent;
+            color: var(--udx-text, #DFE0F2);
+            border: 1.5px solid rgba(223, 224, 242, 0.40);
+            padding: 8px 16px; border-radius: var(--udx-radius-sm, 8px);
+            font-family: var(--udx-font, 'Poppins', sans-serif);
+            font-size: .88rem; font-weight: 500; cursor: pointer;
+            text-decoration: none;
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+        .members-topbar .btn-voltar:hover,
+        .members-topbar .btn-sair:hover{
+            background-color: rgba(223, 224, 242, 0.08);
+            border-color: var(--udx-primary-hot, #F434A1);
+            color: #fff;
+        }
+        .members-topbar .btn-voltar .mdi{ font-size: 16px; }
+
+        /* Chip "Conectado como email" no hero (idêntico ao analyzer) */
+        .apps-hero .type-chip{
+            display: inline-flex; align-items: center; gap: 8px;
+            margin-top: 10px; margin-bottom: 20px;
+            padding: 6px 14px; border-radius: 50px;
+            background: rgba(2, 2, 26, 0.55);
+            border: 1px solid var(--udx-border, rgba(255,255,255,.10));
+            color: var(--udx-text, #DFE0F2);
+            font-size: 12px; font-weight: 600;
+        }
+        .apps-hero .type-chip .mdi{ font-size: 15px; color: #F434A1; }
+        .apps-hero .type-chip b{ font-weight: 700; }
+    </style>
+</head>
+
+<!-- .page-apps injeta a camada rosa-vinho → roxo lavanda (tokens em
+     trailsFormat.css). Alinha visualmente este app à segunda aba do FAB e
+     à página /apps/ da vitrine. -->
+<body class="page-apps">
+
+<!-- ==========================================================
+     Topbar de identificação do membro (paridade com /apps/).
+     Preenchida por JS após GET /api/me confirmar sessão.
+========================================================== -->
+<header class="members-topbar" aria-label="Identificação do membro">
+    <img src="/images/icons/udx-icon.png" alt="">
+    <span class="marca">Up Dance</span>
+    <span class="type-badge" id="typeBadge" hidden>
+        <span class="mdi mdi-shield-star" aria-hidden="true"></span>
+        <span id="typeBadgeLabel">—</span>
+    </span>
+    <span class="spacer"></span>
+    <a class="btn-voltar" href="/apps/" aria-label="Voltar para a vitrine de Apps">
+        <span class="mdi mdi-arrow-left" aria-hidden="true"></span>
+        Voltar para apps
+    </a>
+    <button class="btn-sair" id="sair" type="button">Sair</button>
+</header>
+
+<a id="topo"></a>
+<section class="apps-hero" aria-label="Musicality Drills">
+    <div class="auto-container">
+        <div class="apps-hero__inner">
+            <span class="apps-hero__chip">
+                <b>02</b>Percepção Rítmica
+            </span>
+            <h1>Sinta o <em>tempo</em> &mdash; para dançar em cima da música, você primeiro precisa ouvir onde ela pulsa.</h1>
+            <p class="lead">
+                Musicality Drills é o app da vitrine dedicado ao ouvido rítmico. Envie uma faixa,
+                o motor identifica o BPM e a grade de beats, e você treina hits com pads
+                individuais ou com o gesto único do PULSO &mdash; recebendo devolutiva imediata
+                de precisão, acertos consecutivos e desvio médio por milissegundo.
+            </p>
+
+            <!-- Chip de identificação (revelado quando /api/me confirma sessão) -->
+            <div class="type-chip" id="userChip" hidden>
+                <span class="mdi mdi-account-check-outline" aria-hidden="true"></span>
+                <span>Conectado como <b id="userEmail">—</b></span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="container my-5">
+
+    <!-- ============== Cabeçalho ============== -->
+    <div class="text-center mb-5">
+        <h1 class="page-heading">Musicality Drills</h1>
+        <p class="text-muted mb-0">Reconhecimento automático de BPM e treino de precisão rítmica com feedback por beat</p>
+    </div>
+
+    <!-- ============== Linha principal ============== -->
+    <div class="row g-4">
+
+        <!-- ────── Coluna esquerda: Upload + Análise ────── -->
+        <div class="col-lg-6">
+
+            <!-- Upload -->
+            <div class="card udx-card mb-4">
+                <div class="card-body">
+                    <h5 class="card-title d-flex align-items-center gap-2">
+                        <i class="mdi mdi-music-note-outline" style="color: var(--udx-primary-hot, #F434A1); font-size: 22px;"></i>
+                        Envio da Música
+                    </h5>
+                    <p class="text-muted small mb-3">Formatos aceitos: MP3, WAV, M4A, AAC, OGG · sem limite máximo de duração</p>
+
+                    <!-- IMPORTANTE (compatibilidade com app.js):
+                         o input mantém o ID 'md-audio-file'. O label wrapper é
+                         apenas um contêiner para permitir estilização — o app
+                         escuta 'change' via getElementById. -->
+                    <input type="file" id="md-audio-file"
+                           class="form-control mb-3"
+                           accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg"
+                           aria-label="Selecionar música">
+
+                    <div class="md-mode-badge-wrap mb-3">
+                        <span class="badge-udx-status" id="md-mode-badge">AGUARDANDO ÁUDIO</span>
+                    </div>
+
+                    <!-- Área de status da análise -->
+                    <p id="md-file-name" class="small text-muted mb-2">Selecionar música</p>
+                    <p id="md-analysis-text" class="small mb-2">Selecione uma música para iniciar o reconhecimento automático.</p>
+
+                    <div class="progress mt-2">
+                        <div id="md-analysis-progress-fill" class="progress-bar" role="progressbar" style="width:0%"></div>
+                    </div>
+
+                    <p id="md-analysis-detail" class="small text-muted mt-3 mb-0">
+                        Reconhecimento e registro automáticos · sem limite máximo imposto pelo projeto
+                    </p>
+                </div>
+            </div>
+
+            <!-- Análise: BPM / Confiança / Estabilidade -->
+            <div class="card udx-card mb-4">
+                <div class="card-body">
+                    <h6 class="card-title d-flex align-items-center gap-2">
+                        <i class="mdi mdi-chart-line" style="color: var(--udx-primary-hot, #F434A1); font-size: 20px;"></i>
+                        Resultado da Análise
+                    </h6>
+
+                    <div class="md-analysis-grid mt-3">
+                        <div class="md-analysis-card">
+                            <div class="md-analysis-value accent" id="md-analysis-bpm">—</div>
+                            <div class="md-analysis-label">BPM detectado</div>
+                        </div>
+                        <div class="md-analysis-card">
+                            <div class="md-analysis-value" id="md-analysis-confidence">—</div>
+                            <div class="md-analysis-label">Confiança</div>
+                        </div>
+                        <div class="md-analysis-card">
+                            <div class="md-analysis-value" id="md-analysis-stability">—</div>
+                            <div class="md-analysis-label">Estabilidade</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controles avançados -->
+            <div class="card udx-card">
+                <div class="card-body">
+                    <h6 class="card-title d-flex align-items-center gap-2">
+                        <i class="mdi mdi-tune-variant" style="color: var(--udx-primary-hot, #F434A1); font-size: 20px;"></i>
+                        Guias Sonoros
+                    </h6>
+
+                    <p class="text-muted small mb-3">
+                        Camadas didáticas que se somam à música durante o treino. Ficam desligadas por padrão.
+                    </p>
+
+                    <div class="form-check form-switch mt-3">
+                        <input class="form-check-input" type="checkbox" id="md-opt-click">
+                        <label class="form-check-label" for="md-opt-click">
+                            Clique metronômico
+                            <span class="text-muted small d-block">acento no primeiro beat de cada compasso</span>
+                        </label>
+                    </div>
+
+                    <div class="form-check form-switch mt-3">
+                        <input class="form-check-input" type="checkbox" id="md-opt-e">
+                        <label class="form-check-label" for="md-opt-e">
+                            Contratempo "e"
+                            <span class="text-muted small d-block">subdivisão sonora entre beats consecutivos</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ────── Coluna direita: Treino ────── -->
+        <div class="col-lg-6">
+
+            <!-- Placar (topo da coluna de treino, alta hierarquia visual) -->
+            <div class="card udx-card mb-4">
+                <div class="card-body">
+                    <h6 class="card-title d-flex align-items-center gap-2 mb-3">
+                        <i class="mdi mdi-scoreboard-outline" style="color: var(--udx-primary-hot, #F434A1); font-size: 20px;"></i>
+                        Placar da Sessão
+                        <span class="ms-auto md-beat-indicator" id="md-beat-indicator">BEAT —/—</span>
+                    </h6>
+
+                    <div class="md-score-row">
+                        <div class="md-score-cell">
+                            <div class="md-score-val hits" id="md-score-hits">0</div>
+                            <div class="md-score-lbl">Acertos</div>
+                        </div>
+                        <div class="md-score-cell">
+                            <div class="md-score-val misses" id="md-score-misses">0</div>
+                            <div class="md-score-lbl">Erros</div>
+                        </div>
+                        <div class="md-score-cell">
+                            <div class="md-score-val streak" id="md-score-streak">0</div>
+                            <div class="md-score-lbl">Sequência</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============== Grade de pads (chart-section: destaque de conteúdo) ============== -->
+    <section class="chart-section">
+        <h3>Pads Rítmicos — Grade de 8 Tempos</h3>
+        <p class="text-muted small level-tag mb-0">Faixa carregada: <strong id="md-track-name">Envie e analise uma música</strong></p>
+
+        <div class="md-pads-section mt-3">
+            <!-- Indicador de progresso (barra fina no topo da grade) -->
+            <div class="md-progress-wrap">
+                <div class="md-progress-fill" id="md-progress"></div>
+            </div>
+
+            <!-- Linha 1: beats 1–4 alternados com marcadores "e" -->
+            <div class="md-count-row" id="md-count-row-a">
+                <div class="md-cell" id="md-padcell-1">
+                    <span class="md-cell-seq" aria-hidden="true">01</span>
+                    <button type="button" class="md-pad idle" id="md-pad-1" aria-label="Pad 1" onclick="handlePadClick(1)">1</button>
+                </div>
+                <div class="md-cell" id="md-ecell-a0">
+                    <span class="md-e-seq" aria-hidden="true">·</span>
+                    <div class="md-e-marker" aria-hidden="true" id="md-e-a0">e</div>
+                </div>
+                <div class="md-cell" id="md-padcell-2">
+                    <span class="md-cell-seq" aria-hidden="true">02</span>
+                    <button type="button" class="md-pad idle" id="md-pad-2" aria-label="Pad 2" onclick="handlePadClick(2)">2</button>
+                </div>
+                <div class="md-cell" id="md-ecell-a1">
+                    <span class="md-e-seq" aria-hidden="true">·</span>
+                    <div class="md-e-marker" aria-hidden="true" id="md-e-a1">e</div>
+                </div>
+                <div class="md-cell" id="md-padcell-3">
+                    <span class="md-cell-seq" aria-hidden="true">03</span>
+                    <button type="button" class="md-pad idle" id="md-pad-3" aria-label="Pad 3" onclick="handlePadClick(3)">3</button>
+                </div>
+                <div class="md-cell" id="md-ecell-a2">
+                    <span class="md-e-seq" aria-hidden="true">·</span>
+                    <div class="md-e-marker" aria-hidden="true" id="md-e-a2">e</div>
+                </div>
+                <div class="md-cell" id="md-padcell-4">
+                    <span class="md-cell-seq" aria-hidden="true">04</span>
+                    <button type="button" class="md-pad idle" id="md-pad-4" aria-label="Pad 4" onclick="handlePadClick(4)">4</button>
+                </div>
+                <div class="md-cell" id="md-ecell-a3">
+                    <span class="md-e-seq" aria-hidden="true">·</span>
+                    <div class="md-e-marker" aria-hidden="true" id="md-e-a3">e</div>
+                </div>
+            </div>
+
+            <div class="md-pads-divider"><span>continua ↓</span></div>
+
+            <!-- Linha 2: beats 5–8 -->
+            <div class="md-count-row" id="md-count-row-b">
+                <div class="md-cell" id="md-padcell-5">
+                    <span class="md-cell-seq" aria-hidden="true">05</span>
+                    <button type="button" class="md-pad idle" id="md-pad-5" aria-label="Pad 5" onclick="handlePadClick(5)">5</button>
+                </div>
+                <div class="md-cell" id="md-ecell-b0">
+                    <span class="md-e-seq" aria-hidden="true">·</span>
+                    <div class="md-e-marker" aria-hidden="true" id="md-e-b0">e</div>
+                </div>
+                <div class="md-cell" id="md-padcell-6">
+                    <span class="md-cell-seq" aria-hidden="true">06</span>
+                    <button type="button" class="md-pad idle" id="md-pad-6" aria-label="Pad 6" onclick="handlePadClick(6)">6</button>
+                </div>
+                <div class="md-cell" id="md-ecell-b1">
+                    <span class="md-e-seq" aria-hidden="true">·</span>
+                    <div class="md-e-marker" aria-hidden="true" id="md-e-b1">e</div>
+                </div>
+                <div class="md-cell" id="md-padcell-7">
+                    <span class="md-cell-seq" aria-hidden="true">07</span>
+                    <button type="button" class="md-pad idle" id="md-pad-7" aria-label="Pad 7" onclick="handlePadClick(7)">7</button>
+                </div>
+                <div class="md-cell" id="md-ecell-b2">
+                    <span class="md-e-seq" aria-hidden="true">·</span>
+                    <div class="md-e-marker" aria-hidden="true" id="md-e-b2">e</div>
+                </div>
+                <div class="md-cell" id="md-padcell-8">
+                    <span class="md-cell-seq" aria-hidden="true">08</span>
+                    <button type="button" class="md-pad idle" id="md-pad-8" aria-label="Pad 8" onclick="handlePadClick(8)">8</button>
+                </div>
+                <div class="md-cell" id="md-ecell-b3">
+                    <span class="md-e-seq" aria-hidden="true">·</span>
+                    <div class="md-e-marker" aria-hidden="true" id="md-e-b3">e</div>
+                </div>
+            </div>
+
+            <!-- Botão PULSO (gesto único, valida qualquer beat da grade) -->
+            <div class="md-pulse-row">
+                <button type="button" class="btn btn-udx-primary md-pulse-btn" id="md-pulse-btn" onclick="handlePulseHit()">
+                    <i class="mdi mdi-gesture-tap-hold" aria-hidden="true"></i>
+                    PULSO
+                </button>
+            </div>
+        </div>
+
+        <p class="md-hint text-muted small mt-3 mb-0" id="md-hint">
+            Aperte START e toque nos beats no tempo certo. Atalhos: <kbd>1</kbd>–<kbd>8</kbd> ou <kbd>Q W E R A S D F</kbd> para pads · <kbd>Espaço</kbd> para PULSO · <kbd>Esc</kbd> encerra
+        </p>
+    </section>
+
+    <!-- ============== Timeline com waveform ============== -->
+    <section class="chart-section">
+        <h3>Linha do Tempo — Faixa Analisada</h3>
+        <p class="text-muted small level-tag mb-0">Andamento: <strong id="md-bpm-badge">— BPM</strong></p>
+        <div class="md-tracks mt-3" id="md-tracks"></div>
+    </section>
+
+    <!-- ============== Feedback textual (efêmero) ============== -->
+    <section class="chart-section">
+        <h3>Devolutiva Imediata</h3>
+        <p class="text-muted small mb-0">Exibida a cada hit ou erro durante o treino</p>
+
+        <div class="md-feedback-zone mt-3">
+            <div class="md-feedback-text" id="md-feedback" role="status" aria-live="polite"></div>
+        </div>
+    </section>
+
+    <!-- ============== Transporte (Listen / BPM / START) ============== -->
+    <div class="card udx-card mt-4">
+        <div class="card-body">
+            <div class="md-bottom">
+                <div class="md-listen-badge">
+                    <div class="md-listen-dot stopped" id="md-listen-dot"></div>
+                    <span class="md-listen-text" id="md-listen-text">Listen &amp; React</span>
+                </div>
+                <!-- START/STOP: NÃO adicionar <i class="mdi ..."> aqui.
+                     app.js faz btn.textContent='STOP'/'START'/'...' em três
+                     pontos (linhas 380, 400, 407), o que apagaria qualquer
+                     ícone interno a cada mudança de estado. O ícone vive
+                     apenas como pseudo-elemento via CSS se necessário. -->
+                <button class="btn btn-udx-primary md-btn-start" id="md-btn-start" onclick="toggleDrill()" disabled>START</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============== Overlays (ficam sobre o container) ============== -->
+    <div class="md-result-overlay" id="md-result-overlay">
+        <div class="md-result-grade" id="md-result-grade">S</div>
+        <div class="md-result-label" id="md-result-label">PERFECT RHYTHM</div>
+        <div class="md-result-stats" id="md-result-stats"></div>
+        <div class="md-result-actions">
+            <button class="btn btn-udx-primary md-btn-retry" onclick="retryDrill()">
+                <i class="mdi mdi-replay" aria-hidden="true"></i> RETRY
+            </button>
+            <button class="btn btn-udx-info md-btn-close-result" onclick="closeResult()">FECHAR</button>
+        </div>
+    </div>
+
+    <div class="md-countdown-overlay" id="md-countdown-overlay">
+        <div class="md-countdown-label">Prepare-se…</div>
+        <div class="md-countdown-number" id="md-countdown-number">3</div>
+        <div class="md-countdown-hint" id="md-countdown-hint">sinta o ritmo</div>
+    </div>
+
+</div>
+
+<!-- ======================================================
+     RODAPE (usa as classes .blog-footer* ja estilizadas)
+====================================================== -->
+<footer class="blog-footer" aria-label="Rodape">
+    <div class="auto-container">
+        <div class="row blog-footer__cols">
+
+            <div class="col-12 col-md-6 col-lg-4 blog-footer__col">
+                <div class="col-4 col-md-3 col-lg-2">
+                    <a href="/index.html" class="blog-logo-link">
+                        <img src="/udx-icon.png"
+                            alt="Up Dance — voltar para Destaques"
+                            class="blog-logo-img">
+                    </a>
+                </div>
+                <p style="color: var(--udx-text-muted); font-size: 13px; line-height: 1.7; margin: 14px 0 18px; max-width: 280px;">
+                    Conteudo e formacao para dancarinos, professores e criadores.
+                    A danca levada a serio &mdash; do aquecimento ao palco.
+                </p>
+                <h3 class="blog-footer__title">Siga a UDX</h3>
+                <ul class="blog-footer__list">
+                    <li><span class="mdi mdi-instagram" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">@updancexperience</a></li>
+                    <li><span class="mdi mdi-youtube" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">Up Dance no YouTube</a></li>
+                    <li><span class="mdi mdi-spotify" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">Playlists oficiais</a></li>
+                    <li><span class="mdi mdi-tiktok" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">@updancexperience</a></li>
+                </ul>
+            </div>
+
+            <div class="col-5 col-md-6 col-lg-2 blog-footer__col">
+                <h3 class="blog-footer__title">Explorar</h3>
+                <ul class="blog-footer__list">
+                    <li><a href="#topo">Destaques</a></li>
+                    <li><a href="/src/articles/artigos.html">Artigos</a></li>
+                    <li><a href="/apps/">Vitrine de Apps</a></li>
+                    <li><a href="#trilhas">Trilhas</a></li>
+                    <li><a href="#newsletter">Newsletter</a></li>
+                </ul>
+            </div>
+
+            <div class="col-5 col-md-6 col-lg-3 blog-footer__col">
+                <h3 class="blog-footer__title">Contato</h3>
+                <ul class="blog-footer__list">
+                    <li><span class="mdi mdi-email-outline" aria-hidden="true"></span>
+                        <a href="mailto:contato@updancexperience.com">contato@updancexperience.com</a></li>
+                    <li><span class="mdi mdi-whatsapp" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">WhatsApp da equipe</a></li>
+                    <li><span class="mdi mdi-map-marker-outline" aria-hidden="true"></span> Rio de Janeiro, RJ</li>
+                    <li><span class="mdi mdi-clock-outline" aria-hidden="true"></span> Seg a Sex, 9h&ndash;18h</li>
+                </ul>
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-3 blog-footer__col">
+                <h3 class="blog-footer__title">Da Galeria</h3>
+                <ul class="blog-footer__gallery" aria-hidden="true">
+                    <li><span></span></li><li><span></span></li><li><span></span></li>
+                    <li><span></span></li><li><span></span></li><li><span></span></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="blog-footer__bar">
+        <small>
+            &copy; <span id="udx-year">2026</span> <b>Up Dance Xperience</b> &middot;
+            Todos os direitos reservados &middot;
+            Feito com <i>groove</i> no Rio de Janeiro.
+        </small>
+    </div>
+</footer>
+
+<!-- ======================================================
+     MENU FLUTUANTE RADIAL (paridade com performer-analyzer).
+     Inicia na aba "Apps" (destaques) por este ser um app da vitrine.
+====================================================== -->
+<div class="udx-fab" id="udxFab" data-pane="destaques" aria-hidden="true">
+    <nav class="udx-fab__radial" id="udxFabRadial" aria-label="Atalhos do blog">
+        <button class="udx-fab__core" id="udxFabCore"
+                aria-label="Abrir menu de atalhos" aria-expanded="false" aria-controls="udxFabRadial">
+            <span class="mdi mdi-menu udx-fab__core-icon" aria-hidden="true"></span>
+        </button>
+    </nav>
+    <div class="udx-fab__tabs" role="tablist" aria-label="Sessões do blog">
+        <span class="udx-fab__tabs-thumb" aria-hidden="true"></span>
+        <button class="udx-fab__tab"           data-pane="trilhas"   role="tab" aria-selected="false">Trilhas</button>
+        <button class="udx-fab__tab is-active" data-pane="destaques" role="tab" aria-selected="true">Apps</button>
+        <button class="udx-fab__tab"           data-pane="clube"     role="tab" aria-selected="false">Clube</button>
+    </div>
+</div>
+
+<!-- ==========================================================
+     APP JS — importado por último para que todos os IDs e classes
+     de estado usados por getElementById/querySelectorAll estejam
+     disponíveis. O 'defer' é redundante ao final do <body>, mas
+     documenta a intenção declarativa.
+========================================================== -->
+<script src="./app.js" defer></script>
+
+<script>
+/* ─────────────────────────────────────────────────────────────
+   Guard de sessão + identificação de membro (Musicality Drills).
+   Espelha o padrão de performer-analyzer / apps/index.html:
+     • GET /api/me     → sem email → location.href = '/entrar/'
+     • Multi-tipo      → types.join(' · ') no #typeBadge
+     • POST /api/member/logout → location.href = '/'
+   A página é servida pelo worker do blog em /apps/musicality/
+   (protegida server-side, ver index.js — bloco de páginas
+   protegidas de /apps). O guard client-side é defesa em
+   profundidade — preenche identidade e trata logout.
+   Tipos canônicos (MEMBER_TYPES do worker):
+     Free · Iniciante · Intermediário · Técnico ·
+     Estagiário(a) · Monitor(a) · Assistente · Professor(a) · Premium
+───────────────────────────────────────────────────────────── */
+(function () {
+    "use strict";
+
+    var typeBadge      = document.getElementById('typeBadge');
+    var typeBadgeLabel = document.getElementById('typeBadgeLabel');
+    var userChip       = document.getElementById('userChip');
+    var userEmail      = document.getElementById('userEmail');
+    var btnSair        = document.getElementById('sair');
+
+    fetch('/api/me', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (u) {
+            if (!u || !u.email) {
+                /* Sem sessão: server-side já teria redirecionado; este
+                   caminho só entra em contexto standalone (dev). Redireciona
+                   para a bridge do blog para minimizar retrabalho de login. */
+                location.href = 'https://blog.updance.workers.dev/entrar/';
+                return;
+            }
+
+            var types = (Array.isArray(u.types) && u.types.length)
+                ? u.types
+                : [u.type || 'Free'];
+
+            if (typeBadgeLabel) typeBadgeLabel.textContent = types.join(' · ');
+            if (typeBadge)      typeBadge.hidden = false;
+
+            if (userEmail) userEmail.textContent = u.email;
+            if (userChip)  userChip.hidden = false;
+        })
+        .catch(function (err) {
+            console.error('[udx-musicality-guard] falha em /api/me:', err);
+            /* silencia — server-side já protege; página segue utilizável */
+        });
+
+    if (btnSair) {
+        btnSair.addEventListener('click', function () {
+            fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
+                .catch(function () {})
+                .finally(function () { location.href = '/'; });
+        });
+    }
+}());
+</script>
+
+</body>
+</html>
