@@ -134,6 +134,13 @@
         .md-sync-status[data-level="good"]{background:rgba(0,152,234,.14);color:#55bfff;}
         .md-sync-status[data-level="warn"]{background:rgba(255,184,0,.13);color:#ffc94d;}
         .md-sync-status[data-level="bad"]{background:rgba(244,52,161,.13);color:#ff72ba;}
+
+        .md-grid-diagnostic{margin-top:16px;padding-top:16px;border-top:1px solid rgba(255,255,255,.08)}
+        .md-grid-status{padding:4px 9px;border-radius:999px;font-size:.67rem;font-weight:800;letter-spacing:.06em;}
+        .md-grid-status[data-level="idle"]{background:rgba(146,148,184,.13);color:#b9bad6;}
+        .md-grid-status[data-level="great"]{background:rgba(0,220,170,.12);color:#18e0b0;}
+        .md-grid-status[data-level="good"]{background:rgba(0,152,234,.14);color:#55bfff;}
+        .md-grid-status[data-level="warn"]{background:rgba(255,184,0,.13);color:#ffc94d;}
         @media (max-width:576px){.md-sync-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
     </style>
 </head>
@@ -268,6 +275,8 @@
                         </div>
                         <div class="md-sync-grid">
                             <div><span id="md-sync-audio-latency">—</span><small>Latência áudio</small></div>
+                            <div><span id="md-sync-display-latency">—</span><small>Latência display</small></div>
+                            <div><span id="md-sync-net-comp">—</span><small>Compensação líquida</small></div>
                             <div><span id="md-sync-visual-offset">—</span><small>Offset visual médio</small></div>
                             <div><span id="md-sync-jitter">—</span><small>Jitter visual</small></div>
                             <div><span id="md-sync-refresh">—</span><small>Atualização visual</small></div>
@@ -275,6 +284,21 @@
                             <div><span id="md-sync-max">—</span><small>Pior desvio</small></div>
                         </div>
                         <p class="small text-muted mt-3 mb-0" id="md-sync-detail">O diagnóstico inicia automaticamente durante a reprodução.</p>
+
+                        <div class="md-grid-diagnostic" aria-live="polite">
+                            <div class="d-flex align-items-center gap-2 mb-3">
+                                <i class="mdi mdi-waveform" aria-hidden="true"></i>
+                                <strong>Alinhamento da Grade Musical</strong>
+                                <span class="md-grid-status ms-auto" id="md-grid-status" data-level="idle">—</span>
+                            </div>
+                            <div class="md-sync-grid">
+                                <div><span id="md-grid-offset">—</span><small>Offset global</small></div>
+                                <div><span id="md-grid-mean">—</span><small>Correção média</small></div>
+                                <div><span id="md-grid-max">—</span><small>Maior correção</small></div>
+                                <div><span id="md-grid-suspicious">—</span><small>Beats suspeitos</small></div>
+                            </div>
+                            <p class="small text-muted mt-3 mb-0" id="md-grid-detail">A qualidade da grade será estimada após a análise ou reutilização do mapa.</p>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -569,10 +593,6 @@
     </div>
 </footer>
 
-<button class="to-top" id="toTop" aria-label="Voltar ao topo">
-    <span class="mdi mdi-arrow-up" aria-hidden="true"></span>
-</button>
-
 <!-- ======================================================
      MENU FLUTUANTE RADIAL (paridade com performer-analyzer).
      Inicia na aba "Apps" (destaques) por este ser um app da vitrine.
@@ -601,234 +621,6 @@
 <script src="/js/app.js" defer></script>
 
 <script>
-(function () { var y = document.getElementById("udx-year"); if (y) y.textContent = new Date().getFullYear(); }());
-
-(function () {
-    "use strict";
-    var btn = document.getElementById("btnMobileMenu");
-    var nav = document.getElementById("mobileNav");
-    if (!btn || !nav) return;
-    btn.addEventListener("click", function () {
-        var isOpen = nav.classList.toggle("open");
-        btn.setAttribute("aria-expanded", isOpen);
-        var icon = btn.querySelector(".mdi");
-        icon.classList.toggle("mdi-menu", !isOpen);
-        icon.classList.toggle("mdi-close", isOpen);
-    });
-    nav.querySelectorAll("a").forEach(function (a) {
-        a.addEventListener("click", function () {
-            nav.classList.remove("open");
-            btn.setAttribute("aria-expanded", "false");
-            var ic = btn.querySelector(".mdi");
-            ic.classList.add("mdi-menu");
-            ic.classList.remove("mdi-close");
-        });
-    });
-}());
-
-(function () {
-    "use strict";
-    var btn = document.getElementById("toTop");
-    if (!btn) return;
-    window.addEventListener("scroll", function () {
-        btn.classList.toggle("show", window.pageYOffset > 600);
-    }, { passive: true });
-    btn.addEventListener("click", function () {
-        window.scrollTo({ top: 0, behavior: "smooth" });
-    });
-}());
-
-/* FAB radial — aba inicial "destaques" (Apps) */
-(function () {
-    "use strict";
-
-    var fab    = document.getElementById("udxFab");
-    var radial = document.getElementById("udxFabRadial");
-    var core   = document.getElementById("udxFabCore");
-    if (!fab || !radial || !core) return;
-
-    var tabsContainer = fab.querySelector(".udx-fab__tabs");
-    var thumb         = fab.querySelector(".udx-fab__tabs-thumb");
-    var tabs          = fab.querySelectorAll(".udx-fab__tab");
-
-    var PANES = {
-        trilhas: [
-            { pos:"tl",  icon:"mdi-compass-outline",                    label:"Trilhas",  href:"/src/tracks/trilhas.html"  },
-            { pos:"top", icon:"mdi-newspaper-variant-multiple-outline", label:"Recentes", href:"#recentes" },
-            { pos:"tr",  icon:"mdi-message-video",                      label:"Clube",    href:"#clube"    },
-            { pos:"bl",  icon:"mdi-account-outline",                    label:"Acessar",  href:"#acessarHref" },
-            { pos:"br",  icon:"mdi-arrow-up",                           label:"Topo",     href:"#topo"     }
-        ],
-        destaques: [
-            { pos:"tl",  icon:"mdi-human-greeting",        label:"Performance",    href:"https://app.updance.workers.dev" },
-            { pos:"top", icon:"mdi-metronome-tick",        label:"Ritmo",          href:"#ritmo"       },
-            { pos:"tr",  icon:"mdi-head-snowflake",        label:"Percepção",      href:"#percepcao"   },
-            /*{ pos:"bl",  icon:"mdi-cog-sync",              label:"Composição",     href:"#composicao"  },*/
-            { pos:"bl",  icon:"mdi-apps",                  label:"Apps",           href:"/src/apps/apps.html"  },
-            { pos:"br",  icon:"mdi-consolidate",           label:"Movimento",      href:"#movimento"   }
-        ],
-        clube: [
-            { pos:"tl",  icon:"mdi-map-marker-path",       label:"Guias",     href:"#guias"     },
-            { pos:"top", icon:"mdi-school-outline",        label:"Tutoriais", href:"#tutoriais" },
-            { pos:"tr",  icon:"mdi-book-open-variant",     label:"Ebooks",    href:"#ebooks"    },
-            /*{ pos:"bl",  icon:"mdi-lightbulb-on-outline",  label:"Dicas",     href:"#dicas"     },*/
-            { pos:"bl",  icon:"mdi-card-account-details-star-outline",  label:"Clube",     href:"/src/clube/clube.html"     },
-            { pos:"br",  icon:"mdi-lan-connect",      label:"Cursos",    href:"#cursos"    }
-        ]
-    };
-
-    var swapLock = false;
-    function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
-
-    function renderPane(name){
-        var items = radial.querySelectorAll(".udx-fab__item");
-        for (var i = 0; i < items.length; i++) items[i].remove();
-        PANES[name].forEach(function(it){
-            var a = document.createElement("a");
-            a.className = "udx-fab__item udx-fab__item--" + it.pos;
-            a.href = it.href;
-            a.setAttribute("aria-label", it.label);
-            a.innerHTML = '<span class="mdi ' + it.icon + '" aria-hidden="true"></span><em>' + it.label + '</em>';
-            a.addEventListener("click", closeRadial);
-            radial.insertBefore(a, core);
-        });
-        fab.setAttribute("data-pane", name);
-    }
-    function moveThumbTo(tab){
-        var tabsRect = tabsContainer.getBoundingClientRect();
-        var tabRect  = tab.getBoundingClientRect();
-        thumb.style.width = tabRect.width + "px";
-        thumb.style.transform = "translateX(" + (tabRect.left - tabsRect.left) + "px)";
-    }
-    function updateVisibility(){
-        var threshold = Math.max(window.innerHeight * 0.6, 380);
-        var show = window.pageYOffset > threshold;
-        fab.classList.toggle("is-visible", show);
-        fab.setAttribute("aria-hidden", show ? "false" : "true");
-        if (!show) closeRadial();
-    }
-    window.addEventListener("scroll", updateVisibility, { passive: true });
-    window.addEventListener("resize", updateVisibility);
-    updateVisibility();
-
-    function openRadial(){
-        radial.classList.add("is-open");
-        fab.classList.add("is-open");
-        core.setAttribute("aria-expanded", "true");
-        core.querySelector(".udx-fab__core-icon").classList.replace("mdi-menu", "mdi-close");
-        requestAnimationFrame(function(){
-            var active = fab.querySelector(".udx-fab__tab.is-active");
-            if (active) moveThumbTo(active);
-        });
-    }
-    function closeRadial(){
-        radial.classList.remove("is-open", "is-collapsing");
-        fab.classList.remove("is-open");
-        core.setAttribute("aria-expanded", "false");
-        var ic = core.querySelector(".udx-fab__core-icon");
-        if (ic.classList.contains("mdi-close")) ic.classList.replace("mdi-close", "mdi-menu");
-    }
-    async function substitutePane(paneName){
-        if (swapLock) return;
-        swapLock = true;
-        radial.classList.add("is-collapsing");
-        fab.setAttribute("data-pane", paneName);
-        await wait(420);
-        renderPane(paneName);
-        core.classList.remove("is-pulsing");
-        void core.offsetWidth;
-        core.classList.add("is-pulsing");
-        void radial.offsetWidth;
-        await wait(80);
-        radial.classList.remove("is-collapsing");
-        await wait(640);
-        swapLock = false;
-    }
-
-    core.addEventListener("click", function(e){
-        e.stopPropagation();
-        if (radial.classList.contains("is-open")) closeRadial();
-        else openRadial();
-    });
-    tabs.forEach(function(tab){
-        tab.addEventListener("click", function(e){
-            e.stopPropagation();
-            if (tab.classList.contains("is-active") && radial.classList.contains("is-open")) return;
-            tabs.forEach(function(t){
-                t.classList.remove("is-active");
-                t.setAttribute("aria-selected", "false");
-            });
-            tab.classList.add("is-active");
-            tab.setAttribute("aria-selected", "true");
-            moveThumbTo(tab);
-            if (radial.classList.contains("is-open")) substitutePane(tab.dataset.pane);
-            else { renderPane(tab.dataset.pane); openRadial(); }
-        });
-    });
-    document.addEventListener("click", function(e){ if (!fab.contains(e.target)) closeRadial(); });
-    window.addEventListener("resize", function(){
-        var active = fab.querySelector(".udx-fab__tab.is-active");
-        if (active) moveThumbTo(active);
-    });
-    if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(function(){
-            var active = fab.querySelector(".udx-fab__tab.is-active");
-            if (active) moveThumbTo(active);
-        });
-    }
-    renderPane("destaques");
-}());
-
-/* Newsletter banner */
-(function () {
-    "use strict";
-    var form = document.getElementById("newsForm");
-    if (!form) return;
-    form.addEventListener("submit", function (e) {
-        e.preventDefault();
-        var input = document.getElementById("newsEmail");
-        var email = (input.value || "").trim();
-        var ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-        if (!ok) { input.focus(); input.style.borderBottom = "1px solid var(--udx-primary-hot)"; return; }
-        form.innerHTML = `<div style="display:flex;align-items:center;gap:10px;color:var(--udx-text);font-size:14px;padding:10px 6px;"><span class="mdi mdi-check-circle" style="color:#FA33A1;font-size:24px;"></span>Pronto! Voce esta na lista. Confira sua caixa de entrada.</div>`;
-    });
-}());
-
-/* Clube — botao play (placeholder) */
-(function () {
-    "use strict";
-    var play = document.querySelector(".club-banner__play");
-    if (!play) return;
-    play.addEventListener("click", function () {
-        play.innerHTML = `<span class="mdi mdi-progress-clock" aria-hidden="true"></span>`;
-        setTimeout(function () {
-            play.innerHTML = `<span class="mdi mdi-play" aria-hidden="true"></span>`;
-        }, 1500);
-    });
-}());
-
-/* Reveal-on-scroll suave para as secoes */
-(function () {
-    "use strict";
-    if (!("IntersectionObserver" in window)) return;
-    var els = document.querySelectorAll(".section, .home-hero, .news-banner");
-    els.forEach(function (el) {
-        el.style.opacity = "0";
-        el.style.transform = "translateY(14px)";
-        el.style.transition = "opacity 600ms ease, transform 600ms ease";
-    });
-    var io = new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) {
-            if (e.isIntersecting) {
-                e.target.style.opacity = "1";
-                e.target.style.transform = "translateY(0)";
-                io.unobserve(e.target);
-            }
-        });
-    }, { threshold: 0.08 });
-    els.forEach(function (el) { io.observe(el); });
-}());
-
 /* ─────────────────────────────────────────────────────────────
    Guard de sessão + identificação de membro (Musicality Drills).
    Espelha o padrão de performer-analyzer / apps/index.html:
