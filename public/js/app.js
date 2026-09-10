@@ -2,205 +2,494 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
+
 const state = {
   ctx:null, buffer:null, file:null, analysis:null, source:null, running:false,
   startAt:0, raf:0, beatIndex:0, lastVisual:-1,
-  hits:0, tapErrors:[], streak:0, tappedBeats:new Set(), clickTimers:[]
+  hits:0, tapErrors:[], streak:0, tappedBeats:new Set()
 };
 
-function setProgress(v, text){
-  $('progressFill').style.width = `${Math.max(0,Math.min(100,v))}%`;
-  if(text) $('analysisStatus').textContent = text;
+const CFG = {
+  minBpm: 48,
+  maxBpm: 210,
+  bpmStep: 0.25,
+  frameSec: 0.023,
+  hopSec: 0.0115,
+  segmentSec: 12,
+  peakWindowMs: 55,
+  maxLocalCorrectionMs: 32,
+  tempoAdapt: 0.10,
+  maxIntervalChange: 0.025,
+  cycleCandidates: [2,3,4,6,8]
+};
+
+function setProgress(v,text){
+  $('progressFill').style.width=`${Math.max(0,Math.min(100,v))}%`;
+  if(text) $('analysisStatus').textContent=text;
 }
-function fmtPct(v){ return `${Math.round(v*100)}%`; }
-function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function mean(a){return a.length?a.reduce((s,v)=>s+v,0)/a.length:0;}
+function median(a){
+  if(!a.length)return 0;
+  const b=[...a].sort((x,y)=>x-y),m=Math.floor(b.length/2);
+  return b.length%2?b[m]:(b[m-1]+b[m])/2;
+}
+function stdev(a){
+  if(a.length<2)return 0;
+  const m=mean(a);
+  return Math.sqrt(mean(a.map(v=>(v-m)*(v-m))));
+}
+function fmtPct(v){return `${Math.round(clamp(v,0,1)*100)}%`;}
 
 async function ensureCtx(){
-  if(!state.ctx) state.ctx = new (window.AudioContext || window.webkitAudioContext)();
-  if(state.ctx.state === 'suspended') await state.ctx.resume();
+  if(!state.ctx) state.ctx=new (window.AudioContext||window.webkitAudioContext)();
+  if(state.ctx.state==='suspended') await state.ctx.resume();
 }
 
 function downmix(buffer){
-  const out = new Float32Array(buffer.length);
-  for(let ch=0; ch<buffer.numberOfChannels; ch++){
-    const d = buffer.getChannelData(ch);
-    for(let i=0;i<d.length;i++) out[i] += d[i]/buffer.numberOfChannels;
+  const out=new Float32Array(buffer.length);
+  for(let c=0;c<buffer.numberOfChannels;c++){
+    const d=buffer.getChannelData(c);
+    for(let i=0;i<d.length;i++) out[i]+=d[i]/buffer.numberOfChannels;
   }
   return out;
 }
 
-function rmsNovelty(samples, sr){
-  const frame = Math.max(256, Math.round(sr*0.023));
-  const hop = Math.max(128, Math.round(sr*0.0115));
-  const n = Math.max(1, Math.floor((samples.length-frame)/hop));
-  const energy = new Float32Array(n);
+/* ------------------------------------------------------------------
+   EXTRAÇÃO MULTIBANDA
+   O sistema não tenta "classificar instrumentos". As bandas servem só
+   para reduzir a dependência de um único tipo de ataque percussivo.
+------------------------------------------------------------------ */
+function onePoleAlpha(fc,sr){
+  return 1-Math.exp(-2*Math.PI*fc/sr);
+}
+function buildBandSignals(samples,sr){
+  const low=new Float32Array(samples.length);
+  const lowMid=new Float32Array(samples.length);
+  const aLow=onePoleAlpha(180,sr);
+  const aMid=onePoleAlpha(2400,sr);
+  let lpLow=0,lpMid=0;
+
+  for(let i=0;i<samples.length;i++){
+    const x=samples[i];
+    lpLow += aLow*(x-lpLow);
+    lpMid += aMid*(x-lpMid);
+    low[i]=lpLow;
+    lowMid[i]=lpMid;
+  }
+
+  const mid=new Float32Array(samples.length);
+  const high=new Float32Array(samples.length);
+  for(let i=0;i<samples.length;i++){
+    mid[i]=lowMid[i]-low[i];
+    high[i]=samples[i]-lowMid[i];
+  }
+  return {low,mid,high};
+}
+
+function frameRms(signal,start,len){
+  let e=0;
+  const end=Math.min(signal.length,start+len);
+  for(let i=start;i<end;i++){const x=signal[i];e+=x*x;}
+  return Math.sqrt(e/Math.max(1,end-start));
+}
+
+function robustNormalize(arr){
+  const vals=Array.from(arr);
+  const med=median(vals);
+  const dev=vals.map(v=>Math.abs(v-med));
+  const mad=median(dev)||1e-6;
+  const out=new Float32Array(arr.length);
+  for(let i=0;i<arr.length;i++){
+    out[i]=Math.max(0,(arr[i]-med)/(mad*1.4826+1e-6));
+  }
+  return out;
+}
+
+function positiveFlux(energy){
+  const out=new Float32Array(energy.length);
+  for(let i=1;i<energy.length;i++){
+    const prev=Math.log1p(energy[i-1]*20);
+    const cur=Math.log1p(energy[i]*20);
+    out[i]=Math.max(0,cur-prev);
+  }
+  return robustNormalize(out);
+}
+
+function extractOnsetEnvelope(samples,sr){
+  const {low,mid,high}=buildBandSignals(samples,sr);
+  const frame=Math.max(256,Math.round(sr*CFG.frameSec));
+  const hop=Math.max(128,Math.round(sr*CFG.hopSec));
+  const n=Math.max(1,Math.floor((samples.length-frame)/hop)+1);
+
+  const eLow=new Float32Array(n),eMid=new Float32Array(n),eHigh=new Float32Array(n);
   for(let f=0;f<n;f++){
-    const s = f*hop;
-    let e=0;
-    for(let i=0;i<frame;i++){ const x=samples[s+i]||0; e += x*x; }
-    energy[f]=Math.sqrt(e/frame);
+    const s=f*hop;
+    eLow[f]=frameRms(low,s,frame);
+    eMid[f]=frameRms(mid,s,frame);
+    eHigh[f]=frameRms(high,s,frame);
   }
-  const novelty = new Float32Array(n);
-  let mean=0;
-  for(let i=1;i<n;i++){
-    const d=Math.max(0, energy[i]-energy[i-1]);
-    novelty[i]=Math.sqrt(d);
-    mean+=novelty[i];
+
+  const fLow=positiveFlux(eLow),fMid=positiveFlux(eMid),fHigh=positiveFlux(eHigh);
+
+  // Peso adaptativo: uma banda com variação informativa recebe maior participação,
+  // mas nenhuma banda pode dominar completamente o envelope.
+  const infos=[stdev(Array.from(fLow)),stdev(Array.from(fMid)),stdev(Array.from(fHigh))];
+  const total=infos.reduce((a,b)=>a+b,0)||1;
+  const w=infos.map(v=>clamp(v/total,0.20,0.45));
+  const ws=w.reduce((a,b)=>a+b,0);
+  for(let i=0;i<w.length;i++)w[i]/=ws;
+
+  const onset=new Float32Array(n);
+  for(let i=0;i<n;i++){
+    onset[i]=fLow[i]*w[0]+fMid[i]*w[1]+fHigh[i]*w[2];
   }
-  mean/=Math.max(1,n-1);
-  let variance=0;
-  for(const v of novelty) variance+=(v-mean)*(v-mean);
-  const sd=Math.sqrt(variance/Math.max(1,n-1))||1;
-  for(let i=0;i<n;i++) novelty[i]=Math.max(0,(novelty[i]-mean*0.7)/sd);
-  return {novelty, hopSec:hop/sr};
+
+  // Suavização curta preserva ataques e reduz ruído frame-a-frame.
+  const smooth=new Float32Array(n);
+  for(let i=0;i<n;i++){
+    smooth[i]=(onset[i-1]||0)*0.20+onset[i]*0.60+(onset[i+1]||0)*0.20;
+  }
+
+  return {onset:smooth, hopSec:hop/sr, bandWeights:w};
 }
 
-function autocorrAt(arr, lag){
-  let a=0,aa=0,bb=0;
-  for(let i=lag;i<arr.length;i++){
-    const x=arr[i], y=arr[i-lag];
-    a+=x*y; aa+=x*x; bb+=y*y;
+function autocorrAt(arr,lag,start=0,end=arr.length){
+  lag=Math.max(1,Math.round(lag));
+  let xy=0,xx=0,yy=0;
+  const from=Math.max(start+lag,lag);
+  const to=Math.min(end,arr.length);
+  for(let i=from;i<to;i++){
+    const x=arr[i],y=arr[i-lag];
+    xy+=x*y;xx+=x*x;yy+=y*y;
   }
-  return a / (Math.sqrt(aa*bb)+1e-9);
+  return xy/(Math.sqrt(xx*yy)+1e-9);
 }
 
-function estimateTempo(novelty, hopSec){
-  const minBpm=60, maxBpm=180;
-  let candidates=[];
-  for(let bpm=minBpm;bpm<=maxBpm;bpm+=0.25){
-    const lag=Math.round((60/bpm)/hopSec);
-    const score=autocorrAt(novelty,lag);
-    candidates.push({bpm,score,lag});
+function tempoScore(onset,hopSec,bpm,start=0,end=onset.length){
+  const lag=(60/bpm)/hopSec;
+  const l=Math.round(lag);
+  const base=autocorrAt(onset,l,start,end);
+  const double=autocorrAt(onset,Math.round(l*2),start,end);
+  const half=l>=4?autocorrAt(onset,Math.round(l/2),start,end):0;
+
+  // Comb score favorece periodicidade persistente, mas reduz a atração por
+  // subdivisões muito fortes que geram double-time artificial.
+  return base*0.68 + double*0.22 + half*0.10;
+}
+
+function estimateTempoRange(onset,hopSec,minBpm,maxBpm,start=0,end=onset.length){
+  const candidates=[];
+  for(let bpm=minBpm;bpm<=maxBpm;bpm+=CFG.bpmStep){
+    candidates.push({bpm,score:tempoScore(onset,hopSec,bpm,start,end)});
   }
   candidates.sort((a,b)=>b.score-a.score);
-  const best=candidates[0];
-
-  // Penaliza múltiplos/duplos quando praticamente equivalentes e prefere pulso pedagógico moderado.
-  const neighbors=[best];
-  for(const factor of [0.5,2]){
-    const bpm=best.bpm*factor;
-    if(bpm>=minBpm && bpm<=maxBpm){
-      const lag=Math.round((60/bpm)/hopSec);
-      neighbors.push({bpm,score:autocorrAt(novelty,lag),lag});
-    }
-  }
-  neighbors.sort((a,b)=>{
-    const sa=a.score - Math.abs(a.bpm-105)*0.0008;
-    const sb=b.score - Math.abs(b.bpm-105)*0.0008;
-    return sb-sa;
-  });
-  return {best:neighbors[0], candidates:candidates.slice(0,8)};
+  return candidates;
 }
 
-function phaseScore(novelty, hopSec, intervalSec, phase){
+function phaseAlignment(onset,hopSec,bpm,phase,startTime=0,endTime=null){
+  const interval=60/bpm;
+  const duration=onset.length*hopSec;
+  const end=endTime==null?duration:endTime;
   let sum=0,count=0;
-  const duration=novelty.length*hopSec;
-  for(let t=phase;t<duration;t+=intervalSec){
+  for(let t=Math.max(phase,startTime);t<end;t+=interval){
     const idx=Math.round(t/hopSec);
-    let local=0;
-    for(let k=-1;k<=1;k++) local=Math.max(local, novelty[idx+k]||0);
-    sum+=local; count++;
+    let peak=0;
+    for(let k=-2;k<=2;k++)peak=Math.max(peak,onset[idx+k]||0);
+    sum+=peak;count++;
   }
   return count?sum/count:0;
 }
 
-function estimatePhase(novelty, hopSec, bpm){
+function bestPhase(onset,hopSec,bpm,startTime=0,endTime=null){
   const interval=60/bpm;
   let best={phase:0,score:-Infinity};
-  const steps=72;
+  const steps=96;
   for(let i=0;i<steps;i++){
-    const phase=interval*(i/steps);
-    const score=phaseScore(novelty,hopSec,interval,phase);
-    if(score>best.score) best={phase,score};
+    const p=interval*i/steps;
+    const s=phaseAlignment(onset,hopSec,bpm,p,startTime,endTime);
+    if(s>best.score)best={phase:p,score:s};
   }
   return best;
 }
 
-function localPeakTime(novelty, hopSec, expected, windowSec){
+function segmentTempoConsensus(onset,hopSec,globalBpm){
+  const segmentFrames=Math.max(1,Math.round(CFG.segmentSec/hopSec));
+  const local=[];
+  for(let start=0;start<onset.length;start+=segmentFrames){
+    const end=Math.min(onset.length,start+segmentFrames);
+    if(end-start<segmentFrames*0.45)continue;
+    const min=Math.max(CFG.minBpm,globalBpm*0.72);
+    const max=Math.min(CFG.maxBpm,globalBpm*1.38);
+    const cand=estimateTempoRange(onset,hopSec,min,max,start,end)[0];
+    if(cand&&Number.isFinite(cand.bpm))local.push(cand.bpm);
+  }
+  if(!local.length)return {localBpms:[globalBpm],medianBpm:globalBpm,agreement:0.5,variation:0};
+
+  // Resolve segmentos que caíram exatamente em half/double do consenso.
+  let center=median(local);
+  const normalized=local.map(b=>{
+    let opts=[b,b*2,b/2].filter(x=>x>=CFG.minBpm&&x<=CFG.maxBpm);
+    opts.sort((a,c)=>Math.abs(a-center)-Math.abs(c-center));
+    return opts[0];
+  });
+  center=median(normalized);
+  const spread=stdev(normalized);
+  const variation=spread/(center||1);
+  const agreement=clamp(1-variation*7,0,1);
+  return {localBpms:normalized,medianBpm:center,agreement,variation};
+}
+
+function chooseTempo(onset,hopSec){
+  const global=estimateTempoRange(onset,hopSec,CFG.minBpm,CFG.maxBpm);
+  const top=global.slice(0,12);
+
+  // Inclui explicitamente relações half/double dos melhores candidatos.
+  const pool=new Map();
+  for(const c of top){
+    for(const factor of [0.5,1,2]){
+      const bpm=c.bpm*factor;
+      if(bpm>=CFG.minBpm&&bpm<=CFG.maxBpm){
+        const key=(Math.round(bpm*4)/4).toFixed(2);
+        if(!pool.has(key)) pool.set(key,{bpm:Number(key)});
+      }
+    }
+  }
+
+  const evaluated=[];
+  for(const item of pool.values()){
+    const bpm=item.bpm;
+    const periodic=tempoScore(onset,hopSec,bpm);
+    const phase=bestPhase(onset,hopSec,bpm);
+    const seg=segmentTempoConsensus(onset,hopSec,bpm);
+    const proximity=Math.exp(-Math.abs(seg.medianBpm-bpm)/Math.max(8,bpm*0.12));
+
+    // Sem viés fixo para "105 BPM". O candidato vence por evidência do áudio.
+    const score=periodic*0.52 + clamp(phase.score/3.5,0,1)*0.22 +
+                seg.agreement*0.18 + proximity*0.08;
+    evaluated.push({bpm,score,periodic,phase,segment:seg});
+  }
+  evaluated.sort((a,b)=>b.score-a.score);
+
+  // Evita trocar por double/half quando as evidências são praticamente empatadas:
+  // usa o consenso local como desempate.
+  let best=evaluated[0];
+  for(const c of evaluated.slice(1,6)){
+    const ratio=c.bpm/best.bpm;
+    const harmonic=Math.abs(ratio-2)<0.03||Math.abs(ratio-.5)<0.03;
+    if(harmonic && Math.abs(c.score-best.score)<0.025){
+      const dBest=Math.abs(best.bpm-best.segment.medianBpm);
+      const dC=Math.abs(c.bpm-c.segment.medianBpm);
+      if(dC<dBest)best=c;
+    }
+  }
+  return {best,candidates:evaluated.slice(0,8)};
+}
+
+function localPeak(onset,hopSec,expected,windowSec){
   const center=Math.round(expected/hopSec);
   const radius=Math.max(1,Math.round(windowSec/hopSec));
-  let bestIdx=center, best=-Infinity;
+  let bestIdx=center,best=-Infinity;
   for(let i=center-radius;i<=center+radius;i++){
-    const v=novelty[i]||0;
-    if(v>best){best=v;bestIdx=i;}
+    const v=onset[i]||0;
+    // proximidade entra no score para reduzir saltos a transientes vizinhos
+    const dist=Math.abs(i-center)/Math.max(1,radius);
+    const s=v*(1-0.28*dist);
+    if(s>best){best=s;bestIdx=i;}
   }
-  return {time:bestIdx*hopSec, strength:Math.max(0,best)};
+  return {time:bestIdx*hopSec,strength:Math.max(0,onset[bestIdx]||0)};
 }
 
-function buildBeatGrid(novelty, hopSec, bpm, phase, duration){
-  const interval=60/bpm;
+function beatSupportStats(onset,hopSec,beats){
+  const strengths=[];
+  for(const t of beats){
+    const idx=Math.round(t/hopSec);
+    let p=0;
+    for(let k=-2;k<=2;k++)p=Math.max(p,onset[idx+k]||0);
+    strengths.push(p);
+  }
+  const med=median(strengths);
+  const supported=strengths.filter(v=>v>=Math.max(.35,med*.45)).length;
+  return {strengths,ratio:supported/Math.max(1,strengths.length),medianStrength:med};
+}
+
+/* Rastreador causal/suave:
+   - prevê o próximo pulso;
+   - só usa onset local como correção limitada;
+   - ajusta o intervalo lentamente;
+   - não força grade perfeitamente reta em músicas com andamento variável. */
+function trackBeats(onset,hopSec,bpm,phase,duration){
+  let interval=60/bpm;
+  let t=phase;
   const beats=[];
-  const search=Math.min(0.030, interval*0.045);
-  let corrections=[];
-  for(let t=phase;t<duration;t+=interval){
-    const peak=localPeakTime(novelty,hopSec,t,search);
-    const delta=clamp(peak.time-t,-0.018,0.018);
-    corrections.push(delta);
-    beats.push(t + delta*0.35); // correção deliberadamente leve
+  const intervals=[];
+  const corrections=[];
+  const strengths=[];
+  const maxCorrection=CFG.maxLocalCorrectionMs/1000;
+
+  // Garante início dentro da faixa.
+  while(t<0)t+=interval;
+  while(t>interval)t-=interval;
+
+  let prevAccepted=null;
+  let guard=0;
+  while(t<duration && guard++<20000){
+    const window=Math.min(CFG.peakWindowMs/1000,interval*0.10);
+    const peak=localPeak(onset,hopSec,t,window);
+    const rawErr=peak.time-t;
+
+    // Threshold relativo local.
+    const idx=Math.round(t/hopSec);
+    let neighborhood=[];
+    const rr=Math.max(3,Math.round(.25/hopSec));
+    for(let i=Math.max(0,idx-rr);i<=Math.min(onset.length-1,idx+rr);i++)neighborhood.push(onset[i]);
+    const localMed=median(neighborhood);
+    const reliable=peak.strength>=Math.max(.30,localMed*1.25);
+
+    let correction=reliable?clamp(rawErr,-maxCorrection,maxCorrection):0;
+    correction*=0.48; // a previsão métrica permanece dominante
+
+    const actual=t+correction;
+    beats.push(actual);
+    corrections.push(correction);
+    strengths.push(peak.strength);
+
+    if(prevAccepted!=null){
+      const observed=actual-prevAccepted;
+      if(observed>interval*.70 && observed<interval*1.30){
+        const desired=interval + (observed-interval)*CFG.tempoAdapt;
+        const lo=interval*(1-CFG.maxIntervalChange);
+        const hi=interval*(1+CFG.maxIntervalChange);
+        interval=clamp(desired,lo,hi);
+      }
+      intervals.push(interval);
+    }
+    prevAccepted=actual;
+    t += interval;
   }
 
-  // Remove micro-oscilação: suavização em 5 pontos, preservando a métrica.
-  const smoothed=beats.map((v,i)=>{
-    let s=0,w=0;
-    for(let k=-2;k<=2;k++){
-      const j=i+k;
-      if(j>=0&&j<beats.length){ const ww=3-Math.abs(k); s+=beats[j]*ww; w+=ww; }
-    }
-    return s/w;
-  });
-
-  // Reancora à reta métrica para impedir drift e “perseguição” de transientes.
-  const residuals=smoothed.map((v,i)=>v-(phase+i*interval));
-  const sorted=[...residuals].sort((a,b)=>a-b);
-  const median=sorted[Math.floor(sorted.length/2)]||0;
-  const final=smoothed.map((v,i)=>{
-    const metric=phase+i*interval+median;
-    return metric + clamp(v-metric,-0.010,0.010)*0.4;
-  });
-
-  const absCorr=corrections.map(Math.abs);
-  const meanCorr=absCorr.reduce((a,b)=>a+b,0)/Math.max(1,absCorr.length);
-  return {beats:final, interval, meanCorr};
+  return {beats,intervals,corrections,strengths,centralInterval:median(intervals)||60/bpm};
 }
 
-function stabilityFromGrid(beats){
-  if(beats.length<4) return 0;
-  const ints=[];
-  for(let i=1;i<beats.length;i++) ints.push(beats[i]-beats[i-1]);
-  const mean=ints.reduce((a,b)=>a+b,0)/ints.length;
-  const variance=ints.reduce((a,b)=>a+(b-mean)**2,0)/ints.length;
-  const cv=Math.sqrt(variance)/(mean||1);
-  return clamp(1-cv*8,0,1);
+function detectCycle(onset,hopSec,beats){
+  if(beats.length<12)return {length:4,confidence:0.25,scores:[]};
+  const support=beatSupportStats(onset,hopSec,beats).strengths;
+  const globalMean=mean(support)||1;
+  const scores=[];
+
+  for(const len of CFG.cycleCandidates){
+    if(beats.length<len*3)continue;
+    const posMeans=[];
+    for(let p=0;p<len;p++){
+      const vals=[];
+      for(let i=p;i<support.length;i+=len)vals.push(support[i]);
+      posMeans.push(mean(vals));
+    }
+
+    // Mede repetibilidade da assinatura de acentos entre ciclos.
+    const cycleVecs=[];
+    for(let s=0;s+len<=support.length;s+=len){
+      const v=support.slice(s,s+len);
+      const vm=mean(v),vs=stdev(v)||1;
+      cycleVecs.push(v.map(x=>(x-vm)/vs));
+    }
+    let similarity=0,pairs=0;
+    for(let i=1;i<cycleVecs.length;i++){
+      const a=cycleVecs[i-1],b=cycleVecs[i];
+      let dot=0,aa=0,bb=0;
+      for(let k=0;k<len;k++){dot+=a[k]*b[k];aa+=a[k]*a[k];bb+=b[k]*b[k];}
+      similarity+=dot/(Math.sqrt(aa*bb)+1e-9);pairs++;
+    }
+    similarity=pairs?similarity/pairs:0;
+
+    const accentContrast=(Math.max(...posMeans)-Math.min(...posMeans))/(globalMean+1e-9);
+    const score=clamp((similarity+1)/2,0,1)*0.72 + clamp(accentContrast/1.2,0,1)*0.28;
+    scores.push({length:len,score});
+  }
+
+  scores.sort((a,b)=>b.score-a.score);
+  const best=scores[0]||{length:4,score:0};
+  const second=scores[1]?.score||0;
+  const confidence=clamp((best.score-second)*2.2+best.score*.45,0,1);
+
+  // Se não há evidência clara, evita afirmar um ciclo exótico.
+  if(confidence<0.42){
+    const four=scores.find(s=>s.length===4);
+    return {length:four?4:best.length,confidence,scores};
+  }
+  return {length:best.length,confidence,scores};
+}
+
+function stabilityFromIntervals(intervals){
+  if(intervals.length<3)return 0;
+  const m=median(intervals)||1;
+  const mad=median(intervals.map(v=>Math.abs(v-m)));
+  return clamp(1-(mad/m)*18,0,1);
+}
+
+function buildConfidence(tempo,tracked,onset,hopSec,cycle){
+  const periodic=clamp((tempo.periodic+0.05)/0.65,0,1);
+  const segment=tempo.segment.agreement;
+  const beatSupport=beatSupportStats(onset,hopSec,tracked.beats).ratio;
+  const stability=stabilityFromIntervals(tracked.intervals);
+  // Ciclo tem peso pequeno porque o objetivo principal é pulso confiável.
+  return clamp(periodic*.34+segment*.24+beatSupport*.24+stability*.14+cycle.confidence*.04,0,1);
 }
 
 async function analyze(){
   await ensureCtx();
   const ab=await state.file.arrayBuffer();
-  setProgress(12,'Decodificando áudio…');
+
+  setProgress(8,'Decodificando áudio…');
   state.buffer=await state.ctx.decodeAudioData(ab.slice(0));
   const mono=downmix(state.buffer);
-  setProgress(32,'Extraindo indícios de pulso…');
-  await new Promise(r=>setTimeout(r,20));
 
-  const {novelty,hopSec}=rmsNovelty(mono,state.buffer.sampleRate);
-  setProgress(55,'Estimando periodicidade…');
-  const tempo=estimateTempo(novelty,hopSec);
-  const bpm=tempo.best.bpm;
-  const phase=estimatePhase(novelty,hopSec,bpm);
-  setProgress(74,'Estabilizando a grade métrica…');
-  const grid=buildBeatGrid(novelty,hopSec,bpm,phase.phase,state.buffer.duration);
+  setProgress(25,'Separando indícios temporais por faixa de frequência…');
+  await new Promise(r=>setTimeout(r,10));
+  const features=extractOnsetEnvelope(mono,state.buffer.sampleRate);
 
-  const stability=stabilityFromGrid(grid.beats);
-  const tempoConfidence=clamp((tempo.best.score+0.15)/0.85,0,1);
-  const phaseConfidence=clamp(phase.score/3.2,0,1);
-  const confidence=clamp(tempoConfidence*0.72+phaseConfidence*0.28,0,1);
+  setProgress(48,'Comparando hipóteses de pulso e half/double-time…');
+  await new Promise(r=>setTimeout(r,10));
+  const tempoSelection=chooseTempo(features.onset,features.hopSec);
+  const tempo=tempoSelection.best;
+
+  setProgress(68,'Rastreando variações locais do pulso…');
+  const phase=bestPhase(features.onset,features.hopSec,tempo.bpm);
+  const tracked=trackBeats(
+    features.onset,features.hopSec,tempo.bpm,phase.phase,state.buffer.duration
+  );
+
+  setProgress(84,'Identificando repetição do padrão de acentos…');
+  const cycle=detectCycle(features.onset,features.hopSec,tracked.beats);
+
+  const centralInterval=tracked.centralInterval||60/tempo.bpm;
+  const centralBpm=60/centralInterval;
+  const stability=stabilityFromIntervals(tracked.intervals);
+  const confidence=buildConfidence(tempo,tracked,features.onset,features.hopSec,cycle);
+
+  const localBpms=tracked.intervals
+    .filter(v=>v>.2&&v<2)
+    .map(v=>60/v);
+  const bpmVariation=localBpms.length?stdev(localBpms):0;
 
   state.analysis={
-    bpm, beats:grid.beats, interval:grid.interval,
-    confidence, stability, duration:state.buffer.duration,
-    candidates:tempo.candidates, meanCorrection:grid.meanCorr
+    bpm:centralBpm,
+    baseBpm:tempo.bpm,
+    beats:tracked.beats,
+    interval:centralInterval,
+    confidence,
+    stability,
+    duration:state.buffer.duration,
+    cycleLength:cycle.length,
+    cycleConfidence:cycle.confidence,
+    bpmVariation,
+    localBpms,
+    tempoCandidates:tempoSelection.candidates,
+    bandWeights:features.bandWeights,
+    segmentAgreement:tempo.segment.agreement
   };
-  setProgress(100,'Padrão rítmico simplificado pronto.');
+
+  setProgress(100,'Leitura rítmica concluída.');
   renderAnalysis();
 }
 
@@ -210,20 +499,35 @@ function renderAnalysis(){
   $('confidence').textContent=fmtPct(a.confidence);
   $('stability').textContent=fmtPct(a.stability);
   $('interval').textContent=`${Math.round(a.interval*1000)} ms`;
+  $('cycle').textContent=`${a.cycleLength} pulsos`;
+  $('tempoVariation').textContent=`±${a.bpmVariation.toFixed(1)} BPM`;
 
-  let level='moderado';
-  if(a.bpm<85) level='mais espaçado';
-  else if(a.bpm>135) level='mais rápido';
+  let pace='moderado';
+  if(a.bpm<82)pace='mais espaçado';
+  else if(a.bpm>140)pace='mais rápido';
+
+  const confidenceText =
+    a.confidence>=.80 ? 'Leitura de alta confiabilidade para prática.' :
+    a.confidence>=.65 ? 'Leitura utilizável; confirme auditivamente o pulso antes de treinar precisão.' :
+    'Leitura incerta: a faixa possui poucos indícios regulares ou forte variação temporal.';
+
+  const cls=a.confidence>=.80?'good':'warn';
 
   $('pedagogy').innerHTML=`
     <h3>Leitura pedagógica</h3>
     <p>
-      O pulso estimado está em <strong>${a.bpm.toFixed(1)} BPM</strong>, com intervalo de
-      aproximadamente <strong>${Math.round(a.interval*1000)} ms</strong> entre pulsos.
-      Para estudo, acompanhe a música como uma sequência <strong>${level}</strong> de
-      <strong>1 2 3 4 | 5 6 7 8</strong>. A grade exibida é deliberadamente simplificada:
-      transientes secundários não são tratados como novos pulsos.
-    </p>`;
+      O pulso central foi estimado em <strong>${a.bpm.toFixed(1)} BPM</strong>.
+      A repetição de acentos sugere um ciclo de <strong>${a.cycleLength} pulsos</strong>
+      ${a.cycleConfidence<.42?'(ciclo tratado como hipótese conservadora)':''}.
+      O sistema acompanha pequenas variações locais sem transformar ataques secundários
+      em novos pulsos. Para estudo, conte <strong>${Array.from({length:a.cycleLength},(_,i)=>i+1).join(' ')}</strong>
+      e repita o ciclo enquanto acompanha a música.
+    </p>
+    <div class="confidence-note ${cls}">
+      ${confidenceText} Consenso entre trechos: <strong>${fmtPct(a.segmentAgreement)}</strong>.
+      Variação local estimada: <strong>±${a.bpmVariation.toFixed(1)} BPM</strong>.
+    </div>`;
+
   $('playBtn').disabled=false;
   $('tapBtn').disabled=false;
   $('stopBtn').disabled=false;
@@ -232,82 +536,91 @@ function renderAnalysis(){
 
 function buildCountGrid(){
   $('countGrid').innerHTML='';
-  for(let i=1;i<=8;i++){
+  const count=state.analysis?.cycleLength||4;
+  $('countGrid').style.gridTemplateColumns=`repeat(${count},1fr)`;
+  for(let i=1;i<=count;i++){
     const el=document.createElement('div');
     el.className='beat';
     el.id=`beat-${i}`;
-    el.innerHTML=`<span>${i}</span>${i<8?'<span class="sub">e</span>':''}`;
+    el.innerHTML=`<span>${i}</span>${i<count?'<span class="sub">e</span>':''}`;
     $('countGrid').appendChild(el);
   }
   $('countGrid').classList.toggle('show-sub',$('subdivisionToggle').checked);
 }
 
 function flashBeat(n){
-  if(state.lastVisual>0) $(`beat-${state.lastVisual}`)?.classList.remove('active');
+  if(state.lastVisual>0)$(`beat-${state.lastVisual}`)?.classList.remove('active');
   $(`beat-${n}`)?.classList.add('active');
   state.lastVisual=n;
 }
 
-function scheduleClick(when, accent){
-  if(!$('clickToggle').checked) return;
-  const o=state.ctx.createOscillator(), g=state.ctx.createGain();
-  o.frequency.value=accent?1350:950;
+function scheduleClick(when,accent){
+  if(!$('clickToggle').checked)return;
+  const o=state.ctx.createOscillator(),g=state.ctx.createGain();
+  o.frequency.value=accent?1320:920;
   g.gain.setValueAtTime(accent?.12:.07,when);
   g.gain.exponentialRampToValueAtTime(.001,when+.045);
   o.connect(g);g.connect(state.ctx.destination);o.start(when);o.stop(when+.05);
 }
 
 async function start(){
-  if(!state.analysis || state.running) return;
+  if(!state.analysis||state.running)return;
   await ensureCtx();
   stop();
-  state.running=true; state.beatIndex=0; state.lastVisual=-1;
+
+  state.running=true;state.beatIndex=0;state.lastVisual=-1;
   state.hits=0;state.tapErrors=[];state.streak=0;state.tappedBeats.clear();
   updateTapStats();
 
   const src=state.ctx.createBufferSource();
   src.buffer=state.buffer;
   src.connect(state.ctx.destination);
-  state.startAt=state.ctx.currentTime+0.08;
+  state.startAt=state.ctx.currentTime+.10;
   src.start(state.startAt);
   state.source=src;
 
+  const cycle=state.analysis.cycleLength||4;
   for(let i=0;i<state.analysis.beats.length;i++){
-    const t=state.startAt+state.analysis.beats[i];
-    scheduleClick(t,(i%4)===0);
+    scheduleClick(state.startAt+state.analysis.beats[i],(i%cycle)===0);
   }
   state.raf=requestAnimationFrame(loop);
 }
 
 function stop(){
-  if(state.source){try{state.source.stop()}catch(_){ } state.source=null;}
+  if(state.source){try{state.source.stop()}catch(_){ }state.source=null;}
   state.running=false;
   cancelAnimationFrame(state.raf);
-  if(state.lastVisual>0) $(`beat-${state.lastVisual}`)?.classList.remove('active');
+  if(state.lastVisual>0)$(`beat-${state.lastVisual}`)?.classList.remove('active');
   state.lastVisual=-1;
   $('timelineFill').style.width='0%';
 }
 
 function loop(){
-  if(!state.running) return;
+  if(!state.running)return;
   const elapsed=state.ctx.currentTime-state.startAt;
   const beats=state.analysis.beats;
+  const cycle=state.analysis.cycleLength||4;
 
-  while(state.beatIndex<beats.length && elapsed+0.004>=beats[state.beatIndex]){
-    flashBeat((state.beatIndex%8)+1);
+  while(state.beatIndex<beats.length && elapsed+.004>=beats[state.beatIndex]){
+    flashBeat((state.beatIndex%cycle)+1);
     state.beatIndex++;
   }
 
   $('timelineFill').style.width=`${clamp(elapsed/state.analysis.duration,0,1)*100}%`;
-  if(elapsed>=state.analysis.duration){ stop(); return; }
+  if(elapsed>=state.analysis.duration){stop();return;}
   state.raf=requestAnimationFrame(loop);
 }
 
 function nearestBeatError(elapsed){
   const beats=state.analysis.beats;
   let best=-1,d=Infinity;
-  const approx=Math.round(elapsed/state.analysis.interval);
-  for(let i=Math.max(0,approx-2);i<=Math.min(beats.length-1,approx+2);i++){
+  // busca binária aproximada
+  let lo=0,hi=beats.length-1;
+  while(lo<=hi){
+    const mid=(lo+hi)>>1;
+    if(beats[mid]<elapsed)lo=mid+1;else hi=mid-1;
+  }
+  for(let i=Math.max(0,lo-2);i<=Math.min(beats.length-1,lo+2);i++){
     const diff=Math.abs(elapsed-beats[i]);
     if(diff<d){d=diff;best=i;}
   }
@@ -315,15 +628,15 @@ function nearestBeatError(elapsed){
 }
 
 function tap(){
-  if(!state.running) return;
+  if(!state.running)return;
   const elapsed=state.ctx.currentTime-state.startAt;
   const {index,error}=nearestBeatError(elapsed);
-  if(index<0 || state.tappedBeats.has(index)) return;
-  const window=Math.min(.18,state.analysis.interval*.28);
+  if(index<0||state.tappedBeats.has(index))return;
+
+  const window=Math.min(.16,state.analysis.interval*.24);
   if(error<=window){
     state.tappedBeats.add(index);
-    state.hits++;state.streak++;
-    state.tapErrors.push(error);
+    state.hits++;state.streak++;state.tapErrors.push(error);
   }else{
     state.streak=0;
   }
@@ -334,19 +647,19 @@ function updateTapStats(){
   $('hits').textContent=state.hits;
   $('streak').textContent=state.streak;
   $('avgError').textContent=state.tapErrors.length
-    ? `${Math.round(state.tapErrors.reduce((a,b)=>a+b,0)/state.tapErrors.length*1000)} ms`
-    : '—';
+    ?`${Math.round(mean(state.tapErrors)*1000)} ms`:'—';
 }
 
-$('audioFile').addEventListener('change', async e=>{
+$('audioFile').addEventListener('change',async e=>{
   const f=e.target.files?.[0];
-  if(!f) return;
+  if(!f)return;
   stop();
   state.file=f;
   $('fileName').textContent=f.name;
   $('playBtn').disabled=true;$('tapBtn').disabled=true;
-  setProgress(4,'Preparando análise…');
-  try{ await analyze(); }
+  setProgress(3,'Preparando análise…');
+
+  try{await analyze();}
   catch(err){
     console.error(err);
     setProgress(0,`Falha ao analisar: ${err?.message||err}`);
@@ -356,12 +669,13 @@ $('audioFile').addEventListener('change', async e=>{
 $('playBtn').addEventListener('click',start);
 $('stopBtn').addEventListener('click',stop);
 $('tapBtn').addEventListener('click',tap);
-$('subdivisionToggle').addEventListener('change',()=>buildCountGrid());
+$('subdivisionToggle').addEventListener('change',buildCountGrid);
 $('themeBtn').addEventListener('click',()=>document.body.classList.toggle('light'));
+
 document.addEventListener('keydown',e=>{
   if(e.code==='Space'){
     e.preventDefault();
-    if(state.running) tap();
+    if(state.running)tap();
   }
 });
 

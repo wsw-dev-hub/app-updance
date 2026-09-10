@@ -26,7 +26,7 @@ h2{margin:0 0 16px}.muted{color:var(--muted)}
 .progress{height:8px;background:var(--card2);border-radius:20px;overflow:hidden;margin:18px 0}
 #progressFill{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .2s}
 .status{min-height:24px;color:var(--muted)}
-.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0}
 .metrics div{background:var(--card2);padding:14px;border-radius:14px;border:1px solid var(--border)}
 .metrics span{display:block;color:var(--muted);font-size:.76rem}
 .metrics strong{font-size:1.35rem}
@@ -50,3 +50,7 @@ h2{margin:0 0 16px}.muted{color:var(--muted)}
 .concepts p{color:var(--muted);line-height:1.5;margin-bottom:0}
 @media(max-width:850px){.grid{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.concepts{grid-template-columns:1fr 1fr}.metrics{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){.concepts{grid-template-columns:1fr}.count-grid{gap:4px}.card{padding:17px}.tag{display:none}}
+
+.confidence-note{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--card2);border:1px solid var(--border);color:var(--muted);font-size:.88rem}
+.confidence-note.good{border-color:rgba(72,213,151,.35)}
+.confidence-note.warn{border-color:rgba(255,189,89,.45)}
