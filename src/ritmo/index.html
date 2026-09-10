@@ -84,6 +84,21 @@
             <span>Sequência <strong id="streak">0</strong></span>
           </div>
         </div>
+
+        <div class="sync-panel">
+          <div class="sync-title">
+            <h3>Sincronização dinâmica</h3>
+            <span id="syncLock" class="sync-badge">AGUARDANDO</span>
+          </div>
+          <div class="sync-metrics">
+            <div><span>Correção de fase</span><strong id="phaseCorrection">—</strong></div>
+            <div><span>Erro residual</span><strong id="residualError">—</strong></div>
+            <div><span>Latência áudio</span><strong id="audioLatency">—</strong></div>
+            <div><span>Latência visual</span><strong id="visualLatency">—</strong></div>
+            <div><span>Confiança tracker</span><strong id="trackerConfidence">—</strong></div>
+            <div><span>Beats ajustados</span><strong id="adjustedBeats">0</strong></div>
+          </div>
+        </div>
       </article>
     </section>
 
@@ -110,6 +125,6 @@
     </section>
   </main>
 
-  <script src="/js/app.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>

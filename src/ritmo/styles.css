@@ -54,3 +54,15 @@ h2{margin:0 0 16px}.muted{color:var(--muted)}
 .confidence-note{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--card2);border:1px solid var(--border);color:var(--muted);font-size:.88rem}
 .confidence-note.good{border-color:rgba(72,213,151,.35)}
 .confidence-note.warn{border-color:rgba(255,189,89,.45)}
+
+.sync-panel{margin-top:18px;padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--card2)}
+.sync-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.sync-title h3{margin:0}
+.sync-badge{font-size:.72rem;font-weight:800;letter-spacing:.08em;padding:6px 9px;border-radius:999px;background:var(--card);border:1px solid var(--border);color:var(--muted)}
+.sync-badge.locked{color:var(--ok);border-color:rgba(72,213,151,.45)}
+.sync-badge.learning{color:var(--warn);border-color:rgba(255,189,89,.5)}
+.sync-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sync-metrics div{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px}
+.sync-metrics span{display:block;color:var(--muted);font-size:.72rem}
+.sync-metrics strong{font-size:1rem}
+@media(max-width:600px){.sync-metrics{grid-template-columns:repeat(2,1fr)}}

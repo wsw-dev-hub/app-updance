@@ -6,7 +6,12 @@ const $ = (id) => document.getElementById(id);
 const state = {
   ctx:null, buffer:null, file:null, analysis:null, source:null, running:false,
   startAt:0, raf:0, beatIndex:0, lastVisual:-1,
-  hits:0, tapErrors:[], streak:0, tappedBeats:new Set()
+  hits:0, tapErrors:[], streak:0, tappedBeats:new Set(),
+  sync:null,
+  clickIndex:0,
+  lastRafTs:0,
+  rafIntervals:[],
+  visualLeadSec:0
 };
 
 const CFG = {
@@ -20,7 +25,20 @@ const CFG = {
   maxLocalCorrectionMs: 32,
   tempoAdapt: 0.10,
   maxIntervalChange: 0.025,
-  cycleCandidates: [2,3,4,6,8]
+  cycleCandidates: [2,3,4,6,8],
+
+  // Sincronização dinâmica em reprodução
+  syncLookaheadSec: 0.11,
+  phaseGain: 0.12,
+  phaseGainLocked: 0.07,
+  periodGain: 0.0015,
+  maxPhaseSec: 0.040,
+  maxPeriodCorrectionSec: 0.003,
+  maxRuntimeErrorSec: 0.050,
+  maxPhaseStepSec: 0.006,
+  lockMinSamples: 5,
+  lockResidualSec: 0.014,
+  lockConfidence: 0.72
 };
 
 function setProgress(v,text){
@@ -486,7 +504,9 @@ async function analyze(){
     localBpms,
     tempoCandidates:tempoSelection.candidates,
     bandWeights:features.bandWeights,
-    segmentAgreement:tempo.segment.agreement
+    segmentAgreement:tempo.segment.agreement,
+    onset:features.onset,
+    hopSec:features.hopSec
   };
 
   setProgress(100,'Leitura rítmica concluída.');
@@ -532,6 +552,207 @@ function renderAnalysis(){
   $('tapBtn').disabled=false;
   $('stopBtn').disabled=false;
   buildCountGrid();
+
+  if($('syncLock')){
+    $('syncLock').textContent='AGUARDANDO';
+    $('syncLock').className='sync-badge';
+    $('phaseCorrection').textContent='—';
+    $('residualError').textContent='—';
+    $('audioLatency').textContent='—';
+    $('visualLatency').textContent='—';
+    $('trackerConfidence').textContent='—';
+    $('adjustedBeats').textContent='0';
+  }
+}
+
+
+function estimatedAudioLatency(){
+  const ctx=state.ctx;
+  if(!ctx)return 0;
+  if(Number.isFinite(ctx.outputLatency) && ctx.outputLatency>=0)return clamp(ctx.outputLatency,0,.25);
+  if(Number.isFinite(ctx.baseLatency) && ctx.baseLatency>=0)return clamp(ctx.baseLatency,0,.25);
+  return 0;
+}
+
+function estimatedVisualLatency(){
+  // Estimativa conservadora: meia duração de um frame efetivo.
+  const arr=state.rafIntervals.slice(-90).filter(v=>v>5&&v<80);
+  const frameMs=arr.length?median(arr):16.67;
+  return clamp(frameMs/2000,0,.035);
+}
+
+function createSyncTracker(){
+  return {
+    phaseSec:0,
+    periodSec:0,
+    errors:[],
+    accepted:0,
+    rejected:0,
+    confidence:0,
+    locked:false,
+    lastProcessed:-1,
+    adjustedBeats:0,
+    nextTargets:new Map()
+  };
+}
+
+function runtimeOnsetEvidence(expected){
+  const a=state.analysis;
+  if(!a?.onset || !a?.hopSec)return null;
+
+  // Procura evidência ao redor do beat previsto, mas a distância também pesa.
+  const window=Math.min(CFG.maxRuntimeErrorSec,a.interval*.08);
+  const center=Math.round(expected/a.hopSec);
+  const radius=Math.max(2,Math.round(window/a.hopSec));
+
+  let neighborhood=[];
+  for(let i=Math.max(0,center-radius*3);i<=Math.min(a.onset.length-1,center+radius*3);i++){
+    neighborhood.push(a.onset[i]||0);
+  }
+  const localMed=median(neighborhood);
+  const localSd=stdev(neighborhood)||1e-6;
+
+  let bestIdx=center,bestScore=-Infinity,bestStrength=0;
+  for(let i=center-radius;i<=center+radius;i++){
+    const strength=a.onset[i]||0;
+    const dist=Math.abs(i-center)/Math.max(1,radius);
+    const prominence=(strength-localMed)/(localSd+1e-6);
+    const score=prominence*(1-.38*dist);
+    if(score>bestScore){
+      bestScore=score;bestIdx=i;bestStrength=strength;
+    }
+  }
+
+  const observed=bestIdx*a.hopSec;
+  const error=observed-expected;
+  const reliable=bestScore>=0.55 && bestStrength>=Math.max(.25,localMed*1.15);
+
+  return {
+    observed,error,reliable,
+    strength:bestStrength,
+    score:bestScore
+  };
+}
+
+function updateDynamicSync(beatIndex){
+  const s=state.sync;
+  const a=state.analysis;
+  if(!s || !a || beatIndex<0 || beatIndex>=a.beats.length)return;
+
+  // Nunca reaprende o mesmo beat.
+  if(beatIndex<=s.lastProcessed)return;
+  s.lastProcessed=beatIndex;
+
+  const base=a.beats[beatIndex];
+  const predicted=base+s.phaseSec+s.periodSec*beatIndex;
+  const ev=runtimeOnsetEvidence(predicted);
+
+  if(!ev || !ev.reliable || Math.abs(ev.error)>CFG.maxRuntimeErrorSec){
+    s.rejected++;
+    updateSyncConfidence();
+    return;
+  }
+
+  s.errors.push(ev.error);
+  if(s.errors.length>24)s.errors.shift();
+
+  // Consenso recente: evita reagir a um único transiente.
+  const recent=s.errors.slice(-4);
+  const medErr=median(recent);
+  const consistent = recent.length<3 ||
+    stdev(recent) <= .018 ||
+    recent.filter(v=>Math.sign(v)===Math.sign(medErr)).length>=3;
+
+  if(!consistent){
+    s.rejected++;
+    updateSyncConfidence();
+    return;
+  }
+
+  const gain=s.locked?CFG.phaseGainLocked:CFG.phaseGain;
+  let phaseStep=clamp(medErr*gain,-CFG.maxPhaseStepSec,CFG.maxPhaseStepSec);
+  s.phaseSec=clamp(s.phaseSec+phaseStep,-CFG.maxPhaseSec,CFG.maxPhaseSec);
+
+  // Correção de período é propositalmente muito lenta.
+  const periodStep=clamp(medErr*CFG.periodGain,-0.00035,0.00035);
+  s.periodSec=clamp(s.periodSec+periodStep,-CFG.maxPeriodCorrectionSec,CFG.maxPeriodCorrectionSec);
+
+  s.accepted++;
+  if(Math.abs(phaseStep)>.0005)s.adjustedBeats++;
+  updateSyncConfidence();
+}
+
+function updateSyncConfidence(){
+  const s=state.sync;
+  if(!s)return;
+  const recent=s.errors.slice(-12);
+  const residual=recent.length?median(recent.map(Math.abs)):1;
+  const sampleScore=clamp(s.accepted/Math.max(1,CFG.lockMinSamples),0,1);
+  const residualScore=clamp(1-residual/.035,0,1);
+  const acceptance=s.accepted/Math.max(1,s.accepted+s.rejected);
+  s.confidence=clamp(sampleScore*.35+residualScore*.40+acceptance*.25,0,1);
+  s.locked=s.accepted>=CFG.lockMinSamples &&
+           residual<=CFG.lockResidualSec &&
+           s.confidence>=CFG.lockConfidence;
+}
+
+function correctedBeatTime(index){
+  const a=state.analysis,s=state.sync;
+  if(!a || !s)return a?.beats?.[index]??0;
+  return a.beats[index] + s.phaseSec + s.periodSec*index;
+}
+
+function updateVisualLead(){
+  const audio=estimatedAudioLatency();
+  const visual=estimatedVisualLatency();
+  // Se o áudio demora mais para chegar ao usuário que a tela, o visual pode aguardar.
+  // Se a tela for mais lenta, o evento visual é preparado antes.
+  state.visualLeadSec=clamp(visual-audio,-.080,.080);
+}
+
+function scheduleRuntimeClicks(elapsed){
+  if(!$('clickToggle').checked || !state.running)return;
+  const a=state.analysis;
+  const cycle=a.cycleLength||4;
+  const horizon=elapsed+CFG.syncLookaheadSec;
+
+  while(state.clickIndex<a.beats.length){
+    const target=correctedBeatTime(state.clickIndex);
+    if(target>horizon)break;
+    if(target>=elapsed-.015){
+      scheduleClick(state.startAt+target,(state.clickIndex%cycle)===0);
+    }
+    state.clickIndex++;
+  }
+}
+
+function updateSyncPanel(){
+  const s=state.sync;
+  if(!s)return;
+
+  const audioMs=estimatedAudioLatency()*1000;
+  const visualMs=estimatedVisualLatency()*1000;
+  const recent=s.errors.slice(-12);
+  const residualMs=recent.length?median(recent.map(Math.abs))*1000:0;
+
+  $('phaseCorrection').textContent=`${s.phaseSec>=0?'+':''}${(s.phaseSec*1000).toFixed(1)} ms`;
+  $('residualError').textContent=recent.length?`±${residualMs.toFixed(1)} ms`:'—';
+  $('audioLatency').textContent=`${audioMs.toFixed(1)} ms`;
+  $('visualLatency').textContent=`${visualMs.toFixed(1)} ms`;
+  $('trackerConfidence').textContent=fmtPct(s.confidence);
+  $('adjustedBeats').textContent=String(s.adjustedBeats);
+
+  const badge=$('syncLock');
+  if(s.locked){
+    badge.textContent='TRAVADO';
+    badge.className='sync-badge locked';
+  }else if(s.accepted>0){
+    badge.textContent='APRENDENDO';
+    badge.className='sync-badge learning';
+  }else{
+    badge.textContent='AGUARDANDO';
+    badge.className='sync-badge';
+  }
 }
 
 function buildCountGrid(){
@@ -568,21 +789,27 @@ async function start(){
   await ensureCtx();
   stop();
 
-  state.running=true;state.beatIndex=0;state.lastVisual=-1;
+  state.running=true;
+  state.beatIndex=0;
+  state.clickIndex=0;
+  state.lastVisual=-1;
+  state.lastRafTs=0;
+  state.rafIntervals=[];
+  state.sync=createSyncTracker();
   state.hits=0;state.tapErrors=[];state.streak=0;state.tappedBeats.clear();
   updateTapStats();
+  updateVisualLead();
+  updateSyncPanel();
 
   const src=state.ctx.createBufferSource();
   src.buffer=state.buffer;
   src.connect(state.ctx.destination);
-  state.startAt=state.ctx.currentTime+.10;
+
+  // Margem para que áudio, UI e scheduler iniciem sobre o mesmo relógio.
+  state.startAt=state.ctx.currentTime+.14;
   src.start(state.startAt);
   state.source=src;
 
-  const cycle=state.analysis.cycleLength||4;
-  for(let i=0;i<state.analysis.beats.length;i++){
-    scheduleClick(state.startAt+state.analysis.beats[i],(i%cycle)===0);
-  }
   state.raf=requestAnimationFrame(loop);
 }
 
@@ -595,33 +822,61 @@ function stop(){
   $('timelineFill').style.width='0%';
 }
 
-function loop(){
+function loop(ts){
   if(!state.running)return;
-  const elapsed=state.ctx.currentTime-state.startAt;
-  const beats=state.analysis.beats;
-  const cycle=state.analysis.cycleLength||4;
 
-  while(state.beatIndex<beats.length && elapsed+.004>=beats[state.beatIndex]){
+  if(state.lastRafTs){
+    const dt=ts-state.lastRafTs;
+    if(dt>3&&dt<100){
+      state.rafIntervals.push(dt);
+      if(state.rafIntervals.length>120)state.rafIntervals.shift();
+    }
+  }
+  state.lastRafTs=ts;
+  updateVisualLead();
+
+  const elapsed=state.ctx.currentTime-state.startAt;
+  const a=state.analysis;
+  const cycle=a.cycleLength||4;
+
+  // Tracker aprende somente com beats que já ocorreram; correções afetam o futuro.
+  while(state.sync.lastProcessed+1<a.beats.length){
+    const i=state.sync.lastProcessed+1;
+    const expected=correctedBeatTime(i);
+    if(elapsed<expected+.018)break;
+    updateDynamicSync(i);
+  }
+
+  scheduleRuntimeClicks(elapsed);
+
+  // Renderização usa o mesmo relógio do áudio e compensação relativa de saída.
+  while(state.beatIndex<a.beats.length){
+    const target=correctedBeatTime(state.beatIndex)+state.visualLeadSec;
+    if(elapsed+.003<target)break;
     flashBeat((state.beatIndex%cycle)+1);
     state.beatIndex++;
   }
 
-  $('timelineFill').style.width=`${clamp(elapsed/state.analysis.duration,0,1)*100}%`;
-  if(elapsed>=state.analysis.duration){stop();return;}
+  $('timelineFill').style.width=`${clamp(elapsed/a.duration,0,1)*100}%`;
+  updateSyncPanel();
+
+  if(elapsed>=a.duration){stop();return;}
   state.raf=requestAnimationFrame(loop);
 }
 
 function nearestBeatError(elapsed){
   const beats=state.analysis.beats;
   let best=-1,d=Infinity;
-  // busca binária aproximada
+
+  // Busca aproximada na grade-base, depois mede contra a grade corrigida.
   let lo=0,hi=beats.length-1;
   while(lo<=hi){
     const mid=(lo+hi)>>1;
     if(beats[mid]<elapsed)lo=mid+1;else hi=mid-1;
   }
-  for(let i=Math.max(0,lo-2);i<=Math.min(beats.length-1,lo+2);i++){
-    const diff=Math.abs(elapsed-beats[i]);
+
+  for(let i=Math.max(0,lo-3);i<=Math.min(beats.length-1,lo+3);i++){
+    const diff=Math.abs(elapsed-correctedBeatTime(i));
     if(diff<d){d=diff;best=i;}
   }
   return {index:best,error:d};
