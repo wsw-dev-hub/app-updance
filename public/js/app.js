@@ -11,7 +11,13 @@ const state = {
   clickIndex:0,
   lastRafTs:0,
   rafIntervals:[],
-  visualLeadSec:0
+  visualLeadSec:0,
+  fingerprint:null,
+  savedProfile:null,
+  playbackPass:1,
+  syncObservations:[],
+  visualRenderErrors:[],
+  wakeLock:null
 };
 
 const CFG = {
@@ -54,8 +60,244 @@ const CFG = {
   visualRecalibrationThresholdMs: 3.5,
 
   lockResidualSec: 0.014,
-  lockConfidence: 0.78
+  lockConfidence: 0.78,
+
+  // Aprendizado persistente entre reproduções
+  profileVersion: 1,
+  anchorEveryBeats: 8,
+  maxLearnedCorrectionSec: 0.028,
+  minObservationsToSave: 8,
+  maxAnchors: 96
 };
+
+
+const SyncProfileDB = {
+  db:null,
+  async open(){
+    if(this.db)return this.db;
+    this.db=await new Promise((resolve,reject)=>{
+      const req=indexedDB.open('ritmo-pedagogico-sync',1);
+      req.onupgradeneeded=()=>{
+        const db=req.result;
+        if(!db.objectStoreNames.contains('profiles')){
+          db.createObjectStore('profiles',{keyPath:'fingerprint'});
+        }
+      };
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+    });
+    return this.db;
+  },
+  async get(fingerprint){
+    try{
+      const db=await this.open();
+      return await new Promise((resolve,reject)=>{
+        const tx=db.transaction('profiles','readonly');
+        const req=tx.objectStore('profiles').get(fingerprint);
+        req.onsuccess=()=>resolve(req.result||null);
+        req.onerror=()=>reject(req.error);
+      });
+    }catch(e){
+      console.warn('IndexedDB indisponível:',e);
+      return null;
+    }
+  },
+  async put(profile){
+    try{
+      const db=await this.open();
+      return await new Promise((resolve,reject)=>{
+        const tx=db.transaction('profiles','readwrite');
+        tx.objectStore('profiles').put(profile);
+        tx.oncomplete=()=>resolve(true);
+        tx.onerror=()=>reject(tx.error);
+      });
+    }catch(e){
+      console.warn('Falha ao salvar perfil:',e);
+      return false;
+    }
+  },
+  async remove(fingerprint){
+    try{
+      const db=await this.open();
+      return await new Promise((resolve,reject)=>{
+        const tx=db.transaction('profiles','readwrite');
+        tx.objectStore('profiles').delete(fingerprint);
+        tx.oncomplete=()=>resolve(true);
+        tx.onerror=()=>reject(tx.error);
+      });
+    }catch(e){ return false; }
+  }
+};
+
+async function fingerprintArrayBuffer(ab){
+  // SHA-256 em HTTPS/localhost. Em HTTP de rede local usa fallback determinístico.
+  if(globalThis.crypto?.subtle){
+    try{
+      const digest=await crypto.subtle.digest('SHA-256',ab.slice(0));
+      return Array.from(new Uint8Array(digest))
+        .map(b=>b.toString(16).padStart(2,'0')).join('');
+    }catch(_){}
+  }
+
+  const bytes=new Uint8Array(ab);
+  let h1=2166136261>>>0,h2=0x9e3779b9>>>0;
+  const step=Math.max(1,Math.floor(bytes.length/250000));
+  for(let i=0;i<bytes.length;i+=step){
+    const b=bytes[i];
+    h1^=b; h1=Math.imul(h1,16777619)>>>0;
+    h2^=(b+i)&255; h2=Math.imul(h2,2246822519)>>>0;
+  }
+  return `fnv-${bytes.length}-${h1.toString(16)}${h2.toString(16)}`;
+}
+
+function environmentSignature(){
+  const nav=navigator;
+  return {
+    platform:nav.userAgentData?.platform||nav.platform||'unknown',
+    mobile:!!nav.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent),
+    pixelRatio:Number(globalThis.devicePixelRatio||1),
+    screenW:screen?.width||0,
+    screenH:screen?.height||0
+  };
+}
+
+function environmentCompatible(saved,current){
+  if(!saved || !current)return false;
+  if(saved.mobile!==current.mobile)return false;
+  const pr=Math.abs((saved.pixelRatio||1)-(current.pixelRatio||1));
+  return pr<=0.6;
+}
+
+function profileCorrectionAt(profile,time){
+  const anchors=profile?.track?.anchors;
+  if(!Array.isArray(anchors)||!anchors.length)return 0;
+  if(time<=anchors[0].time)return anchors[0].correctionSec||0;
+  const last=anchors[anchors.length-1];
+  if(time>=last.time)return last.correctionSec||0;
+
+  let lo=0,hi=anchors.length-1;
+  while(lo+1<hi){
+    const m=(lo+hi)>>1;
+    if(anchors[m].time<=time)lo=m;else hi=m;
+  }
+  const a=anchors[lo],b=anchors[hi];
+  const span=Math.max(1e-6,b.time-a.time);
+  const u=clamp((time-a.time)/span,0,1);
+  return (a.correctionSec||0)*(1-u)+(b.correctionSec||0)*u;
+}
+
+function buildCorrectionAnchors(observations){
+  const valid=observations.filter(o=>o.reliable && Number.isFinite(o.errorSec));
+  if(valid.length<CFG.minObservationsToSave)return [];
+
+  const anchors=[];
+  for(let start=0;start<valid.length;start+=CFG.anchorEveryBeats){
+    const chunk=valid.slice(start,start+CFG.anchorEveryBeats);
+    if(chunk.length<3)continue;
+    const time=median(chunk.map(o=>o.baseTime));
+    const correction=clamp(
+      median(chunk.map(o=>o.errorSec)),
+      -CFG.maxLearnedCorrectionSec,
+      CFG.maxLearnedCorrectionSec
+    );
+    anchors.push({time,correctionSec:correction});
+    if(anchors.length>=CFG.maxAnchors)break;
+  }
+
+  // Suavização entre âncoras para não reproduzir ruído da primeira passagem.
+  return anchors.map((a,i)=>{
+    const vals=[];
+    for(let k=Math.max(0,i-1);k<=Math.min(anchors.length-1,i+1);k++){
+      vals.push(anchors[k].correctionSec);
+    }
+    return {time:a.time,correctionSec:median(vals)};
+  });
+}
+
+async function saveLearnedProfile(reason='stop'){
+  if(!state.fingerprint || !state.analysis)return false;
+  if(state.syncObservations.length<CFG.minObservationsToSave &&
+     state.visualRenderErrors.length<CFG.minObservationsToSave)return false;
+
+  const anchors=buildCorrectionAnchors(state.syncObservations);
+  const visualBias=state.visualRenderErrors.length
+    ? clamp(median(state.visualRenderErrors),-.035,.035)
+    : 0;
+
+  const previous=state.savedProfile;
+  const profile={
+    fingerprint:state.fingerprint,
+    version:CFG.profileVersion,
+    updatedAt:Date.now(),
+    reason,
+    audio:{
+      duration:state.analysis.duration,
+      sampleRate:state.buffer?.sampleRate||0,
+      bpm:state.analysis.bpm,
+      interval:state.analysis.interval
+    },
+    track:{
+      globalOffsetSec:state.sync?.trackOffsetAppliedSec||0,
+      driftSec:state.sync?.driftAppliedSec||0,
+      anchors:anchors.length?anchors:(previous?.track?.anchors||[])
+    },
+    device:{
+      environment:environmentSignature(),
+      audioLatencySec:estimatedAudioLatency(),
+      visualLatencySec:state.sync?.visualLatencySec||estimatedVisualLatency(),
+      renderBiasSec:visualBias || previous?.device?.renderBiasSec || 0
+    },
+    quality:{
+      observations:state.syncObservations.length,
+      visualSamples:state.visualRenderErrors.length,
+      accepted:state.sync?.accepted||0,
+      rejected:state.sync?.rejected||0,
+      trackerConfidence:state.sync?.confidence||0
+    },
+    passes:(previous?.passes||0)+1
+  };
+
+  const ok=await SyncProfileDB.put(profile);
+  if(ok){
+    state.savedProfile=profile;
+    state.playbackPass=profile.passes+1;
+    renderProfileStatus();
+  }
+  return ok;
+}
+
+function renderProfileStatus(){
+  const el=$('profileStatus');
+  if(!el)return;
+
+  if(!state.fingerprint){
+    el.textContent='Perfil da faixa: —';
+    el.className='profile-status';
+    return;
+  }
+
+  if(state.savedProfile){
+    const p=state.savedProfile;
+    el.textContent=`Perfil da faixa carregado · ${p.passes||1} reprodução(ões) registrada(s) · próxima execução usa calibração aprendida.`;
+    el.className='profile-status ready';
+    $('resetProfileBtn').disabled=false;
+  }else{
+    el.textContent='Perfil da faixa: primeira reprodução será usada para aprender correções.';
+    el.className='profile-status learning';
+    $('resetProfileBtn').disabled=false;
+  }
+}
+
+async function requestWakeLock(){
+  if(!('wakeLock' in navigator))return;
+  try{ state.wakeLock=await navigator.wakeLock.request('screen'); }
+  catch(_){}
+}
+
+async function releaseWakeLock(){
+  try{ await state.wakeLock?.release(); }catch(_){}
+  state.wakeLock=null;
+}
 
 function setProgress(v,text){
   $('progressFill').style.width=`${Math.max(0,Math.min(100,v))}%`;
@@ -474,6 +716,12 @@ async function analyze(){
   await ensureCtx();
   const ab=await state.file.arrayBuffer();
 
+  setProgress(5,'Identificando a faixa…');
+  state.fingerprint=await fingerprintArrayBuffer(ab);
+  state.savedProfile=await SyncProfileDB.get(state.fingerprint);
+  state.playbackPass=(state.savedProfile?.passes||0)+1;
+  renderProfileStatus();
+
   setProgress(8,'Decodificando áudio…');
   state.buffer=await state.ctx.decodeAudioData(ab.slice(0));
   const mono=downmix(state.buffer);
@@ -581,6 +829,9 @@ function renderAnalysis(){
     $('driftSlope').textContent='—';
     $('syncSamples').textContent='0';
     $('rejectedSamples').textContent='0';
+    $('playbackPass').textContent=state.savedProfile ? `${state.playbackPass}ª (perfil)` : '1ª (aprendizado)';
+    $('learnedCorrection').textContent=state.savedProfile ? 'carregado' : 'aprendendo';
+    $('learnedVisualBias').textContent=state.savedProfile ? 'carregado' : 'aprendendo';
   }
 }
 
@@ -604,11 +855,11 @@ function createSyncTracker(){
   return {
     state:'PRÉ-CALIBRADO',
 
-    trackOffsetTargetSec:0,
-    trackOffsetAppliedSec:0,
+    trackOffsetTargetSec:state.savedProfile?.track?.globalOffsetSec||0,
+    trackOffsetAppliedSec:state.savedProfile?.track?.globalOffsetSec||0,
 
-    driftTargetSec:0,
-    driftAppliedSec:0,
+    driftTargetSec:state.savedProfile?.track?.driftSec||0,
+    driftAppliedSec:state.savedProfile?.track?.driftSec||0,
 
     acceptedErrors:[],
     rawErrors:[],
@@ -776,6 +1027,19 @@ function updateHierarchicalSync(beatIndex){
   }
 
   s.accepted++;
+
+  state.syncObservations.push({
+    beatIndex,
+    baseTime:a.beats[beatIndex],
+    expectedTime:expected,
+    observedTime:ev.observed,
+    errorSec:ev.error,
+    strength:ev.strength,
+    score:ev.score,
+    reliable:true
+  });
+  if(state.syncObservations.length>1200)state.syncObservations.shift();
+
   s.rawErrors.push(ev.error);
   if(s.rawErrors.length>48)s.rawErrors.shift();
 
@@ -862,9 +1126,14 @@ function correctedBeatTime(index){
   const a=state.analysis,s=state.sync;
   if(!a || !s)return a?.beats?.[index]??0;
 
+  const learned=state.savedProfile
+    ? profileCorrectionAt(state.savedProfile,a.beats[index])
+    : 0;
+
   return a.beats[index] +
          s.trackOffsetAppliedSec +
-         s.driftAppliedSec;
+         s.driftAppliedSec +
+         learned;
 }
 
 function commitBeatTarget(index){
@@ -961,6 +1230,19 @@ function updateSyncPanel(){
   $('driftSlope').textContent=`${(s.driftSlopeSecPerBeat*1000).toFixed(3)} ms/beat`;
   $('syncSamples').textContent=String(s.accepted);
   $('rejectedSamples').textContent=String(s.rejected);
+  $('playbackPass').textContent=state.savedProfile ? `${state.playbackPass}ª (perfil)` : '1ª (aprendizado)';
+
+  const learnedAt=state.savedProfile && state.analysis
+    ? profileCorrectionAt(state.savedProfile,state.analysis.beats[Math.min(state.beatIndex,state.analysis.beats.length-1)]||0)
+    : 0;
+  $('learnedCorrection').textContent=state.savedProfile
+    ? `${learnedAt>=0?'+':''}${(learnedAt*1000).toFixed(1)} ms`
+    : 'aprendendo';
+
+  const renderBias=state.savedProfile?.device?.renderBiasSec||0;
+  $('learnedVisualBias').textContent=state.savedProfile
+    ? `${renderBias>=0?'+':''}${(renderBias*1000).toFixed(1)} ms`
+    : 'aprendendo';
 
   const badge=$('syncLock');
   if(s.state==='CORRIGINDO DRIFT'){
@@ -1019,11 +1301,23 @@ async function start(){
 
   // Como todo o áudio já foi analisado, o offset global pode ser estimado ANTES
   // do primeiro flash. Isso elimina o salto de calibração observado na V4.
-  const pre=preCalibrateTrackOffset();
-  state.sync.trackOffsetTargetSec=pre.offset;
-  state.sync.trackOffsetAppliedSec=pre.offset;
-  state.sync.accepted=pre.samples;
-  state.sync.state='TRAVADO';
+  state.syncObservations=[];
+  state.visualRenderErrors=[];
+
+  if(state.savedProfile){
+    state.sync.trackOffsetTargetSec=state.savedProfile.track?.globalOffsetSec||0;
+    state.sync.trackOffsetAppliedSec=state.sync.trackOffsetTargetSec;
+    state.sync.driftTargetSec=state.savedProfile.track?.driftSec||0;
+    state.sync.driftAppliedSec=state.sync.driftTargetSec;
+    state.sync.accepted=state.savedProfile.quality?.accepted||0;
+    state.sync.state='TRAVADO';
+  }else{
+    const pre=preCalibrateTrackOffset();
+    state.sync.trackOffsetTargetSec=pre.offset;
+    state.sync.trackOffsetAppliedSec=pre.offset;
+    state.sync.accepted=pre.samples;
+    state.sync.state='TRAVADO';
+  }
 
   state.hits=0;state.tapErrors=[];state.streak=0;state.tappedBeats.clear();
   updateTapStats();
@@ -1039,16 +1333,23 @@ async function start(){
   src.start(state.startAt);
   state.source=src;
 
+  await requestWakeLock();
   state.raf=requestAnimationFrame(loop);
 }
 
 function stop(){
+  const hadRun=state.running;
   if(state.source){try{state.source.stop()}catch(_){ }state.source=null;}
   state.running=false;
   cancelAnimationFrame(state.raf);
   if(state.lastVisual>0)$(`beat-${state.lastVisual}`)?.classList.remove('active');
   state.lastVisual=-1;
   $('timelineFill').style.width='0%';
+  releaseWakeLock();
+
+  if(hadRun){
+    saveLearnedProfile('stop');
+  }
 }
 
 function loop(ts){
@@ -1089,8 +1390,20 @@ function loop(ts){
 
   // O sinal luminoso e o clique compartilham o mesmo beat comprometido.
   while(state.beatIndex<a.beats.length){
-    const target=beatTargetTime(state.beatIndex)+state.visualLeadSec;
+    const learnedBias=(state.savedProfile &&
+      environmentCompatible(state.savedProfile.device?.environment,environmentSignature()))
+      ? (state.savedProfile.device?.renderBiasSec||0)
+      : 0;
+
+    const target=beatTargetTime(state.beatIndex)+state.visualLeadSec-learnedBias;
     if(elapsed+.003<target)break;
+
+    const renderError=elapsed-target;
+    if(Math.abs(renderError)<.080){
+      state.visualRenderErrors.push(renderError);
+      if(state.visualRenderErrors.length>1200)state.visualRenderErrors.shift();
+    }
+
     flashBeat((state.beatIndex%cycle)+1);
     state.beatIndex++;
   }
@@ -1164,6 +1477,22 @@ $('stopBtn').addEventListener('click',stop);
 $('tapBtn').addEventListener('click',tap);
 $('subdivisionToggle').addEventListener('change',buildCountGrid);
 $('themeBtn').addEventListener('click',()=>document.body.classList.toggle('light'));
+
+$('resetProfileBtn').addEventListener('click',async ()=>{
+  if(!state.fingerprint)return;
+  await SyncProfileDB.remove(state.fingerprint);
+  state.savedProfile=null;
+  state.playbackPass=1;
+  renderProfileStatus();
+  $('analysisStatus').textContent='Calibração salva removida. A próxima reprodução aprenderá novamente.';
+});
+
+document.addEventListener('visibilitychange',async ()=>{
+  if(document.visibilityState==='visible' && state.running){
+    await requestWakeLock();
+  }
+});
+
 
 document.addEventListener('keydown',e=>{
   if(e.code==='Space'){

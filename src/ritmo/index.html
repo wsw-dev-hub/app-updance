@@ -37,6 +37,7 @@
         <div id="fileName" class="muted">Nenhum áudio selecionado.</div>
         <div class="progress"><div id="progressFill"></div></div>
         <div id="analysisStatus" class="status">Aguardando áudio.</div>
+        <div id="profileStatus" class="profile-status">Perfil da faixa: —</div>
 
         <div class="metrics">
           <div><span>BPM central</span><strong id="bpm">—</strong></div>
@@ -59,6 +60,7 @@
         <div class="transport">
           <button id="playBtn" disabled>Iniciar</button>
           <button id="stopBtn" class="secondary" disabled>Parar</button>
+          <button id="resetProfileBtn" class="secondary" disabled>Apagar calibração</button>
           <label>
             <input id="subdivisionToggle" type="checkbox">
             mostrar “e”
@@ -100,6 +102,9 @@
             <div><span>Inclinação do drift</span><strong id="driftSlope">—</strong></div>
             <div><span>Beats usados</span><strong id="syncSamples">0</strong></div>
             <div><span>Beats rejeitados</span><strong id="rejectedSamples">0</strong></div>
+            <div><span>Reprodução</span><strong id="playbackPass">—</strong></div>
+            <div><span>Correção aprendida</span><strong id="learnedCorrection">—</strong></div>
+            <div><span>Atraso visual aprendido</span><strong id="learnedVisualBias">—</strong></div>
           </div>
         </div>
       </article>
@@ -128,6 +133,6 @@
     </section>
   </main>
 
-  <script src="/js/app.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>
