@@ -24,7 +24,13 @@ let state = {
   animFrame:null, timelineDuration:0, totalDuration:0,
   feedbackTimeout:null, padTimers:[], worker:null, selectedFile:null,
   uploadedTrack:null, musicCatalog:null, currentFingerprint:null,
-  persistenceMode:'unknown', lastPersistenceError:null
+  persistenceMode:'unknown', lastPersistenceError:null,
+  syncDiag:{
+    active:false, samples:[], frameSamples:[], beatsObserved:0,
+    signedSumMs:0, absSumMs:0, maxAbsMs:0, lastErrorMs:0,
+    lastFrameTs:null, frameSumMs:0, frameCount:0, maxFrameMs:0, droppedFrames:0,
+    lastUiUpdate:0
+  }
 };
 
 function bpm2sec(bpm){ return 60/bpm; }
@@ -382,7 +388,7 @@ function makeWaveformOverview(samples,bins){
 function runRhythmWorker(mono,sampleRate){
   return new Promise((resolve,reject)=>{
     if(state.worker){try{state.worker.terminate()}catch(_){}}
-    let worker;try{worker=new Worker('/js/rhythm-worker.js');}catch(e){reject(new Error('Não foi possível iniciar o analisador. Execute o projeto via localhost/HTTPS.'));return;}
+    let worker;try{worker=new Worker('./rhythm-worker.js');}catch(e){reject(new Error('Não foi possível iniciar o analisador. Execute o projeto via localhost/HTTPS.'));return;}
     state.worker=worker;
     worker.onmessage=e=>{const m=e.data||{};if(m.type==='progress'){setAnalysisProgress(m.value);setAnalysisStatus(m.message+'…');}else if(m.type==='result'){worker.terminate();state.worker=null;resolve(m.result);}else if(m.type==='error'){worker.terminate();state.worker=null;reject(new Error(m.message));}};
         worker.onerror=(err)=>{
@@ -400,8 +406,73 @@ function runRhythmWorker(mono,sampleRate){
     worker.postMessage({samples:mono,sampleRate},[mono.buffer]);
   });
 }
-function clearAnalysisUi(){['md-analysis-bpm','md-analysis-confidence','md-analysis-stability'].forEach(id=>document.getElementById(id).textContent='—');setAnalysisProgress(0);setAnalysisStatus('Selecione uma música para iniciar o reconhecimento automático.');document.getElementById('md-analysis-detail').textContent='Reconhecimento e registro automáticos · sem limite máximo imposto pelo projeto';}
-function renderAnalysis(r){document.getElementById('md-analysis-bpm').textContent=r.bpm.toFixed(1);document.getElementById('md-analysis-confidence').textContent=Math.round(r.confidence*100)+'%';document.getElementById('md-analysis-stability').textContent=Math.round(r.tempoStability*100)+'%';document.getElementById('md-analysis-detail').textContent=`${r.beats.length} beats · candidatos: ${r.tempoCandidates.slice(0,3).map(c=>c.bpm.toFixed(1)).join(' / ')} BPM`;setAnalysisProgress(100);}
+function syncDiagEl(id){return document.getElementById(id);}
+function resetSyncDiagnostic(){
+  state.syncDiag={active:false,samples:[],frameSamples:[],beatsObserved:0,signedSumMs:0,absSumMs:0,maxAbsMs:0,lastErrorMs:0,lastFrameTs:null,frameSumMs:0,frameCount:0,maxFrameMs:0,droppedFrames:0,lastUiUpdate:0};
+  const values={
+    'md-sync-status':'AGUARDANDO','md-sync-audio-latency':'—','md-sync-visual-offset':'—',
+    'md-sync-jitter':'—','md-sync-refresh':'—','md-sync-beats':'0','md-sync-max':'—'
+  };
+  Object.entries(values).forEach(([id,v])=>{const el=syncDiagEl(id);if(el)el.textContent=v;});
+  const status=syncDiagEl('md-sync-status');if(status)status.dataset.level='idle';
+  const detail=syncDiagEl('md-sync-detail');if(detail)detail.textContent='O diagnóstico inicia automaticamente durante a reprodução.';
+}
+function syncDiagnosticSnapshot(){
+  const d=state.syncDiag,ctx=state.audioCtx;
+  const audioLatencyMs=visualOutputLatency()*1000;
+  const avgAbs=d.beatsObserved?d.absSumMs/d.beatsObserved:0;
+  const avgSigned=d.beatsObserved?d.signedSumMs/d.beatsObserved:0;
+  const meanFrame=d.frameCount?d.frameSumMs/d.frameCount:0;
+  const hz=meanFrame>0?1000/meanFrame:0;
+  let variance=0;
+  if(d.samples.length){const mean=d.samples.reduce((a,b)=>a+b,0)/d.samples.length;variance=d.samples.reduce((a,b)=>a+(b-mean)*(b-mean),0)/d.samples.length;}
+  const jitter=Math.sqrt(variance);
+  let level='idle',label='AGUARDANDO';
+  if(d.beatsObserved>=3){
+    if(avgAbs<=12&&jitter<=8&&d.maxAbsMs<=30){level='great';label='ÓTIMO';}
+    else if(avgAbs<=24&&jitter<=16&&d.maxAbsMs<=55){level='good';label='BOM';}
+    else if(avgAbs<=45&&jitter<=28&&d.maxAbsMs<=90){level='warn';label='ATENÇÃO';}
+    else{level='bad';label='INSTÁVEL';}
+  }
+  return {audioLatencyMs,avgAbs,avgSigned,jitter,hz,maxAbs:d.maxAbsMs,beats:d.beatsObserved,dropped:d.droppedFrames,level,label,outputLatencySupported:Number.isFinite(ctx?.outputLatency)};
+}
+function renderSyncDiagnostic(force=false){
+  const d=state.syncDiag,nowMs=performance.now();if(!force&&nowMs-d.lastUiUpdate<350)return;d.lastUiUpdate=nowMs;
+  const s=syncDiagnosticSnapshot();
+  const set=(id,v)=>{const el=syncDiagEl(id);if(el)el.textContent=v;};
+  set('md-sync-audio-latency',`${s.audioLatencyMs.toFixed(1)} ms`);
+  set('md-sync-visual-offset',s.beats?`${s.avgSigned>=0?'+':''}${s.avgSigned.toFixed(1)} ms`:'—');
+  set('md-sync-jitter',s.beats?`±${s.jitter.toFixed(1)} ms`:'—');
+  set('md-sync-refresh',s.hz?`${s.hz.toFixed(1)} Hz`:'—');
+  set('md-sync-beats',String(s.beats));set('md-sync-max',s.beats?`${s.maxAbs.toFixed(1)} ms`:'—');
+  const status=syncDiagEl('md-sync-status');if(status){status.textContent=s.label;status.dataset.level=s.level;}
+  const detail=syncDiagEl('md-sync-detail');
+  if(detail){
+    const latSource=s.outputLatencySupported?'outputLatency':'baseLatency/fallback';
+    detail.textContent=s.beats
+      ? `Atraso visual médio absoluto ${s.avgAbs.toFixed(1)} ms · pico ${s.maxAbs.toFixed(1)} ms · ${s.dropped} frame(s) longo(s) · latência via ${latSource}.`
+      : `Latência de áudio estimada em ${s.audioLatencyMs.toFixed(1)} ms via ${latSource}. Aguardando beats para medir o sinal luminoso.`;
+  }
+}
+function observeSyncFrame(ts){
+  const d=state.syncDiag;if(!d.active)return;
+  if(d.lastFrameTs!=null){
+    const delta=ts-d.lastFrameTs;if(Number.isFinite(delta)&&delta>0&&delta<250){
+      d.frameSamples.push(delta);if(d.frameSamples.length>240)d.frameSamples.shift();
+      d.frameSumMs+=delta;d.frameCount++;d.maxFrameMs=Math.max(d.maxFrameMs,delta);
+      if(delta>34)d.droppedFrames++;
+    }
+  }
+  d.lastFrameTs=ts;renderSyncDiagnostic(false);
+}
+function observeVisualBeat(visualElapsed,beatTime){
+  const d=state.syncDiag;if(!d.active)return;
+  const errMs=(visualElapsed-beatTime)*1000;if(!Number.isFinite(errMs))return;
+  d.beatsObserved++;d.lastErrorMs=errMs;d.signedSumMs+=errMs;d.absSumMs+=Math.abs(errMs);d.maxAbsMs=Math.max(d.maxAbsMs,Math.abs(errMs));
+  d.samples.push(errMs);if(d.samples.length>160)d.samples.shift();renderSyncDiagnostic(false);
+}
+function clearAnalysisUi(){['md-analysis-bpm','md-analysis-confidence','md-analysis-stability'].forEach(id=>document.getElementById(id).textContent='—');setAnalysisProgress(0);setAnalysisStatus('Selecione uma música para iniciar o reconhecimento automático.');document.getElementById('md-analysis-detail').textContent='Reconhecimento e registro automáticos · sem limite máximo imposto pelo projeto';resetSyncDiagnostic();}
+function renderAnalysis(r){document.getElementById('md-analysis-bpm').textContent=r.bpm.toFixed(1);document.getElementById('md-analysis-confidence').textContent=Math.round(r.confidence*100)+'%';document.getElementById('md-analysis-stability').textContent=Math.round(r.tempoStability*100)+'%';document.getElementById('md-analysis-detail').textContent=`${r.beats.length} beats · candidatos: ${r.tempoCandidates.slice(0,3).map(c=>c.bpm.toFixed(1)).join(' / ')} BPM`;setAnalysisProgress(100);renderSyncDiagnostic(true);}
 function setAnalysisStatus(text,cls=''){const el=document.getElementById('md-analysis-text');el.textContent=text;el.className='md-analysis-text'+(cls?' '+cls:'');}
 function setAnalysisProgress(v){document.getElementById('md-analysis-progress-fill').style.width=Math.max(0,Math.min(100,v))+'%';}
 function stripExt(n){return n.replace(/\.[^.]+$/,'')}
@@ -426,6 +497,7 @@ async function startDrill(){
   await ensureAudio();
   const t=currentTrack(),w=windows(t.bpm),ctx=state.audioCtx;
   resetTransport();state.running=true;state.phase='playing';state.runId++;
+  resetSyncDiagnostic();state.syncDiag.active=true;renderSyncDiagnostic(true);
   state.hits=state.missedBeats=state.wrongHits=state.misses=0;state.streak=state.maxStreak=state.pulseAssists=state.pulseErrorSum=0;
   state.processedBeats=new Set();state.scheduledBeats=t.pattern.map(b=>({...b,phase:null,playerHit:false}));state.subdivisions=makeSubdivisions(state.scheduledBeats);
   state.nextBeatFxIdx=0;state.nextSubdivisionFxIdx=0;state.nextBeatVisualIdx=0;state.nextSubdivisionVisualIdx=0;
@@ -437,7 +509,7 @@ async function startDrill(){
   document.getElementById('md-hint').textContent='Os sinais luminosos marcam exatamente os tempos da referência rítmica';state.animFrame=requestAnimationFrame(drillLoop);
 }
 function stopDrill(finished=false){
-  if(state.countdown)cancelCountdown();const t=currentTrack();state.running=false;state.runId++;cancelAnimationFrame(state.animFrame);
+  if(state.countdown)cancelCountdown();const t=currentTrack();state.running=false;state.runId++;cancelAnimationFrame(state.animFrame);state.syncDiag.active=false;renderSyncDiagnostic(true);
   if(state.audioSource){try{state.audioSource.stop()}catch(_){}state.audioSource=null;}
   closeBus();state.padTimers.forEach(clearTimeout);state.padTimers=[];for(let i=1;i<=8;i++)setPadState(i,'idle');document.getElementById('md-pulse-btn').classList.remove('pulse-on','pulse-miss');const btn=document.getElementById('md-btn-start');btn.textContent='START';btn.classList.remove('running');document.getElementById('md-listen-dot').className='md-listen-dot stopped';document.getElementById('md-listen-text').textContent='Listen & React';state.phase=finished?'finished':'idle';if(finished)setTimeout(showResult,320);else resetTransport();
 }
@@ -498,6 +570,7 @@ function syncVisualRhythm(elapsed){
   while(state.nextBeatVisualIdx<state.scheduledBeats.length){
     const idx=state.nextBeatVisualIdx,b=state.scheduledBeats[idx];
     if(visualElapsed+0.004<b.time)break;
+    observeVisualBeat(visualElapsed,b.time);
     const duration=flashTemporalBeat(b,idx);
     const ind=document.getElementById('md-beat-indicator'),n=b.beatInBar;
     ind.textContent=`BEAT ${n}/${BEATS_PER_BAR}`;
@@ -514,8 +587,8 @@ function syncVisualRhythm(elapsed){
     state.nextSubdivisionVisualIdx++;
   }
 }
-function drillLoop(){
-  if(!state.running)return;const t=currentTrack(),elapsed=now();
+function drillLoop(ts){
+  if(!state.running)return;observeSyncFrame(Number.isFinite(ts)?ts:performance.now());const t=currentTrack(),elapsed=now();
   scheduleRhythmFx(elapsed);syncVisualRhythm(elapsed);
   const pct=Math.min(Math.max(elapsed,0)/state.timelineDuration,1)*100;document.getElementById('md-progress').style.width=pct+'%';const cur=document.getElementById(`md-cursor-${state.currentTrackIdx}`);if(cur)cur.style.left=pct+'%';
   // A janela de acerto continua existindo apenas para validação lógica. Não há mais
