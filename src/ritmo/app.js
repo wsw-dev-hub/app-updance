@@ -13,7 +13,7 @@ const LEAD_IN = 1.0;
 const TRACKS = [];
 
 let state = {
-  phase: 'idle', // idle|loading|analyzing|ready|countdown|playing|finished|error
+  phase: 'idle', // idle|loading|analyzing|ready|countdown|playing|finished| error
   running:false, countdown:false, starting:false, analyzing:false,
   currentTrackIdx:0, runId:0,
   audioCtx:null, masterGain:null, audioStartTime:0, audioSource:null,
