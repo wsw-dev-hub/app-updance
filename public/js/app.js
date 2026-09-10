@@ -346,7 +346,7 @@ async function recognizeSelectedFile(){
       const refined=refineBeatGrid(mono,audioBuffer.sampleRate,baseBeats,result.bpm,result.tempoStability);
       result.rawBeats=[...baseBeats];result.beats=refined.beats;result.refinement=refined.diagnostic;setGridDiagnostic(refined.diagnostic);
       activateAnalyzedTrack(file,audioBuffer,waveform,result);
-      setAnalysisProgress(100);setAnalysisStatus(`Música reconhecida · mapa rítmico reutilizado e refinado (${result.beats.length} beats)`,'ok');
+      setAnalysisProgress(100);setAnalysisStatus(`Música reconhecida · mapa rítmico reutilizado e estabilizado (${result.beats.length} beats)`,'ok');
       document.getElementById('md-analysis-detail').textContent=`Mapa reutilizado de ${result.cacheStorage==='indexeddb'?'IndexedDB':'music-tracks.json'} · ${result.beats.length} beats · ID ${state.currentFingerprint.slice(0,12)}…`;
       return;
     }
@@ -398,9 +398,10 @@ function makeWaveformOverview(samples,bins){
   for(let b=0;b<bins;b++){const a=Math.floor(b*step),z=Math.min(samples.length,Math.floor((b+1)*step));let peak=0;for(let i=a;i<z;i++)peak=Math.max(peak,Math.abs(samples[i]));out[b]=peak;max=Math.max(max,peak);}for(let i=0;i<out.length;i++)out[i]/=max;return Array.from(out);
 }
 
-// Refina a grade sem perseguir cada transiente. A estrutura global vem do detector
-// de BPM; o áudio fornece observações locais que alimentam offset global + âncoras
-// confiáveis + curva suave limitada por slew. Isso evita a deformação beat-a-beat.
+// V4 — Grade rítmica simplificada e metricamente estável.
+// O áudio complexo é usado somente como EVIDÊNCIA auxiliar para localizar a fase do pulso.
+// Timbres, acentos, hi-hats, ghost notes e outros transientes não viram eventos pedagógicos.
+// A saída permanece uma grade repetitiva simples: pulso + subdivisão opcional.
 function median(values){
   if(!values.length)return 0;const a=[...values].sort((x,y)=>x-y),m=Math.floor(a.length/2);
   return a.length%2?a[m]:(a[m-1]+a[m])/2;
@@ -408,10 +409,16 @@ function median(values){
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function meanAbs(values){return values.length?values.reduce((a,b)=>a+Math.abs(b),0)/values.length:0;}
 function stddev(values){if(!values.length)return 0;const m=values.reduce((a,b)=>a+b,0)/values.length;return Math.sqrt(values.reduce((a,b)=>a+(b-m)*(b-m),0)/values.length);}
+function weightedMedian(items){
+  if(!items.length)return 0;
+  const a=[...items].sort((x,y)=>x.value-y.value),total=a.reduce((s,x)=>s+x.weight,0);
+  let acc=0;for(const x of a){acc+=x.weight;if(acc>=total/2)return x.value;}return a[a.length-1].value;
+}
 function refineBeatGrid(samples,sampleRate,beats,bpm,tempoStability=0){
-  const empty={available:false,version:3,globalOffsetMs:0,residualMeanAbsMs:0,residualJitterMs:0,meanAbsCorrectionMs:0,maxCorrectionMs:0,suspicious:0,total:beats?.length||0,anchors:0,rejected:0,trackerConfidence:0,searchWindowMs:0,quality:'—',appliedCorrectionsMs:[]};
+  const empty={available:false,version:4,globalOffsetMs:0,residualMeanAbsMs:0,residualJitterMs:0,meanAbsCorrectionMs:0,maxCorrectionMs:0,suspicious:0,total:beats?.length||0,anchors:0,rejected:0,trackerConfidence:0,searchWindowMs:0,quality:'—',appliedCorrectionsMs:[],metricPeriodMs:0,metricVariationMs:0};
   if(!samples?.length||!Array.isArray(beats)||beats.length<4||!Number.isFinite(sampleRate)||sampleRate<=0)return {beats:[...(beats||[])],diagnostic:empty};
 
+  // Envelope de energia em baixa taxa: suficiente para achar ataques, sem tentar identificar instrumentos.
   const targetHz=250,hop=Math.max(1,Math.round(sampleRate/targetHz)),n=Math.ceil(samples.length/hop);
   const env=new Float32Array(n);
   for(let i=0;i<n;i++){
@@ -421,50 +428,70 @@ function refineBeatGrid(samples,sampleRate,beats,bpm,tempoStability=0){
   }
   const smooth=new Float32Array(n),radius=2;
   for(let i=0;i<n;i++){let sum=0,c=0;for(let j=Math.max(0,i-radius);j<=Math.min(n-1,i+radius);j++){sum+=env[j];c++;}smooth[i]=sum/c;}
-  const onset=new Float32Array(n),back=Math.max(1,Math.round(.028*targetHz));
+  const onset=new Float32Array(n),back=Math.max(1,Math.round(.032*targetHz));
   for(let i=1;i<n;i++){let base=0,c=0;for(let j=Math.max(0,i-back);j<i;j++){base+=smooth[j];c++;}base/=Math.max(1,c);onset[i]=Math.max(0,smooth[i]-base);}
 
+  // Mede a consistência métrica da grade-base. Não substituímos o tempo por ataques locais.
+  const intervals=[];
+  for(let i=1;i<beats.length;i++){
+    const d=Number(beats[i])-Number(beats[i-1]);
+    if(Number.isFinite(d)&&d>.16&&d<3)intervals.push(d*1000);
+  }
+  const fallbackPeriodMs=60000/Math.max(1,Number(bpm)||1);
+  const metricPeriodMs=intervals.length?median(intervals):fallbackPeriodMs;
+  const metricVariationMs=intervals.length?median(intervals.map(v=>Math.abs(v-metricPeriodMs))):0;
+
   const stability=clamp(Number(tempoStability)||0,0,1);
-  const searchWindowMs=clamp(38-(stability*14),22,38); // estabilidade alta => janela menor
+  // Quanto mais estável o detector, menos liberdade damos aos transientes do áudio.
+  const searchWindowMs=clamp(30-(stability*10),18,30);
   const searchBins=Math.max(2,Math.round(searchWindowMs/1000*targetHz));
-  const expected=60/Math.max(1,bpm),hardLimitMs=45;
   const observations=[];let rejected=0;
+
   for(let k=0;k<beats.length;k++){
     const bt=Number(beats[k]);if(!Number.isFinite(bt)){observations.push(null);rejected++;continue;}
     const center=Math.round(bt*targetHz),a=Math.max(1,center-searchBins),z=Math.min(n-2,center+searchBins);
-    let localMean=0,count=0,localMax=0;
-    for(let i=a;i<=z;i++){localMean+=onset[i];localMax=Math.max(localMax,onset[i]);count++;}
+    let localMean=0,count=0;
+    for(let i=a;i<=z;i++){localMean+=onset[i];count++;}
     localMean/=Math.max(1,count);
     let best=center,bestScore=-Infinity,bestStrength=0;
     for(let i=a;i<=z;i++){
-      const offsetMs=(i-center)/targetHz*1000,proximity=Math.exp(-Math.pow(offsetMs/(searchWindowMs*.58),2));
+      const offsetMs=(i-center)/targetHz*1000;
+      const proximity=Math.exp(-Math.pow(offsetMs/(Math.max(8,searchWindowMs*.48)),2));
       const strength=onset[i]/Math.max(1e-7,localMean);
-      const score=strength*(.55+.45*proximity);
+      // Proximidade pesa mais que intensidade: um transiente forte longe do pulso não deve puxar a grade.
+      const score=(.62*proximity)+(.38*clamp((strength-1)/2.2,0,1));
       if(score>bestScore){bestScore=score;best=i;bestStrength=strength;}
     }
     const corrMs=(best-center)/targetHz*1000;
-    const confidence=clamp((bestStrength-1.05)/1.7,0,1)*clamp(1-Math.abs(corrMs)/(hardLimitMs*1.3),.2,1);
-    if(bestStrength<1.28||Math.abs(corrMs)>hardLimitMs||confidence<.35){observations.push({corrMs:0,confidence:0,rejected:true});rejected++;}
+    const confidence=clamp((bestStrength-1.12)/1.8,0,1)*clamp(1-Math.abs(corrMs)/(searchWindowMs*1.25),.15,1);
+    if(bestStrength<1.34||confidence<.42){observations.push({corrMs:0,confidence:0,rejected:true});rejected++;}
     else observations.push({corrMs,confidence,rejected:false});
   }
 
-  const accepted=observations.filter(o=>o&&!o.rejected&&o.confidence>=.35);
-  const globalOffsetMs=accepted.length?median(accepted.map(o=>o.corrMs)):0;
-  const residualRaw=observations.map(o=>o&&o.confidence?o.corrMs-globalOffsetMs:0);
+  const accepted=observations.filter(o=>o&&!o.rejected&&o.confidence>=.42);
+  // Offset global robusto: remove deslocamento sistemático sem deformar beat a beat.
+  const globalOffsetMs=accepted.length?weightedMedian(accepted.map(o=>({value:o.corrMs,weight:.25+o.confidence*.75}))):0;
 
-  // Âncora só nasce de observação forte e coerente com vizinhos. Um ataque isolado
-  // (hi-hat/ghost note/síncope) não desloca a fase global.
-  const anchors=[];
-  for(let i=0;i<observations.length;i++){
-    const o=observations[i];if(!o||o.rejected||o.confidence<.62)continue;
-    const neighborhood=[];
-    for(let j=Math.max(0,i-2);j<=Math.min(observations.length-1,i+2);j++){
-      const q=observations[j];if(q&&!q.rejected&&q.confidence>=.45)neighborhood.push(q.corrMs-globalOffsetMs);
+  // Cria referências MÉTRICAS por bloco (8 beats). Só um consenso de várias observações pode mudar a fase local.
+  const blockSize=8,anchors=[];
+  for(let blockStart=0;blockStart<beats.length;blockStart+=blockSize){
+    const block=[];
+    const blockEnd=Math.min(beats.length,blockStart+blockSize);
+    for(let i=blockStart;i<blockEnd;i++){
+      const o=observations[i];
+      if(o&&!o.rejected&&o.confidence>=.50){
+        block.push({index:i,residual:o.corrMs-globalOffsetMs,confidence:o.confidence});
+      }
     }
-    if(neighborhood.length<2)continue;
-    const med=median(neighborhood),res=o.corrMs-globalOffsetMs;
-    if(Math.abs(res-med)>14)continue;
-    anchors.push({index:i,time:Number(beats[i]),residualMs:clamp(med,-25,25),confidence:o.confidence});
+    // Pelo menos 3 evidências no bloco e maioria apontando para região semelhante.
+    if(block.length<3)continue;
+    const med=median(block.map(x=>x.residual));
+    const coherent=block.filter(x=>Math.abs(x.residual-med)<=10);
+    if(coherent.length<Math.max(3,Math.ceil(block.length*.6)))continue;
+    const residualMs=clamp(weightedMedian(coherent.map(x=>({value:x.residual,weight:x.confidence}))),-12,12);
+    const centerIndex=Math.round(coherent.reduce((s,x)=>s+x.index,0)/coherent.length);
+    const conf=coherent.reduce((s,x)=>s+x.confidence,0)/coherent.length;
+    anchors.push({index:centerIndex,time:Number(beats[centerIndex]),residualMs,confidence:conf});
   }
 
   function residualAt(index){
@@ -475,53 +502,63 @@ function refineBeatGrid(samples,sampleRate,beats,bpm,tempoStability=0){
     if(!right)return left.residualMs;
     if(left.index===right.index)return left.residualMs;
     const u=(index-left.index)/(right.index-left.index);
-    return left.residualMs+(right.residualMs-left.residualMs)*u;
+    // smoothstep evita mudanças angulares bruscas entre blocos.
+    const q=u*u*(3-2*u);
+    return left.residualMs+(right.residualMs-left.residualMs)*q;
   }
 
-  const refined=[],appliedCorrectionsMs=[];let prevCorr=globalOffsetMs,maxCorrectionMs=0;
-  const maxStepMs=5,minSpacing=Math.max(.16,expected*.42);
+  const refined=[],appliedCorrectionsMs=[];let prevResidual=0,maxCorrectionMs=0;
+  const maxResidualStepMs=2.5; // mudança máxima por beat: preserva sensação de padrão repetitivo.
+  const minSpacing=Math.max(.16,(metricPeriodMs/1000)*.42);
   for(let i=0;i<beats.length;i++){
     const bt=Number(beats[i]);if(!Number.isFinite(bt))continue;
-    const desired=globalOffsetMs+clamp(residualAt(i),-25,25);
-    const applied=clamp(desired,prevCorr-maxStepMs,prevCorr+maxStepMs);
-    prevCorr=applied;appliedCorrectionsMs.push(applied);maxCorrectionMs=Math.max(maxCorrectionMs,Math.abs(applied));
+    const targetResidual=clamp(residualAt(i),-12,12);
+    const residual=clamp(targetResidual,prevResidual-maxResidualStepMs,prevResidual+maxResidualStepMs);
+    prevResidual=residual;
+    const applied=globalOffsetMs+residual;
+    appliedCorrectionsMs.push(applied);maxCorrectionMs=Math.max(maxCorrectionMs,Math.abs(applied));
     let candidate=bt+applied/1000;
-    if(refined.length&&candidate-refined[refined.length-1]<minSpacing)candidate=bt+globalOffsetMs/1000;
+    if(refined.length&&candidate-refined[refined.length-1]<minSpacing){candidate=bt+globalOffsetMs/1000;prevResidual=0;}
     refined.push(candidate);
   }
 
   const residualAccepted=accepted.map(o=>o.corrMs-globalOffsetMs);
+  // Diagnóstico mede a dispersão das evidências, não afirma que cada ataque é um beat.
   const residualMeanAbsMs=meanAbs(residualAccepted),residualJitterMs=stddev(residualAccepted);
   const meanAbsCorrectionMs=meanAbs(appliedCorrectionsMs);
-  const suspicious=residualAccepted.filter(v=>Math.abs(v)>18).length;
-  const trackerConfidence=clamp((anchors.length/Math.max(1,beats.length*.18))*.55 + (1-clamp(residualJitterMs/28,0,1))*.45,0,1);
+  const suspicious=residualAccepted.filter(v=>Math.abs(v)>14).length;
+  const metricScore=1-clamp(metricVariationMs/Math.max(10,metricPeriodMs*.035),0,1);
+  const anchorScore=clamp(anchors.length/Math.max(1,Math.ceil(beats.length/blockSize)*.45),0,1);
+  const evidenceScore=1-clamp(residualJitterMs/30,0,1);
+  const trackerConfidence=clamp(metricScore*.50+anchorScore*.25+evidenceScore*.25,0,1);
   let quality='ÓTIMO';
-  if(residualMeanAbsMs>18||residualJitterMs>16||trackerConfidence<.45)quality='ATENÇÃO';
-  else if(residualMeanAbsMs>10||residualJitterMs>10||trackerConfidence<.68)quality='BOM';
-  return {beats:refined,diagnostic:{available:true,version:3,globalOffsetMs,residualMeanAbsMs,residualJitterMs,meanAbsCorrectionMs,maxCorrectionMs,suspicious,total:refined.length,anchors:anchors.length,rejected,trackerConfidence,searchWindowMs,quality,appliedCorrectionsMs,anchorCorrections:anchors}};
+  if(metricScore<.55||trackerConfidence<.50)quality='ATENÇÃO';
+  else if(metricScore<.78||trackerConfidence<.72)quality='BOM';
+
+  return {beats:refined,diagnostic:{available:true,version:4,globalOffsetMs,residualMeanAbsMs,residualJitterMs,meanAbsCorrectionMs,maxCorrectionMs,suspicious,total:refined.length,anchors:anchors.length,rejected,trackerConfidence,searchWindowMs,quality,appliedCorrectionsMs,anchorCorrections:anchors,metricPeriodMs,metricVariationMs}};
 }
 function setGridDiagnostic(diag){
-  state.gridDiag={available:false,globalOffsetMs:0,residualMeanAbsMs:0,residualJitterMs:0,meanAbsCorrectionMs:0,maxCorrectionMs:0,suspicious:0,total:0,anchors:0,rejected:0,trackerConfidence:0,searchWindowMs:0,quality:'—',...(diag||{})};
-  state.rhythmTracker={active:false,phaseMs:0,targetPhaseMs:0,maxStepMs:5,confidence:Number(state.gridDiag.trackerConfidence)||0,anchors:Array.isArray(state.gridDiag.anchorCorrections)?state.gridDiag.anchorCorrections:[],lastBeatIdx:-1};
+  state.gridDiag={available:false,globalOffsetMs:0,residualMeanAbsMs:0,residualJitterMs:0,meanAbsCorrectionMs:0,maxCorrectionMs:0,suspicious:0,total:0,anchors:0,rejected:0,trackerConfidence:0,searchWindowMs:0,quality:'—',metricPeriodMs:0,metricVariationMs:0,...(diag||{})};
+  state.rhythmTracker={active:false,phaseMs:0,targetPhaseMs:0,maxStepMs:2.5,confidence:Number(state.gridDiag.trackerConfidence)||0,anchors:Array.isArray(state.gridDiag.anchorCorrections)?state.gridDiag.anchorCorrections:[],lastBeatIdx:-1};
   renderGridDiagnostic();
 }
 function renderGridDiagnostic(){
   const d=state.gridDiag||{},set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
   set('md-grid-offset',d.available?`${d.globalOffsetMs>=0?'+':''}${d.globalOffsetMs.toFixed(1)} ms`:'—');
-  set('md-grid-mean',d.available?`${d.residualMeanAbsMs.toFixed(1)} ms`:'—');
-  set('md-grid-max',d.available?`±${d.residualJitterMs.toFixed(1)} ms`:'—');
+  set('md-grid-mean',d.available?`${d.metricVariationMs.toFixed(1)} ms`:'—');
+  set('md-grid-max',d.available?`${d.metricPeriodMs.toFixed(1)} ms`:'—');
   set('md-grid-suspicious',d.available?String(d.anchors):'—');
   set('md-grid-rejected',d.available?`${d.rejected} / ${d.total}`:'—');
   set('md-grid-confidence',d.available?`${Math.round((d.trackerConfidence||0)*100)}%`:'—');
   const st=document.getElementById('md-grid-status');if(st){st.textContent=d.quality||'—';st.dataset.level=d.quality==='ÓTIMO'?'great':d.quality==='BOM'?'good':d.quality==='ATENÇÃO'?'warn':'idle';}
   const detail=document.getElementById('md-grid-detail');if(detail)detail.textContent=d.available
-    ? `Rastreador adaptativo v3 · janela ±${d.searchWindowMs.toFixed(0)} ms · offset global ${d.globalOffsetMs>=0?'+':''}${d.globalOffsetMs.toFixed(1)} ms separado do erro local · slew máximo 5 ms/beat. Transientes isolados são rejeitados.`
-    : 'A qualidade da grade será estimada após a análise ou reutilização do mapa.';
+    ? `Grade rítmica simplificada v4 · janela auxiliar ±${d.searchWindowMs.toFixed(0)} ms · offset global ${d.globalOffsetMs>=0?'+':''}${d.globalOffsetMs.toFixed(1)} ms · referências por blocos de 8 beats · correção local limitada a ±12 ms e 2,5 ms/beat. Transientes secundários são ignorados.`
+    : 'A consistência da grade rítmica será estimada após a análise ou reutilização do mapa.';
 }
 function runRhythmWorker(mono,sampleRate){
   return new Promise((resolve,reject)=>{
     if(state.worker){try{state.worker.terminate()}catch(_){}}
-    let worker;try{worker=new Worker('/js/rhythm-worker.js');}catch(e){reject(new Error('Não foi possível iniciar o analisador. Execute o projeto via localhost/HTTPS.'));return;}
+    let worker;try{worker=new Worker('./rhythm-worker.js');}catch(e){reject(new Error('Não foi possível iniciar o analisador. Execute o projeto via localhost/HTTPS.'));return;}
     state.worker=worker;
     worker.onmessage=e=>{const m=e.data||{};if(m.type==='progress'){setAnalysisProgress(m.value);setAnalysisStatus(m.message+'…');}else if(m.type==='result'){worker.terminate();state.worker=null;resolve(m.result);}else if(m.type==='error'){worker.terminate();state.worker=null;reject(new Error(m.message));}};
         worker.onerror=(err)=>{
