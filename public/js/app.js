@@ -25,7 +25,12 @@ const CFG = {
   secondaryMinConfidence: 0.58,
   secondaryCandidateRatios: [0.5, 1.5, 2],
   secondaryMinSeparationSec: 0.09,
-  secondaryEventWindowRatio: 0.16
+  secondaryEventWindowRatio: 0.16,
+
+  // Nível 2: caracterização espectral por padrão
+  spectralWindowSec: 0.055,
+  spectralDominanceThreshold: 0.12,
+  spectralMinEvents: 4
 };
 
 const state = {
@@ -687,6 +692,138 @@ function buildSecondaryCandidates(features,primaryBeats,primaryInterval){
   };
 }
 
+
+function spectralEnergyAtTime(features,time,windowSec=CFG.spectralWindowSec){
+  const hop=features.hopSec;
+  const center=Math.round(time/hop);
+  const radius=Math.max(1,Math.round(windowSec/hop));
+
+  let low=0,mid=0,high=0,count=0;
+
+  for(let i=Math.max(0,center-radius);i<=Math.min(features.onset.length-1,center+radius);i++){
+    // Peso triangular para privilegiar o centro do evento.
+    const dist=Math.abs(i-center)/Math.max(1,radius);
+    const w=1-dist*.65;
+
+    low+=(features.onsetLow?.[i]||0)*w;
+    mid+=(features.onsetMid?.[i]||0)*w;
+    high+=(features.onsetHigh?.[i]||0)*w;
+    count+=w;
+  }
+
+  if(count>0){
+    low/=count;
+    mid/=count;
+    high/=count;
+  }
+
+  const total=low+mid+high+1e-9;
+
+  return {
+    low,
+    mid,
+    high,
+    lowRatio:low/total,
+    midRatio:mid/total,
+    highRatio:high/total
+  };
+}
+
+function characterizeRhythmLayer(features,eventTimes){
+  if(!Array.isArray(eventTimes) || eventTimes.length<CFG.spectralMinEvents){
+    return {
+      low:0,mid:0,high:0,
+      label:'evidência insuficiente',
+      confidence:0,
+      samples:eventTimes?.length||0
+    };
+  }
+
+  const samples=eventTimes.map(t=>spectralEnergyAtTime(features,t));
+
+  // Mediana reduz o efeito de ataques isolados muito fortes.
+  const low=median(samples.map(s=>s.lowRatio));
+  const mid=median(samples.map(s=>s.midRatio));
+  const high=median(samples.map(s=>s.highRatio));
+
+  const sum=low+mid+high||1;
+  const ratios={
+    low:low/sum,
+    mid:mid/sum,
+    high:high/sum
+  };
+
+  const sorted=Object.entries(ratios).sort((a,b)=>b[1]-a[1]);
+  const first=sorted[0];
+  const second=sorted[1];
+  const dominance=first[1]-second[1];
+
+  let label='equilibrado';
+  if(dominance>=CFG.spectralDominanceThreshold){
+    if(first[0]==='low') label='predominância grave';
+    else if(first[0]==='mid') label='predominância média';
+    else label='predominância aguda';
+  }else{
+    const pair=new Set([first[0],second[0]]);
+    if(pair.has('low')&&pair.has('mid')) label='grave + médio';
+    else if(pair.has('mid')&&pair.has('high')) label='médio + agudo';
+    else if(pair.has('low')&&pair.has('high')) label='grave + agudo';
+  }
+
+  // Mede consistência da assinatura espectral entre eventos.
+  const vectors=samples.map(s=>[s.lowRatio,s.midRatio,s.highRatio]);
+  const means=[0,1,2].map(k=>mean(vectors.map(v=>v[k])));
+  const variances=[0,1,2].map(k=>stdev(vectors.map(v=>v[k])));
+  const dispersion=mean(variances);
+  const consistency=clamp(1-dispersion/.28,0,1);
+
+  return {
+    low:ratios.low,
+    mid:ratios.mid,
+    high:ratios.high,
+    label,
+    confidence:consistency,
+    samples:samples.length
+  };
+}
+
+function renderSpectralProfile(prefix,profile){
+  const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+
+  const lowBar=$(`${prefix}LowBar`);
+  const midBar=$(`${prefix}MidBar`);
+  const highBar=$(`${prefix}HighBar`);
+
+  const lowPct=$(`${prefix}LowPct`);
+  const midPct=$(`${prefix}MidPct`);
+  const highPct=$(`${prefix}HighPct`);
+  const label=$(`${prefix}SpectralLabel`);
+
+  if(!profile){
+    if(label) label.textContent='—';
+    return;
+  }
+
+  const values={
+    low:Math.round((profile.low||0)*100),
+    mid:Math.round((profile.mid||0)*100),
+    high:Math.round((profile.high||0)*100)
+  };
+
+  if(lowBar) lowBar.style.width=`${values.low}%`;
+  if(midBar) midBar.style.width=`${values.mid}%`;
+  if(highBar) highBar.style.width=`${values.high}%`;
+
+  if(lowPct) lowPct.textContent=`${values.low}%`;
+  if(midPct) midPct.textContent=`${values.mid}%`;
+  if(highPct) highPct.textContent=`${values.high}%`;
+
+  if(label){
+    label.textContent=profile.label||'—';
+    label.title=`Consistência espectral: ${fmtPct(profile.confidence||0)} · amostras: ${profile.samples||0}`;
+  }
+}
+
 function stabilityFromBeats(beats){
   if(beats.length<4) return 0;
   const ints=[];
@@ -758,6 +895,16 @@ async function analyze(){
     initial.interval
   );
 
+  const primarySpectral=characterizeRhythmLayer(
+    features,
+    regularized.beats
+  );
+
+  const secondarySpectral=characterizeRhythmLayer(
+    features,
+    secondary.events||[]
+  );
+
   const localBpms=[];
   for(let i=1;i<regularized.beats.length;i++){
     const dt=regularized.beats[i]-regularized.beats[i-1];
@@ -783,7 +930,9 @@ async function analyze(){
     bpmVariation:stdev(localBpms),
     onset:features.onset,
     hopSec:features.hopSec,
-    secondaryLayer:secondary
+    secondaryLayer:secondary,
+    primarySpectral,
+    secondarySpectral
   };
 
   setProgress(100,'Grade rítmica corrigida antes da reprodução.');
@@ -811,6 +960,12 @@ function renderAnalysis(){
   $('secondaryRelation').textContent=sec?.relation||'—';
   $('secondaryConfidence').textContent=sec?.events?.length?fmtPct(sec.confidence):'não confirmada';
   $('secondaryEvents').textContent=String(sec?.events?.length||0);
+
+  renderSpectralProfile('primary',a.primarySpectral);
+  renderSpectralProfile(
+    'secondary',
+    sec?.events?.length ? a.secondarySpectral : null
+  );
 
   const badge=$('syncLock');
   badge.textContent=a.alignment.confidence>=.72?'PRONTA':'REVISAR';

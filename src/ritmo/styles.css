@@ -91,3 +91,17 @@ h2{margin:0 0 16px}.muted{color:var(--muted)}
 .secondary-summary{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;color:var(--muted);font-size:.88rem}
 .secondary-summary strong{color:var(--text)}
 .transport label{display:inline-flex;align-items:center;gap:6px}
+
+.spectral-card{margin-top:14px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--card2)}
+.spectral-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.spectral-label{font-size:.75rem;font-weight:800;letter-spacing:.04em;padding:5px 8px;border-radius:999px;background:var(--card);border:1px solid var(--border);color:var(--muted)}
+.spectral-bars{display:grid;gap:9px}
+.spectral-bars>div{display:grid;grid-template-columns:58px 1fr 42px;align-items:center;gap:9px;font-size:.78rem;color:var(--muted)}
+.spectral-bars strong{text-align:right;color:var(--text);font-size:.78rem}
+.bar{height:8px;background:var(--card);border-radius:999px;overflow:hidden;border:1px solid var(--border)}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .25s ease}
+.secondary-spectral{margin-top:12px}
+@media(max-width:520px){
+  .spectral-head{align-items:flex-start;flex-direction:column}
+  .spectral-bars>div{grid-template-columns:52px 1fr 38px}
+}

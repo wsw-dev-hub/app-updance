@@ -76,6 +76,18 @@
         <div class="count-caption">Padrão principal</div>
         <div id="countGrid" class="count-grid"></div>
 
+        <div class="spectral-card">
+          <div class="spectral-head">
+            <strong>Características espectrais — padrão principal</strong>
+            <span id="primarySpectralLabel" class="spectral-label">—</span>
+          </div>
+          <div class="spectral-bars">
+            <div><span>Graves</span><div class="bar"><i id="primaryLowBar"></i></div><strong id="primaryLowPct">—</strong></div>
+            <div><span>Médios</span><div class="bar"><i id="primaryMidBar"></i></div><strong id="primaryMidPct">—</strong></div>
+            <div><span>Agudos</span><div class="bar"><i id="primaryHighBar"></i></div><strong id="primaryHighPct">—</strong></div>
+          </div>
+        </div>
+
         <div id="secondaryLayerWrap" class="secondary-layer-wrap">
           <div class="count-caption">Padrão secundário temporal</div>
           <div id="secondaryGrid" class="count-grid secondary-grid"></div>
@@ -83,6 +95,18 @@
             <span>Relação <strong id="secondaryRelation">—</strong></span>
             <span>Confiança <strong id="secondaryConfidence">—</strong></span>
             <span>Eventos <strong id="secondaryEvents">0</strong></span>
+          </div>
+
+          <div class="spectral-card secondary-spectral">
+            <div class="spectral-head">
+              <strong>Características espectrais — padrão secundário</strong>
+              <span id="secondarySpectralLabel" class="spectral-label">—</span>
+            </div>
+            <div class="spectral-bars">
+              <div><span>Graves</span><div class="bar"><i id="secondaryLowBar"></i></div><strong id="secondaryLowPct">—</strong></div>
+              <div><span>Médios</span><div class="bar"><i id="secondaryMidBar"></i></div><strong id="secondaryMidPct">—</strong></div>
+              <div><span>Agudos</span><div class="bar"><i id="secondaryHighBar"></i></div><strong id="secondaryHighPct">—</strong></div>
+            </div>
           </div>
         </div>
 
@@ -138,10 +162,14 @@
           <strong>Subdivisão</strong>
           <p>O ponto intermediário entre dois pulsos, mostrado como “e”.</p>
         </article>
+        <article>
+          <strong>Característica espectral</strong>
+          <p>Indica se cada padrão aparece com maior presença relativa em graves, médios ou agudos, sem identificar instrumentos.</p>
+        </article>
       </div>
     </section>
   </main>
 
-  <script src="/js/app.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>
