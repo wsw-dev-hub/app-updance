@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "description": "Catálogo de referências rítmicas reconhecidas automaticamente a partir dos arquivos de áudio selecionados pelo usuário. O servidor Node grava aqui quando disponível; o navegador usa IndexedDB como fallback.",
+  "tracks": []
+}
