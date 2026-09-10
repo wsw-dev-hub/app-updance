@@ -1,0 +1,389 @@
+/* ==========================================================
+   PERFORMANCE ANALYZER — NOVA LINGUAGEM DE FORMAS
+   Escopo exclusivo: corpo da página ABAIXO do hero.
+   Header e hero NÃO são alterados.
+   Mantém tokens e cromática oficiais da UP Dance.
+========================================================== */
+
+.performance-shapes{
+    --pf-cut: 18px;
+    --pf-cut-sm: 11px;
+    --pf-rail: 4px;
+    --pf-surface: rgba(2,2,26,.70);
+    --pf-surface-soft: rgba(17,2,115,.16);
+    --pf-border: var(--udx-border);
+    --pf-grad: var(--udx-grad-apps);
+}
+
+/* ==========================================================
+   1. CARDS PRINCIPAIS
+   Deixam de ser retângulos arredondados genéricos e passam a
+   usar canto diagonal + canto oposto amplo.
+========================================================== */
+
+.performance-shapes .container.my-5 .pf-shape-card{
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--pf-border);
+    border-radius: 0 22px 0 22px;
+    background:
+        linear-gradient(145deg, rgba(111,66,193,.09), transparent 46%),
+        var(--pf-surface);
+    box-shadow: var(--udx-shadow-card);
+}
+
+.performance-shapes .container.my-5 .pf-shape-card::before{
+    content:"";
+    position:absolute;
+    left:0;
+    top:0;
+    width:72px;
+    height:4px;
+    background:var(--pf-grad);
+    box-shadow:0 0 16px rgba(102,16,242,.45);
+}
+
+.performance-shapes .container.my-5 .pf-shape-card::after{
+    content:"";
+    position:absolute;
+    right:-18px;
+    bottom:-18px;
+    width:54px;
+    height:54px;
+    border:1px solid rgba(111,66,193,.20);
+    transform:rotate(45deg);
+    pointer-events:none;
+}
+
+.performance-shapes .container.my-5 .pf-shape-card--controls{
+    border-radius:22px 0 22px 0;
+}
+
+.performance-shapes .container.my-5 .pf-shape-card--controls::before{
+    left:auto;
+    right:0;
+    background:linear-gradient(90deg,var(--udx-primary-hot),var(--udx-primary-orange));
+}
+
+/* ==========================================================
+   2. INPUTS / SELECTS
+   Formas chanfradas, mantendo interação nativa.
+========================================================== */
+
+.performance-shapes .container.my-5 .pf-file-input,
+.performance-shapes .container.my-5 .pf-select{
+    min-height:46px;
+    border-radius:0 12px 0 12px;
+    border:1px solid rgba(223,224,242,.18);
+    background-color:rgba(17,2,115,.16);
+    color:var(--udx-text);
+    box-shadow:inset 3px 0 0 rgba(250,51,161,.55);
+}
+
+.performance-shapes .container.my-5 .pf-file-input:focus,
+.performance-shapes .container.my-5 .pf-select:focus{
+    border-color:var(--udx-primary-hot);
+    box-shadow:
+        inset 3px 0 0 var(--udx-primary-hot),
+        0 0 0 3px rgba(250,51,161,.08);
+}
+
+/* ==========================================================
+   3. BOTÕES
+   Botões funcionais permanecem iguais em id e comportamento,
+   mas recebem formato assimétrico.
+========================================================== */
+
+.performance-shapes .container.my-5 .btn-udx-primary,
+.performance-shapes .container.my-5 .btn-udx-warning,
+.performance-shapes .container.my-5 .btn-udx-success,
+.performance-shapes .container.my-5 .btn-udx-info,
+.performance-shapes .container.my-5 .btn-udx-modal{
+    border-radius:0 12px 0 12px;
+    clip-path:polygon(
+        10px 0,
+        100% 0,
+        100% calc(100% - 10px),
+        calc(100% - 10px) 100%,
+        0 100%,
+        0 10px
+    );
+}
+
+.performance-shapes .container.my-5 .btn-udx-primary:hover,
+.performance-shapes .container.my-5 .btn-udx-warning:hover,
+.performance-shapes .container.my-5 .btn-udx-success:hover,
+.performance-shapes .container.my-5 .btn-udx-info:hover,
+.performance-shapes .container.my-5 .btn-udx-modal:hover{
+    transform:translateY(-1px);
+}
+
+/* ==========================================================
+   4. PROGRESSO
+   Trilho deixa de ser cápsula e assume geometria segmentada.
+========================================================== */
+
+.performance-shapes .container.my-5 .pf-progress{
+    height:10px;
+    overflow:hidden;
+    border-radius:0;
+    clip-path:polygon(
+        7px 0,
+        100% 0,
+        calc(100% - 7px) 100%,
+        0 100%
+    );
+    background:
+        repeating-linear-gradient(
+            90deg,
+            rgba(223,224,242,.08) 0 18px,
+            rgba(223,224,242,.03) 18px 20px
+        );
+}
+
+.performance-shapes .container.my-5 .pf-progress .progress-bar{
+    background:var(--pf-grad);
+}
+
+/* ==========================================================
+   5. MOLDURA DO VÍDEO
+   Área principal visual passa a ter recorte angular inspirado
+   em tela técnica, mantendo vídeo/canvas intactos.
+========================================================== */
+
+.performance-shapes .container.my-5 .pf-video-frame{
+    position:relative;
+    overflow:hidden;
+    border:1px solid rgba(111,66,193,.30);
+    border-radius:0;
+    clip-path:polygon(
+        18px 0,
+        calc(100% - 18px) 0,
+        100% 18px,
+        100% calc(100% - 18px),
+        calc(100% - 18px) 100%,
+        18px 100%,
+        0 calc(100% - 18px),
+        0 18px
+    );
+    background:#000;
+    box-shadow:
+        0 18px 46px rgba(0,0,0,.34),
+        0 0 0 1px rgba(111,66,193,.14);
+}
+
+.performance-shapes .container.my-5 .pf-video-frame::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    z-index:5;
+    background:
+        linear-gradient(90deg,var(--udx-primary-hot),transparent 14%) top left/42% 2px no-repeat,
+        linear-gradient(180deg,var(--udx-spark-blue),transparent 16%) top right/2px 42% no-repeat,
+        linear-gradient(270deg,var(--udx-primary-hot),transparent 14%) bottom right/42% 2px no-repeat,
+        linear-gradient(0deg,var(--udx-spark-blue),transparent 16%) bottom left/2px 42% no-repeat;
+}
+
+/* ==========================================================
+   6. TIMELINE
+   Trilha técnica mais linear, com extremidades recortadas.
+========================================================== */
+
+.performance-shapes .container.my-5 .timeline-container .timeline{
+    height:10px;
+    border-radius:0;
+    clip-path:polygon(
+        8px 0,
+        100% 0,
+        calc(100% - 8px) 100%,
+        0 100%
+    );
+}
+
+/* ==========================================================
+   7. CHART SECTIONS
+   Cada bloco analítico recebe placa facetada, não "card".
+========================================================== */
+
+.performance-shapes .container.my-5 .pf-chart{
+    position:relative;
+    overflow:hidden;
+    border:1px solid var(--pf-border);
+    border-radius:0 24px 0 24px;
+    background:
+        radial-gradient(circle at 100% 0,rgba(111,66,193,.12),transparent 34%),
+        rgba(2,2,26,.68);
+    box-shadow:var(--udx-shadow-card);
+}
+
+.performance-shapes .container.my-5 .pf-chart::before{
+    content:"";
+    position:absolute;
+    left:0;
+    top:0;
+    bottom:0;
+    width:4px;
+    background:var(--pf-grad);
+    box-shadow:0 0 18px rgba(102,16,242,.42);
+}
+
+.performance-shapes .container.my-5 .pf-chart::after{
+    content:"";
+    position:absolute;
+    right:0;
+    top:0;
+    width:68px;
+    height:68px;
+    border-top:1px solid rgba(250,51,161,.26);
+    border-right:1px solid rgba(250,51,161,.26);
+    clip-path:polygon(35% 0,100% 0,100% 65%);
+    pointer-events:none;
+}
+
+.performance-shapes .container.my-5 .pf-chart--effort{
+    border-radius:24px 0 24px 0;
+}
+
+.performance-shapes .container.my-5 .pf-chart--fundamentals{
+    border-radius:0 30px 0 30px;
+}
+
+.performance-shapes .container.my-5 .pf-chart--results{
+    border-radius:18px 0 18px 0;
+}
+
+/* Títulos assumem barra/placa ao invés de simples linha */
+.performance-shapes .container.my-5 .pf-chart > h3{
+    display:inline-flex;
+    align-items:center;
+    min-height:38px;
+    margin-left:-22px;
+    padding:8px 18px 8px 28px;
+    border-radius:0 999px 999px 0;
+    background:linear-gradient(90deg,rgba(191,4,73,.18),rgba(111,66,193,.10));
+    border-right:1px solid rgba(111,66,193,.26);
+}
+
+/* ==========================================================
+   8. CANVAS DOS GRÁFICOS
+   Moldura interna facetada.
+========================================================== */
+
+.performance-shapes .container.my-5 .pf-chart .chart-canvas-wrap{
+    position:relative;
+    overflow:hidden;
+    padding:10px;
+    border:1px solid rgba(223,224,242,.08);
+    border-radius:16px 0 16px 0;
+    background:rgba(2,2,26,.34);
+}
+
+/* ==========================================================
+   9. SWITCHES DE FEEDBACK
+   Pílulas viram abas chanfradas.
+========================================================== */
+
+.performance-shapes .container.my-5 .udx-mode-switch{
+    gap:5px;
+    padding:4px;
+    border-radius:0 12px 0 12px;
+    background:rgba(17,2,115,.16);
+}
+
+.performance-shapes .container.my-5 .udx-mode-switch__btn{
+    border-radius:0 8px 0 8px;
+}
+
+.performance-shapes .container.my-5 .udx-mode-switch__btn.is-active{
+    clip-path:polygon(
+        7px 0,
+        100% 0,
+        100% calc(100% - 7px),
+        calc(100% - 7px) 100%,
+        0 100%,
+        0 7px
+    );
+}
+
+/* ==========================================================
+   10. PAINÉIS TEXTUAIS / OUTPUT
+========================================================== */
+
+.performance-shapes .container.my-5 pre{
+    border:1px solid rgba(223,224,242,.10);
+    border-radius:0 14px 0 14px;
+    background:
+        linear-gradient(135deg,rgba(111,66,193,.08),transparent 45%),
+        rgba(2,2,26,.50);
+}
+
+.performance-shapes .container.my-5 .pf-output{
+    border-left:4px solid var(--udx-primary-hot);
+}
+
+/* ==========================================================
+   11. LIGHT MODE
+========================================================== */
+
+[data-bs-theme="light"] .performance-shapes .container.my-5 .pf-shape-card,
+[data-bs-theme="light"] .performance-shapes .container.my-5 .pf-chart{
+    background:
+        linear-gradient(145deg,rgba(111,66,193,.045),transparent 46%),
+        rgba(255,255,255,.82);
+}
+
+[data-bs-theme="light"] .performance-shapes .container.my-5 .pf-chart .chart-canvas-wrap,
+[data-bs-theme="light"] .performance-shapes .container.my-5 pre{
+    background:rgba(87,8,166,.035);
+}
+
+/* ==========================================================
+   12. RESPONSIVIDADE
+========================================================== */
+
+@media(max-width:767.98px){
+    .performance-shapes{
+        --pf-cut:12px;
+    }
+
+    .performance-shapes .container.my-5 .pf-shape-card,
+    .performance-shapes .container.my-5 .pf-chart{
+        border-radius:0 16px 0 16px;
+    }
+
+    .performance-shapes .container.my-5 .pf-shape-card--controls,
+    .performance-shapes .container.my-5 .pf-chart--effort{
+        border-radius:16px 0 16px 0;
+    }
+
+    .performance-shapes .container.my-5 .pf-video-frame{
+        clip-path:polygon(
+            12px 0,
+            calc(100% - 12px) 0,
+            100% 12px,
+            100% calc(100% - 12px),
+            calc(100% - 12px) 100%,
+            12px 100%,
+            0 calc(100% - 12px),
+            0 12px
+        );
+    }
+
+    .performance-shapes .container.my-5 .pf-chart > h3{
+        margin-left:-10px;
+        padding-left:16px;
+        border-radius:0 12px 12px 0;
+    }
+}
+
+@media(max-width:480px){
+    .performance-shapes .container.my-5 .btn-udx-primary,
+    .performance-shapes .container.my-5 .btn-udx-warning,
+    .performance-shapes .container.my-5 .btn-udx-success,
+    .performance-shapes .container.my-5 .btn-udx-info,
+    .performance-shapes .container.my-5 .btn-udx-modal{
+        clip-path:none;
+        border-radius:0 10px 0 10px;
+    }
+}
