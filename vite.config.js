@@ -110,6 +110,7 @@ export default defineConfig(({ command }) => ({
 
         'apps/apps': resolve(__dirname, 'src/performer-analyzer/index.html'),
         'apps/percepcao': resolve(__dirname, 'src/percepcao/index.html'),
+        'apps/ritmo': resolve(__dirname, 'src/ritmo/index.html'),
         /*'posts/post-2': resolve(__dirname, 'src/posts/post-2.html'),
         'estagio/talentos': resolve(__dirname, 'public/membros/estagio/arvore-de-talentos/index.html'),
         
