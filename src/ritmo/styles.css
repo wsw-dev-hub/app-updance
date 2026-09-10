@@ -81,3 +81,6 @@ h2{margin:0 0 16px}.muted{color:var(--muted)}
   .transport button{min-height:46px}
   .tap{min-height:90px}
 }
+
+.sync-badge.ready{color:var(--ok);border-color:rgba(72,213,151,.45)}
+.sync-badge.warn{color:var(--warn);border-color:rgba(255,189,89,.5)}
