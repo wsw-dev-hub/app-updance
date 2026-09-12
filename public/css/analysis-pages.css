@@ -1,0 +1,106 @@
+/* ==========================================================
+   UDX — ANÁLISES INDEPENDENTES
+   Performer · Fundamentos · Explosion
+========================================================== */
+.analysis-page{
+  --analysis-accent:var(--udx-primary-hot,#FA33A1);
+  --analysis-accent-soft:rgba(250,51,161,.12);
+  --analysis-accent-2:var(--udx-spark-blue,#6f42c1);
+}
+.performer-page{--analysis-accent:#FA33A1;--analysis-accent-soft:rgba(250,51,161,.12);--analysis-accent-2:#6f42c1}
+.fundamentos-page{--analysis-accent:#66FFFF;--analysis-accent-soft:rgba(102,255,255,.10);--analysis-accent-2:#430ABF}
+.explosion-page{--analysis-accent:#F27405;--analysis-accent-soft:rgba(242,116,5,.11);--analysis-accent-2:#d60126}
+
+.analysis-main{max-width:1280px;padding-top:54px;padding-bottom:82px}
+.analysis-intro-grid{
+  display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);
+  gap:18px;margin-bottom:20px;align-items:stretch
+}
+.analysis-intro-grid>.udx-card{height:100%}
+.analysis-preview{margin:0 0 26px}
+.analysis-preview::before,.analysis-feedback-card::before{
+  content:"";position:absolute;inset:0 0 auto;height:3px;
+  background:linear-gradient(90deg,var(--analysis-accent),var(--analysis-accent-2))
+}
+.analysis-preview,.analysis-feedback-card{position:relative;overflow:hidden}
+.analysis-result{margin-top:28px}
+.analysis-result-grid{
+  display:grid;grid-template-columns:minmax(0,1.08fr) minmax(340px,.92fr);
+  gap:18px;align-items:stretch
+}
+.analysis-chart-card,.analysis-feedback-card{min-width:0;margin-top:0!important}
+.analysis-chart-wrap{height:390px}
+.analysis-feedback-card .card-body{height:100%;display:flex;flex-direction:column}
+.analysis-feedback-card h4{margin:.25rem 0 .4rem;font-size:1.04rem}
+.analysis-mode-switch{width:100%;display:flex;flex-wrap:wrap}
+.analysis-mode-switch .udx-mode-switch__btn{flex:1 1 150px;min-height:42px}
+.analysis-feedback-card pre{
+  flex:1 1 auto;min-height:150px;max-height:260px;
+  border:1px solid rgba(223,224,242,.10);
+  background:linear-gradient(135deg,var(--analysis-accent-soft),transparent 52%),rgba(2,2,26,.46)
+}
+.analysis-engine-sinks{
+  position:absolute!important;left:-10000px!important;top:-10000px!important;
+  width:2px!important;height:2px!important;overflow:hidden!important;
+  opacity:0!important;pointer-events:none!important
+}
+.analysis-engine-sinks canvas{width:1px!important;height:1px!important}
+.analysis-engine-sinks button{display:none!important}
+
+.analysis-page .performance-card-icon,
+.analysis-page .performance-status-pill{
+  border-color:color-mix(in srgb,var(--analysis-accent) 30%,transparent);
+}
+.analysis-page .performance-card-icon{color:var(--analysis-accent);background:var(--analysis-accent-soft)}
+.analysis-page .performance-progress .progress-bar{
+  background:linear-gradient(90deg,var(--analysis-accent),var(--analysis-accent-2))
+}
+
+/* layouts próprios */
+.performer-page .analysis-result-grid{grid-template-columns:minmax(0,.9fr) minmax(360px,1.1fr)}
+.fundamentos-page .analysis-chart-wrap{height:430px}
+.explosion-page .analysis-chart-wrap{height:430px}
+
+/* Desktop amplo */
+@media(min-width:1440px){
+  .analysis-main{max-width:1320px}
+  .analysis-result-grid{gap:22px}
+  .analysis-chart-wrap{height:430px}
+}
+
+/* Notebook */
+@media(max-width:1199.98px){
+  .analysis-main{max-width:1140px}
+  .analysis-result-grid{grid-template-columns:minmax(0,1fr) minmax(320px,.9fr)}
+}
+
+/* Tablet */
+@media(max-width:991.98px){
+  .analysis-main{max-width:960px;padding-top:44px}
+  .analysis-intro-grid{grid-template-columns:1fr 1fr}
+  .analysis-result-grid,.performer-page .analysis-result-grid{grid-template-columns:1fr}
+  .analysis-chart-wrap,.fundamentos-page .analysis-chart-wrap,.explosion-page .analysis-chart-wrap{height:380px}
+}
+@media(max-width:767.98px){
+  .analysis-main{max-width:720px;padding-top:34px}
+  .analysis-intro-grid{grid-template-columns:1fr}
+  .analysis-mode-switch .udx-mode-switch__btn{flex:1 1 100%}
+}
+@media(max-width:575.98px){
+  .analysis-main{max-width:none;padding:28px 10px 58px}
+  .analysis-main .card-body{padding:15px 13px}
+  .analysis-chart-wrap,.fundamentos-page .analysis-chart-wrap,.explosion-page .analysis-chart-wrap{height:330px}
+  .analysis-feedback-card pre{max-height:320px}
+}
+@media(max-width:390px){
+  .analysis-main{padding-inline:8px}
+  .analysis-chart-wrap,.fundamentos-page .analysis-chart-wrap,.explosion-page .analysis-chart-wrap{height:300px}
+}
+@media(pointer:coarse){
+  .analysis-page button,.analysis-page .btn,.analysis-page input,.analysis-page select{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){
+  .analysis-page *,.analysis-page *::before,.analysis-page *::after{
+    transition:none!important;animation:none!important;scroll-behavior:auto!important
+  }
+}

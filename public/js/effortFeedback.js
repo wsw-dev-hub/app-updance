@@ -151,7 +151,8 @@ export const SUBTIPOS = Object.freeze({
 
 export const MODOS = Object.freeze({
   especialista: { id: 'especialista', nome: 'Especialista', descricao: 'Percentuais, faixas-alvo, lacunas e subtipos.' },
-  simplificado: { id: 'simplificado', nome: 'Simplificado', descricao: 'Leitura dissertativa, sem números.' }
+  simplificado: { id: 'simplificado', nome: 'Simplificado', descricao: 'Leitura dissertativa, sem números.' },
+  dicas:        { id: 'dicas',        nome: 'Dicas de Treino', descricao: 'Prioridades e exercícios práticos derivados da mesma leitura.' }
 });
 export const MODO_PADRAO = 'especialista';
 export function normalizarModo(m) {
@@ -681,19 +682,77 @@ function blocosSimplificado(L) {
   return B;
 }
 
+// ── MODO DICAS DE TREINO ────────────────────────────────────────────────────
+// Não cria uma segunda fonte de verdade: usa exclusivamente L.dimensoes,
+// já calculado por ler() a partir de buildOverlapSeries(data).
+function blocosDicas(L) {
+  const B = [];
+  const fracas = L.dimensoes
+    .filter(d => d.acao !== 'manter')
+    .sort((a, b) => b.lacunaPp - a.lacunaPp);
+  const manter = L.dimensoes.filter(d => d.acao === 'manter');
+
+  B.push({
+    id: 'treino_foco',
+    titulo: 'FOCO DO PRÓXIMO TREINO',
+    itens: fracas.length
+      ? fracas.slice(0, 3).map((d, i) => {
+          const verbo = d.acao === 'aumentar' ? 'desenvolver' : 'equilibrar';
+          return it(`${i + 1}.`, `${capital(verbo)} ${LEIGO[d.dimensao]} — prioridade ${d.dimensao.toLowerCase()}.`);
+        })
+      : [it('✓', 'As dimensões principais estão dentro do alvo. Use o treino para acabamento, precisão e intenção.', 'ok')]
+  });
+
+  if (fracas.length) {
+    B.push({
+      id: 'treino_exercicios',
+      titulo: 'EXERCÍCIOS DIRECIONADOS',
+      itens: fracas.slice(0, 3).map((d, i) => {
+        const acao = ACAO_LEIGA[d.dimensao]?.[d.acao] ?? 'explorar variações desta qualidade';
+        return it(`${i + 1}.`, `${EXERCICIO[d.dimensao]}. Depois, ${acao}.`);
+      })
+    });
+
+    B.push({
+      id: 'treino_progressao',
+      titulo: 'COMO PROGREDIR',
+      itens: [
+        par('Trabalhe uma prioridade por vez em blocos curtos de 8 a 12 minutos. Grave uma repetição antes e outra depois do bloco para comparar a qualidade do gesto.'),
+        par('Quando a prioridade deixar de ser a maior lacuna, avance para a dimensão seguinte em vez de aumentar indefinidamente o volume do mesmo exercício.')
+      ]
+    });
+  }
+
+  if (manter.length) {
+    B.push({
+      id: 'treino_manter',
+      titulo: 'O QUE PRESERVAR',
+      itens: [par(`Mantenha presentes ${enume(manter.map(d => LEIGO[d.dimensao]))}; essas qualidades já estão próximas do objetivo escolhido.`)]
+    });
+  }
+  return B;
+}
+
 function rodapeDe(L, modo) {
   if (!L.ok) return modo === 'simplificado'
     ? '— leitura automática do movimento · não substitui avaliação artística.'
-    : '— nenhuma base de sobreposição disponível · nenhum valor foi estimado.';
-  return modo === 'simplificado'
-    ? '— leitura automática do movimento · não substitui avaliação artística.'
-    : `— ${L.serie.camada.rotulo} · feedback automático (não substitui avaliação artística).`;
+    : modo === 'dicas'
+      ? '— plano de treino indisponível sem uma leitura válida do movimento.'
+      : '— nenhuma base de sobreposição disponível · nenhum valor foi estimado.';
+  if (modo === 'simplificado')
+    return '— leitura automática do movimento · não substitui avaliação artística.';
+  if (modo === 'dicas')
+    return '— dicas derivadas da mesma análise; ajuste volume e intensidade ao seu nível técnico.';
+  return `— ${L.serie.camada.rotulo} · feedback automático (não substitui avaliação artística).`;
 }
 function resumoDe(L, modo) {
   if (!L.ok) return modo === 'simplificado'
     ? 'Ainda não foi possível ler esta coreografia. Envie um trecho mais longo, com o corpo inteiro visível.'
     : `Análise indisponível: ${L.motivo}. Nenhum percentual foi estimado a partir da distribuição de esforço.`;
   const fr = L.dimensoes.filter(d => d.acao !== 'manter').sort((a, b) => b.lacunaPp - a.lacunaPp);
+  if (modo === 'dicas') return fr.length
+    ? `Treino recomendado: priorize ${LEIGO[fr[0].dimensao]}. Próximo exercício: ${EXERCICIO[fr[0].dimensao]}.`
+    : 'Treino recomendado: mantenha as qualidades atuais e trabalhe acabamento, precisão e intenção.';
   if (modo === 'simplificado') return [
     `Objetivo: ${L.objetivo.nome}.`,
     L.aderencia.classe === 'alinhado' ? 'A coreografia já reflete bem essa intenção.'
@@ -717,7 +776,9 @@ export function compor(leitura, modo = MODO_PADRAO) {
   if (!leitura.ok && leitura.causa === 'objetivo')
     return { modo: m, blocos: [], rodape: '', resumo: `Feedback indisponível: ${leitura.motivo}.` };
   const blocos = !leitura.ok ? blocosIndisponivel(leitura, m)
-    : (m === 'simplificado' ? blocosSimplificado(leitura) : blocosEspecialista(leitura));
+    : (m === 'dicas' ? blocosDicas(leitura)
+      : m === 'simplificado' ? blocosSimplificado(leitura)
+      : blocosEspecialista(leitura));
   return { modo: m, blocos, rodape: rodapeDe(leitura, m), resumo: resumoDe(leitura, m) };
 }
 
