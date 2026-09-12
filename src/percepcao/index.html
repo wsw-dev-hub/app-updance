@@ -425,11 +425,11 @@
 
 <main class="container perception-main my-5">
 
-<div class="perception-page-heading text-center">
+<header class="perception-page-heading text-center">
   <span class="perception-section-index">01 · Percepção</span>
   <h1 class="page-heading">Percepção &amp; Múltiplas Inteligências</h1>
   <p class="text-muted mb-0">18 perguntas curtas. Escolha a alternativa que <em>mais</em> se parece com você. Não há resposta certa &mdash; há você.</p>
-</div>
+</header>
 
 
 
@@ -644,7 +644,7 @@
 </footer>
 
 <!-- FAB radial (mesmo padrão do template) -->
-<div class="udx-fab" id="udxFab" data-pane="destaques" aria-hidden="true">
+<div class="udx-fab" id="udxFab" data-pane="destaques" aria-hidden="false">
     <nav class="udx-fab__radial" id="udxFabRadial" aria-label="Atalhos do blog">
         <button class="udx-fab__core" id="udxFabCore"
                 aria-label="Abrir menu de atalhos" aria-expanded="false" aria-controls="udxFabRadial">
@@ -743,6 +743,33 @@
         });
     });
     renderPane("destaques");
+
+    /* Visibilidade do FAB
+       O CSS global inicia o componente com opacity:0/visibility:hidden e
+       exigia .is-visible, mas esta página não adicionava a classe.
+       Além disso, mediaQuery.css oculta .udx-fab a partir de 992px.
+       Nesta página de app, o menu deve continuar disponível em desktop e mobile. */
+    function updateFabVisibility(){
+        var hero = document.querySelector('.apps-hero');
+        var shouldShow = true;
+
+        /* Durante a primeira parte do hero, evita competir visualmente com o CTA/topbar.
+           Assim que o usuário começa a sair do hero, o menu inferior aparece. */
+        if (hero) {
+            var heroRect = hero.getBoundingClientRect();
+            var threshold = Math.min(window.innerHeight * 0.72, 520);
+            shouldShow = heroRect.bottom <= threshold || window.scrollY > 120;
+        }
+
+        fab.classList.toggle('is-visible', shouldShow);
+        fab.setAttribute('aria-hidden', shouldShow ? 'false' : 'true');
+
+        if (!shouldShow) closeRadial();
+    }
+
+    updateFabVisibility();
+    window.addEventListener('scroll', updateFabVisibility, { passive: true });
+    window.addEventListener('resize', updateFabVisibility, { passive: true });
 }());
 
 /* ─────────────────────────────────────────────────────────────
@@ -757,25 +784,62 @@
     var userEmail      = document.getElementById('userEmail');
     var btnSair        = document.getElementById('sair');
 
-    fetch('/api/me', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
-        .then(function (r) { return r.ok ? r.json() : null; })
+    var BLOG_ORIGIN = 'https://blog.updance.workers.dev';
+
+    function loginUrl(){
+        return BLOG_ORIGIN + '/entrar/?next=' + encodeURIComponent(location.href);
+    }
+
+    function redirectToLogin(){
+        location.replace(loginUrl());
+    }
+
+    fetch('/api/me', {
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json' },
+        cache: 'no-store'
+    })
+        .then(function (r) {
+            if (r.status === 401 || r.status === 403) return null;
+            if (!r.ok) throw new Error('/api/me respondeu HTTP ' + r.status);
+            return r.json();
+        })
         .then(function (u) {
-            if (!u || !u.email) { location.href = '/entrar/'; return; }
-            var types = (Array.isArray(u.types) && u.types.length) ? u.types : [u.type || 'Free'];
+            if (!u || !u.email) {
+                redirectToLogin();
+                return;
+            }
+
+            var types = (Array.isArray(u.types) && u.types.length)
+                ? u.types
+                : [u.type || 'Free'];
+
             if (typeBadgeLabel) typeBadgeLabel.textContent = types.join(' · ');
             if (typeBadge)      typeBadge.hidden = false;
-            if (userEmail) userEmail.textContent = u.email;
-            if (userChip)  userChip.hidden = false;
+            if (userEmail)      userEmail.textContent = u.email;
+            if (userChip)       userChip.hidden = false;
         })
         .catch(function (err) {
             console.error('[udx-prisma-guard] falha em /api/me:', err);
+            /* Falha de rede/API não deve deixar uma página protegida utilizável
+               apenas porque o JavaScript não conseguiu confirmar a sessão. */
+            redirectToLogin();
         });
 
     if (btnSair) {
         btnSair.addEventListener('click', function () {
-            fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
-                .catch(function () {})
-                .finally(function () { location.href = '/'; });
+            btnSair.disabled = true;
+            fetch('/api/member/logout', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' }
+            })
+                .catch(function (err) {
+                    console.warn('[udx-prisma-logout] falha ao encerrar sessão:', err);
+                })
+                .finally(function () {
+                    location.replace(BLOG_ORIGIN + '/entrar/');
+                });
         });
     }
 }());

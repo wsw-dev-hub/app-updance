@@ -272,3 +272,46 @@
     align-self:flex-start;
   }
 }
+
+
+/* ==========================================================
+   CORREÇÃO FAB — DISPONÍVEL NOS APPS EM TODAS AS LARGURAS
+   ----------------------------------------------------------
+   O mediaQuery.css global contém:
+     @media (min-width:992px) { .udx-fab { display:none!important; } }
+   Isso fazia o menu desaparecer no desktop.
+   A página Percepção é um app e mantém o FAB também em desktop.
+========================================================== */
+.perception-page .udx-fab{
+  display:flex !important;
+}
+
+.perception-page .udx-fab.is-visible{
+  opacity:1;
+  visibility:visible;
+  transform:translateY(0);
+  pointer-events:auto;
+}
+
+@media(min-width:992px){
+  .perception-page .udx-fab{
+    bottom:24px;
+  }
+
+  .perception-page .udx-fab__radial{
+    width:64px;
+    height:64px;
+  }
+
+  .perception-page .udx-fab__core{
+    width:64px;
+    height:64px;
+  }
+}
+
+@media(max-width:575.98px){
+  .perception-page .udx-fab{
+    bottom:12px;
+    padding-inline:8px;
+  }
+}
