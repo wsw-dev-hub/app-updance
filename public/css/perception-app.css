@@ -1,852 +1,179 @@
 /* ==========================================================
-   PRISMA / PERCEPÇÃO — LAYOUT UDX · INTEGRIDADE + RADAR
-   ----------------------------------------------------------
-   Objetivos:
-   - preservar ordem DOM e fluxo natural;
-   - impedir deslocamentos inesperados entre etapas;
-   - manter largura/posição coerentes em todos os breakpoints;
-   - aproximar a experiência de Ritmo e Performance Analyzer;
-   - melhorar o quiz sem modificar sua lógica;
-   - integrar barras + radar como leituras complementares.
+   PRISMA / PERCEPÇÃO — UDX · 9 INTELIGÊNCIAS
 ========================================================== */
+.perception-page{--pc-surface:rgba(2,2,26,.74);--pc-grad:var(--seg-grad,var(--udx-grad-apps));overflow-x:hidden}
+.perception-main{width:100%;max-width:1280px;margin-inline:auto;padding-top:56px;padding-bottom:82px}
+.perception-page-heading{position:relative;display:block;clear:both;width:min(100%,760px);margin:0 auto 34px;text-align:center}
+.perception-section-index,.perception-eyebrow{display:inline-block;color:var(--udx-primary-hot);font-size:.68rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase}
+.perception-page-heading .page-heading{margin:.28rem 0 .42rem}
+.perception-page-heading p{width:min(100%,640px);margin-inline:auto;line-height:1.65}
 
-.perception-page{
-  --pc-surface:rgba(2,2,26,.74);
-  --pc-surface-soft:rgba(17,2,115,.13);
-  --pc-surface-lift:rgba(111,66,193,.075);
-  --pc-border:var(--udx-border);
-  --pc-grad:var(--seg-grad,var(--udx-grad-apps));
-  --pc-glow:var(--seg-glow,rgba(191,4,73,.32));
-  overflow-x:hidden;
+.perception-page .udx-card,.perception-page .prisma-result{
+  position:relative;min-width:0;border:1px solid var(--udx-border);border-radius:var(--udx-radius-lg);
+  background:radial-gradient(circle at 100% 0,rgba(111,66,193,.055),transparent 32%),var(--pc-surface);
+  box-shadow:var(--udx-shadow-card);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)
 }
+.perception-page .udx-card{overflow:hidden}
+.perception-page .udx-card::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--pc-grad);opacity:.9;pointer-events:none}
+.perception-page .udx-card .card-body{padding:22px}
 
-/* ==========================================================
-   1. FLUXO ESTRUTURAL
-   A ordem visual sempre segue a ordem do DOM:
-   heading → introdução → workspace → resultado interno → footer.
-========================================================== */
+.perception-intro-grid{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(280px,.82fr);gap:18px;align-items:stretch;margin-bottom:24px}
+.perception-intro-card{height:100%;min-width:0}
+.perception-card-title{display:flex;align-items:flex-start;gap:13px}
+.perception-card-icon{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:14px;color:var(--udx-primary-hot);background:rgba(191,4,73,.13);border:1px solid rgba(191,4,73,.24);font-size:1.28rem}
+.perception-card-title h2{margin:3px 0 0;font-size:1.05rem;line-height:1.38;font-weight:650}
+.perception-intro-card p{margin:15px 0 0;color:var(--udx-text-muted);font-size:.82rem;line-height:1.62}
+.perception-guide-list{display:grid;gap:8px;margin-top:10px}
+.perception-guide-list>div{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:center;min-height:44px;padding:8px 10px;border:1px solid rgba(223,224,242,.055);border-radius:9px;background:rgba(223,224,242,.025)}
+.perception-guide-list b{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--pc-grad);color:#fff;font-size:.67rem}
+.perception-guide-list span{color:var(--udx-text-muted);font-size:.75rem;line-height:1.45}
 
-.perception-main{
-  width:100%;
-  max-width:1280px;
-  margin-inline:auto;
-  padding-top:56px;
-  padding-bottom:82px;
-}
+.perception-workspace{display:grid;grid-template-columns:minmax(0,1fr) 310px;grid-template-areas:"main side";gap:20px;align-items:start}
+.perception-workspace__main{grid-area:main;min-width:0;display:grid;gap:20px}
+.perception-workspace__side{grid-area:side;min-width:0;position:sticky;top:88px;display:grid;gap:14px;align-self:start}
+.perception-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:17px}
+.perception-section-head h2,.perception-section-head h3{margin:3px 0 0;font-size:1.14rem;line-height:1.35;font-weight:650}
+.perception-status-pill{display:inline-flex;align-items:center;flex:0 0 auto;padding:5px 10px;border-radius:999px;border:1px solid rgba(111,66,193,.28);background:rgba(111,66,193,.12);color:#c8b9f3;font-size:.66rem;font-weight:700;white-space:nowrap}
+.perception-status-pill--result{background:rgba(191,4,73,.12);border-color:rgba(191,4,73,.24);color:#ff9dc9}
 
-.perception-page-heading{
-  width:min(100%,760px);
-  margin:0 auto 34px;
-  text-align:center;
-}
+/* Quiz */
+.perception-page .quiz-progress{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;margin:4px 0 22px;padding:11px 12px;border:1px solid rgba(223,224,242,.06);border-radius:11px;background:rgba(223,224,242,.025)}
+.perception-page .quiz-progress__track{width:100%;height:8px}
+.perception-page .quiz-progress__fill{position:relative;background:var(--pc-grad);box-shadow:0 0 16px rgba(102,16,242,.22);transition:width 520ms cubic-bezier(.22,.7,.24,1)}
+.perception-page .quiz-progress__fill::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);transform:translateX(-110%);animation:prismaProgressGlow 2.2s ease-in-out infinite}
+@keyframes prismaProgressGlow{55%,100%{transform:translateX(110%)}}
 
-.perception-section-index,
-.perception-eyebrow{
-  display:inline-block;
-  color:var(--udx-primary-hot);
-  font-size:.68rem;
-  font-weight:700;
-  letter-spacing:.13em;
-  text-transform:uppercase;
-}
-
-.perception-page-heading .page-heading{
-  margin:.28rem 0 .42rem;
-  letter-spacing:-.025em;
-}
-
-.perception-page-heading p{
-  width:min(100%,640px);
-  margin-inline:auto;
-  line-height:1.65;
-}
-
-/* Cards compartilham a linguagem dos demais apps */
-.perception-page .udx-card,
-.perception-page .prisma-result{
-  position:relative;
-  min-width:0;
-  border:1px solid var(--pc-border);
-  border-radius:var(--udx-radius-lg);
-  background:
-    radial-gradient(circle at 100% 0,rgba(111,66,193,.055),transparent 32%),
-    var(--pc-surface);
-  box-shadow:var(--udx-shadow-card);
-  backdrop-filter:blur(8px);
-  -webkit-backdrop-filter:blur(8px);
-}
-
-.perception-page .udx-card{
-  overflow:hidden;
-}
-
-.perception-page .udx-card::before{
-  content:"";
-  position:absolute;
-  inset:0 0 auto 0;
-  height:3px;
-  background:var(--pc-grad);
-  opacity:.9;
-  pointer-events:none;
-}
-
-.perception-page .udx-card .card-body{
-  padding:22px;
-}
-
-/* ==========================================================
-   2. INTRODUÇÃO
-========================================================== */
-
-.perception-intro-grid{
-  display:grid;
-  grid-template-columns:minmax(0,1.18fr) minmax(280px,.82fr);
-  gap:18px;
-  align-items:stretch;
-  margin-bottom:24px;
-}
-
-.perception-intro-card{
-  min-width:0;
-  height:100%;
-}
-
-.perception-card-title{
-  display:flex;
-  align-items:flex-start;
-  gap:13px;
-  min-width:0;
-}
-
-.perception-card-title>div{
-  min-width:0;
-}
-
-.perception-card-icon{
-  display:grid;
-  place-items:center;
-  flex:0 0 46px;
-  width:46px;
-  height:46px;
-  border-radius:14px;
-  color:var(--udx-primary-hot);
-  background:rgba(191,4,73,.13);
-  border:1px solid rgba(191,4,73,.24);
-  font-size:1.28rem;
-}
-
-.perception-card-title h2{
-  margin:3px 0 0;
-  font-size:1.05rem;
-  line-height:1.38;
-  font-weight:650;
-}
-
-.perception-intro-card p{
-  margin:15px 0 0;
-  color:var(--udx-text-muted);
-  font-size:.82rem;
-  line-height:1.62;
-}
-
-.perception-guide-list{
-  display:grid;
-  gap:8px;
-  margin-top:10px;
-}
-
-.perception-guide-list>div{
-  display:grid;
-  grid-template-columns:30px minmax(0,1fr);
-  gap:10px;
-  align-items:center;
-  min-height:44px;
-  padding:8px 10px;
-  border:1px solid rgba(223,224,242,.055);
-  border-radius:9px;
-  background:rgba(223,224,242,.025);
-}
-
-.perception-guide-list b{
-  display:grid;
-  place-items:center;
-  width:28px;
-  height:28px;
-  border-radius:50%;
-  background:var(--pc-grad);
-  color:#fff;
-  font-size:.67rem;
-}
-
-.perception-guide-list span{
-  min-width:0;
-  color:var(--udx-text-muted);
-  font-size:.75rem;
-  line-height:1.45;
-}
-
-/* ==========================================================
-   3. WORKSPACE
-   Grid areas evitam inversões acidentais por CSS.
-========================================================== */
-
-.perception-workspace{
-  display:grid;
-  grid-template-columns:minmax(0,1fr) 300px;
-  grid-template-areas:"main side";
-  gap:20px;
-  align-items:start;
-}
-
-.perception-workspace__main{
-  grid-area:main;
-  min-width:0;
-  display:grid;
-  grid-auto-flow:row;
-  gap:20px;
-}
-
-.perception-workspace__side{
-  grid-area:side;
-  min-width:0;
-  position:sticky;
-  top:88px;
-  display:grid;
-  grid-auto-flow:row;
-  gap:14px;
-  align-self:start;
-}
-
-.perception-section-head{
-  display:flex;
-  justify-content:space-between;
-  align-items:flex-start;
-  gap:14px;
-  margin-bottom:17px;
-}
-
-.perception-section-head>div{
-  min-width:0;
-}
-
-.perception-section-head h2,
-.perception-section-head h3{
-  margin:3px 0 0;
-  font-size:1.14rem;
-  line-height:1.35;
-  font-weight:650;
-}
-
-.perception-status-pill{
-  display:inline-flex;
-  align-items:center;
-  flex:0 0 auto;
-  padding:5px 10px;
-  border-radius:999px;
-  border:1px solid rgba(111,66,193,.28);
-  background:rgba(111,66,193,.12);
-  color:#c8b9f3;
-  font-size:.66rem;
-  font-weight:700;
-  white-space:nowrap;
-}
-
-.perception-status-pill--result{
-  background:rgba(191,4,73,.12);
-  border-color:rgba(191,4,73,.24);
-  color:#ff9dc9;
-}
-
-/* ==========================================================
-   4. QUIZ — melhor legibilidade + estabilidade
-========================================================== */
-
-.perception-quiz-shell{
-  min-width:0;
-}
-
-.perception-page .quiz-progress{
-  display:grid;
-  grid-template-columns:minmax(0,1fr) auto;
-  align-items:center;
-  gap:12px;
-  margin:4px 0 22px;
-  padding:11px 12px;
-  border:1px solid rgba(223,224,242,.06);
-  border-radius:11px;
-  background:rgba(223,224,242,.025);
-}
-
-.perception-page .quiz-progress__track{
-  width:100%;
-  height:8px;
-}
-
-.perception-page .quiz-progress__fill{
-  background:var(--pc-grad);
-  box-shadow:0 0 16px rgba(102,16,242,.22);
-}
-
-.perception-page .quiz-progress__label{
-  min-width:42px;
-  text-align:right;
-}
-
-.perception-page .quiz-stage{
-  position:relative;
-  width:100%;
-  min-width:0;
-  min-height:390px;
-}
-
-/* O card permanece no fluxo normal: sem absolute, sem sobreposição. */
+.perception-page .quiz-stage{position:relative;width:100%;min-width:0;min-height:440px}
 .perception-page .quiz-card{
-  position:relative;
-  width:100%;
-  min-width:0;
-  min-height:390px;
-  display:flex;
-  flex-direction:column;
-  padding:24px;
-  border-radius:14px;
-  border:1px solid rgba(223,224,242,.10);
-  background:
-    linear-gradient(145deg,rgba(111,66,193,.055),transparent 48%),
-    rgba(2,2,26,.48);
-  box-shadow:none;
+  position:relative;width:100%;min-width:0;min-height:440px;display:flex;flex-direction:column;padding:24px;
+  border-radius:14px;border:1px solid rgba(223,224,242,.10);
+  background:linear-gradient(145deg,rgba(111,66,193,.065),transparent 48%),rgba(2,2,26,.50);
+  box-shadow:none;opacity:0;filter:blur(3px);
+  transition:opacity 460ms ease,transform 460ms cubic-bezier(.22,.7,.24,1),filter 420ms ease
 }
+.perception-page .quiz-card.is-from-next{transform:translateX(24px) scale(.992)}
+.perception-page .quiz-card.is-from-back{transform:translateX(-24px) scale(.992)}
+.perception-page .quiz-card.is-visible{opacity:1;filter:none;transform:translateX(0) scale(1)}
+.perception-page .quiz-card.is-leaving{opacity:0;filter:blur(2px);transform:translateX(-22px) scale(.995);pointer-events:none}
+.perception-page .quiz-card.is-leaving.is-going-back{transform:translateX(22px) scale(.995)}
+.perception-page .quiz-card__number{align-self:flex-start;display:inline-flex;padding:5px 9px;margin-bottom:11px;border:1px solid rgba(191,4,73,.20);border-radius:999px;background:rgba(191,4,73,.08);font-size:.66rem}
+.perception-page .quiz-card__prompt{max-width:780px;font-size:clamp(1.05rem,2vw,1.25rem);line-height:1.48;margin:0 0 20px}
 
-.perception-page .quiz-card__number{
-  align-self:flex-start;
-  display:inline-flex;
-  padding:5px 9px;
-  margin-bottom:11px;
-  border:1px solid rgba(191,4,73,.20);
-  border-radius:999px;
-  background:rgba(191,4,73,.08);
-  font-size:.66rem;
-}
-
-.perception-page .quiz-card__prompt{
-  max-width:780px;
-  font-size:clamp(1.05rem,2vw,1.25rem);
-  line-height:1.48;
-  margin:0 0 20px;
-}
-
-.perception-page .quiz-opts{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:9px;
-  width:100%;
-}
-
+.perception-page .quiz-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;width:100%}
 .perception-page .quiz-opt{
-  min-width:0;
-  min-height:56px;
-  padding:11px 13px;
-  border-radius:11px;
-  background:rgba(223,224,242,.025);
-  border-color:rgba(223,224,242,.15);
-  display:grid;
-  grid-template-columns:26px 20px minmax(0,1fr);
-  align-items:center;
-  gap:9px;
+  min-width:0;min-height:58px;padding:11px 13px;border-radius:11px;background:rgba(223,224,242,.025);
+  border:1.5px solid rgba(223,224,242,.15);display:grid;grid-template-columns:26px 20px minmax(0,1fr);
+  align-items:center;gap:9px;opacity:0;transform:translateY(8px);
+  transition:border-color 220ms ease,background 220ms ease,transform 220ms ease,box-shadow 220ms ease
 }
-
-.perception-page .quiz-opt:hover{
-  transform:translateY(-1px);
-  border-color:var(--udx-primary-hot);
-  background:rgba(250,51,161,.055);
+.perception-page .quiz-card.is-visible .quiz-opt{animation:prismaOptionIn 380ms cubic-bezier(.22,.7,.24,1) forwards;animation-delay:calc(70ms + (var(--opt-index) * 28ms))}
+@keyframes prismaOptionIn{to{opacity:1;transform:translateY(0)}}
+@media(hover:hover) and (pointer:fine){
+  .perception-page .quiz-opt:hover{transform:translateY(-2px);border-color:var(--udx-primary-hot);background:rgba(250,51,161,.055);box-shadow:0 10px 24px rgba(191,4,73,.08)}
 }
+.perception-page .quiz-opt.is-selected{border-color:var(--udx-primary-hot);background:linear-gradient(135deg,rgba(191,4,73,.16),rgba(111,66,193,.11));box-shadow:0 9px 24px rgba(191,4,73,.12);animation:prismaSelected 320ms cubic-bezier(.2,.8,.2,1)}
+@keyframes prismaSelected{50%{transform:scale(1.012)}}
+.quiz-opt__key{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:rgba(111,66,193,.10);border:1px solid rgba(111,66,193,.20);color:#c8b9f3;font-size:.68rem;font-weight:700}
+.perception-page .quiz-opt.is-selected .quiz-opt__key{background:var(--pc-grad);border-color:transparent;color:#fff}
+.perception-page .quiz-opt__bullet{width:19px;height:19px;border-width:1.5px}
+.quiz-opt__text{min-width:0;overflow-wrap:anywhere}
+.perception-page .quiz-opts--color{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.perception-page .quiz-opt--color{display:flex;min-height:auto;padding:10px}
+.perception-page .quiz-opt--color .quiz-swatch{border-radius:10px}
+.perception-page .quiz-nav{margin-top:auto;padding-top:18px;border-top:1px solid rgba(223,224,242,.055)}
+.perception-page .quiz-nav__hint{max-width:52%;text-align:right;line-height:1.45}
 
-.perception-page .quiz-opt.is-selected{
-  border-color:var(--udx-primary-hot);
-  background:
-    linear-gradient(135deg,rgba(191,4,73,.14),rgba(111,66,193,.10));
-  box-shadow:0 8px 22px rgba(191,4,73,.09);
+/* Side */
+.perception-side-card .card-body{padding:18px}
+.perception-side-card h3{margin:5px 0 12px;font-size:.92rem;line-height:1.4}
+.perception-side-card p{margin:0;color:var(--udx-text-muted);font-size:.74rem;line-height:1.6}
+.perception-lens-list{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.perception-lens-list span{display:flex;align-items:center;min-width:0;gap:7px;padding:8px;border-radius:8px;background:rgba(223,224,242,.025);border:1px solid rgba(223,224,242,.045);color:var(--udx-text-muted);font-size:.70rem}
+.perception-lens-list i{flex:0 0 9px;width:9px;height:9px;border-radius:50%;background:var(--lens)}
+
+/* Results */
+.perception-result{width:100%;min-width:0;padding:24px}
+.perception-result .lead-muted{margin-bottom:20px}
+.perception-result-visuals{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:14px;align-items:stretch;margin-bottom:14px}
+.perception-result-chart,.perception-result-help{min-width:0;border:1px solid rgba(223,224,242,.07);border-radius:12px;background:rgba(223,224,242,.022)}
+.perception-result-chart{padding:14px}
+.perception-visual-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px}
+.perception-visual-head h4{margin:3px 0 0;font-size:.88rem;font-weight:650}
+.perception-visual-head>.mdi{color:var(--udx-primary-hot);font-size:1.25rem}
+.perception-result .result-chart-wrap,.perception-result .result-radar-wrap{position:relative;width:100%;margin:0;height:350px}
+.perception-result-help{padding:14px 16px;margin-bottom:18px}
+.perception-result-help__grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.perception-result-help__grid>div{padding:10px 11px;border-radius:9px;background:rgba(17,2,115,.07);border:1px solid rgba(223,224,242,.045)}
+.perception-result-help h4{margin:0 0 5px;font-size:.78rem}
+.perception-result-help p{margin:0;color:var(--udx-text-muted);font-size:.71rem;line-height:1.55}
+
+.perception-category-blocks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.perception-result .cat-block{min-width:0;margin:0;padding:15px;border:1px solid rgba(223,224,242,.065);border-radius:11px;background:rgba(17,2,115,.08)}
+.perception-result .cat-block:first-of-type{border-top:1px solid rgba(223,224,242,.065)}
+.perception-result .cat-block h4{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;align-items:center;gap:8px;font-size:.86rem;text-transform:none;letter-spacing:0}
+.cat-heading-copy{display:flex;min-width:0;flex-direction:column}
+.cat-label{font-size:.82rem;letter-spacing:.07em;text-transform:uppercase}
+.cat-profile-name{color:var(--udx-text-muted);font-size:.69rem;font-weight:500;letter-spacing:0;text-transform:none}
+.cat-rank{padding:3px 7px;border-radius:999px;background:rgba(111,66,193,.10);border:1px solid rgba(111,66,193,.18);color:#c8b9f3;font-size:.61rem;font-weight:650;white-space:nowrap}
+.perception-result .cat-block p{font-size:.79rem;line-height:1.58}
+.perception-page .prisma-gardner{margin-top:20px;border-radius:12px;background:rgba(17,2,115,.09)}
+.perception-table-wrap{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.perception-page .prisma-gardner table{min-width:620px}
+
+/* Tooltip externo */
+.prisma-chart-tooltip{
+  position:fixed;left:0;top:0;z-index:9999;max-width:min(300px,calc(100vw - 16px));padding:10px 12px;
+  border:1px solid var(--udx-primary-hot);border-radius:10px;background:rgba(2,2,26,.96);color:var(--udx-text);
+  box-shadow:0 16px 38px rgba(0,0,0,.42);pointer-events:none;opacity:0;transform:translate(-9999px,-9999px);transition:opacity 150ms ease
 }
+.prisma-chart-tooltip.is-visible{opacity:1}
+.prisma-tt__title{font-size:.76rem;font-weight:700;margin-bottom:5px}
+.prisma-tt__row{display:grid;grid-template-columns:9px 1fr;gap:7px;align-items:center;color:var(--udx-text-muted);font-size:.70rem}
+.prisma-tt__row i{width:8px;height:8px;border-radius:2px;background:var(--tt-color)}
 
-.quiz-opt__key{
-  display:grid;
-  place-items:center;
-  width:26px;
-  height:26px;
-  border-radius:8px;
-  background:rgba(111,66,193,.10);
-  border:1px solid rgba(111,66,193,.20);
-  color:#c8b9f3;
-  font-size:.68rem;
-  font-weight:700;
-}
-
-.perception-page .quiz-opt.is-selected .quiz-opt__key{
-  background:var(--pc-grad);
-  border-color:transparent;
-  color:#fff;
-}
-
-.perception-page .quiz-opt__bullet{
-  width:19px;
-  height:19px;
-  border-width:1.5px;
-}
-
-.quiz-opt__text{
-  min-width:0;
-  overflow-wrap:anywhere;
-}
-
-/* Questão de cores: mantém ordem original e não aplica a grade das opções textuais. */
-.perception-page .quiz-opts--color{
-  grid-template-columns:repeat(6,minmax(0,1fr));
-  gap:10px;
-}
-
-.perception-page .quiz-opt--color{
-  display:flex;
-  min-width:0;
-  min-height:auto;
-  padding:10px;
-}
-
-.perception-page .quiz-opt--color .quiz-swatch{
-  border-radius:10px;
-}
-
-.perception-page .quiz-nav{
-  margin-top:auto;
-  padding-top:18px;
-  border-top:1px solid rgba(223,224,242,.055);
-}
-
-.perception-page .quiz-nav__hint{
-  max-width:52%;
-  text-align:right;
-  line-height:1.45;
-}
-
-/* ==========================================================
-   5. COLUNA LATERAL
-========================================================== */
-
-.perception-side-card .card-body{
-  padding:18px;
-}
-
-.perception-side-card h3{
-  margin:5px 0 12px;
-  font-size:.92rem;
-  line-height:1.4;
-}
-
-.perception-side-card p{
-  margin:0;
-  color:var(--udx-text-muted);
-  font-size:.74rem;
-  line-height:1.6;
-}
-
-.perception-lens-list{
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:7px;
-}
-
-.perception-lens-list span{
-  display:flex;
-  align-items:center;
-  min-width:0;
-  gap:7px;
-  padding:8px;
-  border-radius:8px;
-  background:rgba(223,224,242,.025);
-  border:1px solid rgba(223,224,242,.045);
-  color:var(--udx-text-muted);
-  font-size:.72rem;
-}
-
-.perception-lens-list i{
-  flex:0 0 9px;
-  width:9px;
-  height:9px;
-  border-radius:50%;
-  background:var(--lens);
-}
-
-/* ==========================================================
-   6. RESULTADOS
-========================================================== */
-
-.perception-result{
-  width:100%;
-  min-width:0;
-  padding:24px;
-}
-
-.perception-result .lead-muted{
-  margin-bottom:20px;
-}
-
-.perception-result-visuals{
-  display:grid;
-  grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);
-  gap:14px;
-  align-items:stretch;
-  margin-bottom:14px;
-}
-
-.perception-result-chart,
-.perception-result-help{
-  min-width:0;
-  border:1px solid rgba(223,224,242,.07);
-  border-radius:12px;
-  background:rgba(223,224,242,.022);
-}
-
-.perception-result-chart{
-  padding:14px;
-}
-
-.perception-visual-head{
-  display:flex;
-  align-items:flex-start;
-  justify-content:space-between;
-  gap:10px;
-  margin-bottom:8px;
-}
-
-.perception-visual-head h4{
-  margin:3px 0 0;
-  font-size:.88rem;
-  font-weight:650;
-}
-
-.perception-visual-head>.mdi{
-  color:var(--udx-primary-hot);
-  font-size:1.25rem;
-}
-
-.perception-result .result-chart-wrap,
-.perception-result .result-radar-wrap{
-  position:relative;
-  width:100%;
-  margin:0;
-}
-
-.perception-result .result-chart-wrap{
-  height:300px;
-}
-
-.perception-result .result-radar-wrap{
-  height:300px;
-}
-
-.perception-result-help{
-  padding:14px 16px;
-  margin-bottom:18px;
-}
-
-.perception-result-help__grid{
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:12px;
-  margin-top:8px;
-}
-
-.perception-result-help__grid>div{
-  min-width:0;
-  padding:10px 11px;
-  border-radius:9px;
-  background:rgba(17,2,115,.07);
-  border:1px solid rgba(223,224,242,.045);
-}
-
-.perception-result-help h4{
-  margin:0 0 5px;
-  font-size:.78rem;
-  line-height:1.42;
-}
-
-.perception-result-help p{
-  margin:0;
-  color:var(--udx-text-muted);
-  font-size:.71rem;
-  line-height:1.55;
-}
-
-.perception-category-blocks{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:10px;
-}
-
-/* Importante: a ordem DOM gerada pelo JS permanece a ordem por pontuação. */
-.perception-result .cat-block{
-  min-width:0;
-  margin:0;
-  padding:15px;
-  border:1px solid rgba(223,224,242,.065);
-  border-radius:11px;
-  background:rgba(17,2,115,.08);
-}
-
-.perception-result .cat-block:first-of-type{
-  border-top:1px solid rgba(223,224,242,.065);
-}
-
-.perception-result .cat-block h4{
-  min-width:0;
-  font-size:.86rem;
-}
-
-.perception-result .cat-score{
-  white-space:nowrap;
-}
-
-.perception-page .prisma-gardner{
-  margin-top:20px;
-  border-radius:12px;
-  background:rgba(17,2,115,.09);
-}
-
-.perception-table-wrap{
-  width:100%;
-  max-width:100%;
-  overflow-x:auto;
-  -webkit-overflow-scrolling:touch;
-}
-
-.perception-page .prisma-gardner table{
-  min-width:620px;
-}
-
-.perception-result .prisma-result__actions{
-  display:flex;
-  flex-wrap:wrap;
-  gap:10px;
-  margin-top:20px;
-}
-
-.perception-result .prisma-result__actions .btn{
-  min-height:42px;
-  border-radius:9px;
-}
-
-/* ==========================================================
-   7. LIGHT MODE
-========================================================== */
-
-[data-bs-theme="light"] .perception-page{
-  --pc-surface:rgba(255,255,255,.88);
-}
-
-[data-bs-theme="light"] .perception-page .udx-card,
-[data-bs-theme="light"] .perception-page .prisma-result{
-  background:
-    radial-gradient(circle at 100% 0,rgba(111,66,193,.035),transparent 32%),
-    rgba(255,255,255,.90);
-}
-
-[data-bs-theme="light"] .perception-page .quiz-card,
-[data-bs-theme="light"] .perception-result-chart,
-[data-bs-theme="light"] .perception-result-help,
-[data-bs-theme="light"] .perception-lens-list span{
-  background:rgba(87,8,166,.03);
-}
-
-/* ==========================================================
-   8. RESPONSIVIDADE — nunca altera a ordem, apenas empilha.
-========================================================== */
+[data-bs-theme="light"] .perception-page{--pc-surface:rgba(255,255,255,.90)}
+[data-bs-theme="light"] .perception-page .udx-card,[data-bs-theme="light"] .perception-page .prisma-result{background:radial-gradient(circle at 100% 0,rgba(111,66,193,.035),transparent 32%),rgba(255,255,255,.92)}
+[data-bs-theme="light"] .perception-page .quiz-card,[data-bs-theme="light"] .perception-result-chart,[data-bs-theme="light"] .perception-result-help,[data-bs-theme="light"] .perception-lens-list span{background:rgba(87,8,166,.03)}
 
 @media(max-width:991.98px){
-  .perception-intro-grid{
-    grid-template-columns:1fr 1fr;
-  }
-
-  .perception-workspace{
-    grid-template-columns:1fr;
-    grid-template-areas:
-      "main"
-      "side";
-  }
-
-  .perception-workspace__side{
-    position:static;
-    grid-template-columns:1fr 1fr;
-  }
-
-  .perception-result-visuals{
-    grid-template-columns:1fr 1fr;
-  }
+  .perception-intro-grid{grid-template-columns:1fr 1fr}
+  .perception-workspace{grid-template-columns:1fr;grid-template-areas:"main" "side"}
+  .perception-workspace__side{position:static;grid-template-columns:1fr 1fr}
+  .perception-result-visuals{grid-template-columns:1fr}
 }
-
 @media(max-width:767.98px){
-  .perception-main{
-    padding-top:36px;
-  }
-
-  .perception-intro-grid{
-    grid-template-columns:1fr;
-  }
-
-  .perception-page .quiz-opts{
-    grid-template-columns:1fr;
-  }
-
-  .perception-page .quiz-stage,
-  .perception-page .quiz-card{
-    min-height:0;
-  }
-
-  .perception-result-visuals{
-    grid-template-columns:1fr;
-  }
-
-  .perception-result-help__grid{
-    grid-template-columns:1fr;
-  }
-
-  .perception-category-blocks{
-    grid-template-columns:1fr;
-  }
+  .perception-main{padding-top:36px}
+  .perception-intro-grid{grid-template-columns:1fr}
+  .perception-page .quiz-opts{grid-template-columns:1fr}
+  .perception-page .quiz-stage,.perception-page .quiz-card{min-height:0}
+  .perception-result-help__grid{grid-template-columns:1fr}
+  .perception-category-blocks{grid-template-columns:1fr}
 }
-
 @media(max-width:575.98px){
-  .perception-main{
-    max-width:none;
-    padding:30px 10px 58px;
-  }
-
-  .perception-page-heading{
-    margin-bottom:24px;
-  }
-
-  .perception-workspace__side{
-    grid-template-columns:1fr;
-  }
-
-  .perception-page .udx-card .card-body,
-  .perception-result{
-    padding:15px 13px;
-  }
-
-  .perception-page .quiz-progress{
-    grid-template-columns:1fr;
-    gap:7px;
-  }
-
-  .perception-page .quiz-progress__label{
-    text-align:left;
-  }
-
-  .perception-page .quiz-card{
-    padding:17px 14px;
-  }
-
-  .perception-page .quiz-opt{
-    grid-template-columns:25px 19px minmax(0,1fr);
-    min-height:54px;
-  }
-
-  .perception-page .quiz-opts--color{
-    grid-template-columns:repeat(3,minmax(0,1fr));
-  }
-
-  .perception-page .quiz-nav{
-    flex-direction:column;
-    align-items:stretch;
-  }
-
-  .perception-page .quiz-nav__hint{
-    max-width:none;
-    text-align:left;
-  }
-
-  .perception-section-head{
-    flex-direction:column;
-  }
-
-  .perception-status-pill{
-    align-self:flex-start;
-  }
-
-  .perception-result .result-chart-wrap{
-    height:270px;
-  }
-
-  .perception-result .result-radar-wrap{
-    height:290px;
-  }
-
-  .perception-result .prisma-result__actions{
-    display:grid;
-    grid-template-columns:1fr;
-  }
+  .perception-main{max-width:none;padding:30px 10px 58px}
+  .perception-workspace__side{grid-template-columns:1fr}
+  .perception-page .udx-card .card-body,.perception-result{padding:15px 13px}
+  .perception-page .quiz-progress{grid-template-columns:1fr;gap:7px}
+  .perception-page .quiz-card{padding:17px 14px}
+  .perception-page .quiz-opt{grid-template-columns:25px 19px minmax(0,1fr);min-height:54px}
+  .perception-page .quiz-opts--color{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .perception-page .quiz-nav{flex-direction:column;align-items:stretch}
+  .perception-page .quiz-nav__hint{max-width:none;text-align:left}
+  .perception-section-head{flex-direction:column}
+  .perception-result .result-chart-wrap{height:410px}
+  .perception-result .result-radar-wrap{height:330px}
+  .perception-result .cat-block h4{grid-template-columns:14px minmax(0,1fr) auto}
+  .cat-rank{grid-column:2/4;justify-self:start}
 }
-
 @media(max-width:390px){
-  .perception-page .quiz-opts--color{
-    grid-template-columns:repeat(2,minmax(0,1fr));
-  }
-
-  .perception-lens-list{
-    grid-template-columns:1fr;
-  }
-
-  .perception-card-title{
-    align-items:flex-start;
-  }
-
-  .perception-card-icon{
-    flex-basis:40px;
-    width:40px;
-    height:40px;
-    font-size:1.1rem;
-  }
-
-  .perception-result .result-chart-wrap{
-    height:245px;
-  }
-
-  .perception-result .result-radar-wrap{
-    height:270px;
-  }
+  .perception-page .quiz-opts--color{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .perception-lens-list{grid-template-columns:1fr}
+  .perception-result .result-chart-wrap{height:390px}
+  .perception-result .result-radar-wrap{height:300px}
 }
-
-@media(pointer:coarse){
-  .perception-page button,
-  .perception-page .btn,
-  .perception-page .quiz-opt{
-    min-height:44px;
-  }
-}
-
+@media(pointer:coarse){.perception-page button,.perception-page .btn,.perception-page .quiz-opt{min-height:44px}}
 @media(prefers-reduced-motion:reduce){
-  .perception-page *,
-  .perception-page *::before,
-  .perception-page *::after{
-    transition:none!important;
-    animation:none!important;
-    scroll-behavior:auto!important;
+  .perception-page *, .perception-page *::before,.perception-page *::after,.prisma-chart-tooltip{
+    transition:none!important;animation:none!important;scroll-behavior:auto!important
   }
-}
-
-
-/* ==========================================================
-   CORREÇÃO DE POSICIONAMENTO — INTRODUÇÃO PÓS-HERO
-   Garante que o heading do módulo pertença ao fluxo do <main>
-   e nunca seja tratado como parte do header/topbar.
-========================================================== */
-.perception-page-heading{
-  position:relative;
-  inset:auto;
-  z-index:auto;
-  display:block;
-  clear:both;
-}
-
-.members-topbar .perception-page-heading,
-.apps-hero .perception-page-heading{
-  display:none !important;
 }
