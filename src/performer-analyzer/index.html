@@ -26,6 +26,7 @@
     <link rel="stylesheet" href="/css/format_modal-trilhas.css">
     <link rel="stylesheet" href="/style.css">
     <link rel="stylesheet" href="/css/mediaQuery.css">
+    <link rel="stylesheet" href="/css/performance-shapes.css">
 
 
     <!-- ================================================================
@@ -144,7 +145,7 @@
 
 <!-- .page-apps injeta a camada rosa-vinho → roxo lavanda (tokens em blog.css).
      Mantém a página de análise alinhada visualmente à 2ª aba do FAB. -->
-<body class="page-apps" >
+<body class="page-apps performance-shapes">
 <script src="/js/loader.js"></script>
 <!-- ==========================================================
      Topbar de identificação do membro (paridade com /apps/).
@@ -207,281 +208,238 @@
     </div>
 </section>
 
-<div class="container my-5">
+<main class="container performance-main">
 
-        <!-- ============== Cabeçalho ============== -->
-        <div class="text-center mb-5">
-            <h1 class="page-heading">Análise de Performance</h1>
-            <p class="text-muted mb-0">Faça sua análise quantitativa e qualitativa de gestos coreográficos</p>
+  <div class="performance-page-heading text-center">
+    <span class="performance-section-index">01</span>
+    <h1 class="page-heading">Análise de Performance</h1>
+    <p class="text-muted mb-0">Capture · observe · compreenda · refine</p>
+  </div>
+
+  <!-- BLOCO 1 — entrada + configuração -->
+  <section class="performance-control-grid">
+    <article class="card udx-card performance-upload-card">
+      <div class="card-body">
+        <div class="performance-card-title">
+          <span class="performance-card-icon"><i class="mdi mdi-upload-outline"></i></span>
+          <div>
+            <span class="performance-eyebrow">Entrada</span>
+            <h5 class="card-title mb-0">Selecionar vídeo</h5>
+          </div>
         </div>
 
-        <!-- ============== Linha principal ============== -->
-        <div class="row g-4">
+        <p class="text-muted small mt-3 mb-3">Máx. 3 min / 500 MB · formatos MP4 ou WebM</p>
 
-            <!-- ────── Coluna esquerda: Upload + Controles ────── -->
-            <div class="col-lg-6">
+        <label class="performance-file-control" for="videoInput">
+          <input type="file" id="videoInput" accept="video/mp4,video/webm" aria-label="Selecionar vídeo">
+          <span class="mdi mdi-video-plus-outline"></span>
+          <span class="performance-file-control__copy">
+            <strong>Escolher arquivo de vídeo</strong>
+            <small>MP4 ou WebM</small>
+          </span>
+        </label>
 
-                <!-- Upload -->
-                <div class="card udx-card mb-4">
-                    <div class="card-body">
-                        <h5 class="card-title d-flex align-items-center gap-2">
-                            <i class="mdi mdi-upload-outline" style="color: var(--udx-primary-hot); font-size: 22px;"></i>
-                            Upload do Vídeo
-                        </h5>
-                        <p class="text-muted small mb-3">Máx. 3 min / 500 MB · formatos MP4 ou WebM</p>
-
-                        <input type="file" id="videoInput" accept="video/mp4,video/webm"
-                               class="form-control mb-3" aria-label="Selecionar vídeo">
-
-                        <p id="fpsDisplay" class="mb-1"></p>
-                        <p id="preprocessStatus" class="small mb-1"></p>
-                        <p id="processStatus" class="small mb-3"></p>
-
-                        <button id="processBtn" class="btn btn-udx-primary w-100 mb-2" disabled>
-                            <i class="mdi mdi-play-circle-outline me-1"></i> Processar Vídeo
-                        </button>
-                        <button id="pauseBtn" class="btn btn-udx-warning w-100 mb-2" style="display:none;">
-                            <i class="mdi mdi-pause-circle-outline me-1"></i> Pausar
-                        </button>
-
-                        <div class="progress mt-2">
-                            <div id="progressBar" class="progress-bar" role="progressbar" style="width:0%">0%</div>
-                        </div>
-
-                        <p id="status" class="mt-3 small" role="status"></p>
-                        <p class="small mb-0">O valor do FPS aparecerá acima após selecionar o vídeo.</p>
-                    </div>
-                </div>
-
-                <!-- Controles avançados -->
-                <div class="card udx-card">
-                    <div class="card-body">
-                        <h6 class="card-title d-flex align-items-center gap-2">
-                            <i class="mdi mdi-tune-variant" style="color: var(--udx-primary-hot); font-size: 20px;"></i>
-                            Controles Avançados
-                        </h6>
-
-                        <!-- Perfil coreográfico de referência.
-                             O `value` de cada <option> É a chave canônica consumida por
-                             mountEffortFeedback() — não existe mapa rótulo→chave em paralelo.
-                             Rótulo visível fica no texto; chave, no value. Ao renomear um
-                             rótulo, NÃO mexa no value; ao criar um perfil novo em
-                             effortFeedback.js, replique a chave em PERFIS_FEEDBACK
-                             (fpsCalculate.js) — a auditoria de boot acusa a divergência. -->
-                        <div class="udx-field mt-3">
-                            <label class="udx-field__label" for="choreoProfileSelect">
-                                Perfil coreográfico de referência
-                            </label>
-                            <select id="choreoProfileSelect" class="form-select"
-                                    aria-describedby="choreoProfileHint">
-                                <option value="equilibrado" selected>Equilibrado</option>
-                                <option value="percussivo">Percussivo</option>
-                                <option value="fluido_lirico">Lírico</option>
-                                <option value="contido_minimal">Minimalista</option>
-                                <option value="denso_dramatico">Denso</option>
-                                <option value="agil_leve">Ágil</option>
-                            </select>
-                            <span id="choreoProfileHint" class="text-muted small d-block mt-1">
-                                Compara o resultado da análise com este perfil selecionado. Trocar o perfil
-                                reescreve o feedback do vídeo já processado, sem reprocessar.
-                            </span>
-                        </div>
-
-                        <div class="form-check form-switch mt-3">
-                            <input class="form-check-input" type="checkbox" id="sideColorToggle">
-                            <label class="form-check-label" for="sideColorToggle">
-                                Destacar lados do corpo
-                                <span class="text-muted small d-block">esquerdo (vermelho) / direito (verde)</span>
-                            </label>
-                        </div>
-
-                        <div class="form-check form-switch mt-3">
-                            <input class="form-check-input" type="checkbox" id="darkModeToggle">
-                            <label class="form-check-label" for="darkModeToggle">
-                                <span class="light-icon" style="display:none;">☀️</span>
-                                <span class="dark-icon">🌙</span>
-                                Modo Noturno
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ────── Coluna direita: vídeo + timeline ────── -->
-            <div class="col-lg-6">
-                <div class="position-relative">
-                    <div id="videoCanvasWrapper" class="video-canvas-wrapper">
-                        <video id="video" controls autoplay muted></video>
-                        <canvas id="canvas"></canvas>
-                    </div>
-
-                    <div class="timeline-container mt-3" style="padding-left:4%; padding-right:5%">
-                        <div class="timeline">
-                            <div id="timelineDetection"   class="timeline-marker detection"></div>
-                            <div id="timelinePlayhead"    class="timeline-playhead"></div>
-                            <div id="timelineStartMarker" class="timeline-marker start-marker"></div>
-                            <div id="timelineEndMarker"   class="timeline-marker end-marker"></div>
-                            <div id="timelineKeyframes"   class="timeline-keyframes"></div>
-                        </div>
-                        <div class="timeline-labels mt-2">
-                            <div class="d-flex justify-content-between small">
-                                <span id="timelineStartTime">0.00s</span>
-                                <span id="timelineCurrent">0.00s</span>
-                                <span id="timelineEndTime">0.00s</span>
-                                <span id="timelineTotal">0.00s</span>
-                            </div>
-                            <div class="text-center small text-muted mt-1">
-                                Arraste os marcadores ciano (início) e vermelho (fim) para selecionar o trecho.
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <div class="performance-status-list mt-3">
+          <p id="fpsDisplay" class="mb-1"></p>
+          <p id="preprocessStatus" class="small mb-1"></p>
+          <p id="processStatus" class="small mb-1"></p>
+          <p id="status" class="small mb-0" role="status"></p>
         </div>
 
-        <!-- ============== Gráficos ============== -->
-        <section class="chart-section">
-            <h3>Explosão Coreográfica – Picos de Velocidade</h3>
-            <p class="text-muted small level-tag mb-0">Nível detectado: <strong id="explosionLevel">—</strong></p>
-            <div class="chart-canvas-wrap"><canvas id="explosionChart"></canvas></div>
+        <div class="performance-actions mt-3">
+          <button id="processBtn" class="btn btn-udx-primary" disabled>
+            <i class="mdi mdi-play-circle-outline me-1"></i> Processar vídeo
+          </button>
+          <button id="pauseBtn" class="btn btn-udx-warning" style="display:none;">
+            <i class="mdi mdi-pause-circle-outline me-1"></i> Pausar
+          </button>
+        </div>
 
-            <!-- Feedback POR SEGMENTO (par do explosionChart). Aparato próprio,
-                 independente do #effortFeedback: usa data-udx-exp-feedback-mode,
-                 cujo listener é registrado por explosionFeedback.js (não colide
-                 com o modo global do doughnut). -->
-            <!--<p class="text-muted small d-block mt-2">
-                Leitura por segmento da mesma série do gráfico acima: influência de cada parte do corpo,
-                dicas de treino para o perfil selecionado, notas por segmento e análise de desempenho.
-            </p>-->
-            <div class="udx-mode-switch mt-2" role="group" aria-label="Tipo de feedback por segmento">
-                <button type="button" class="udx-mode-switch__btn"
-                        data-udx-exp-feedback-mode="simplificado" aria-pressed="false">
-                    <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
-                </button>
-                <button type="button" class="udx-mode-switch__btn is-active"
-                        data-udx-exp-feedback-mode="especialista" aria-pressed="true">
-                    <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
-                </button>
-                <button type="button" class="udx-mode-switch__btn"
-                        data-udx-exp-feedback-mode="dicas" aria-pressed="false">
-                    <i class="mdi mdi-dumbbell" aria-hidden="true"></i> Dicas de Treino
-                </button>
+        <div class="progress performance-progress mt-3">
+          <div id="progressBar" class="progress-bar" role="progressbar" style="width:0%">0%</div>
+        </div>
+      </div>
+    </article>
+
+    <article class="card udx-card performance-settings-card">
+      <div class="card-body">
+        <div class="performance-card-title">
+          <span class="performance-card-icon performance-card-icon--alt"><i class="mdi mdi-tune-variant"></i></span>
+          <div>
+            <span class="performance-eyebrow">Configuração</span>
+            <h5 class="card-title mb-0">Parâmetros de leitura</h5>
+          </div>
+        </div>
+
+        <div class="udx-field mt-3">
+          <label class="udx-field__label" for="choreoProfileSelect">Perfil coreográfico de referência</label>
+          <select id="choreoProfileSelect" class="form-select" aria-describedby="choreoProfileHint">
+            <option value="equilibrado" selected>Equilibrado</option>
+            <option value="percussivo">Percussivo</option>
+            <option value="fluido_lirico">Lírico</option>
+            <option value="contido_minimal">Minimalista</option>
+            <option value="denso_dramatico">Denso</option>
+            <option value="agil_leve">Ágil</option>
+          </select>
+          <span id="choreoProfileHint" class="text-muted small d-block mt-1">
+            Trocar o perfil reescreve o feedback do vídeo já processado, sem reprocessar.
+          </span>
+        </div>
+
+        <div class="performance-options mt-3">
+          <label class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="sideColorToggle">
+            <span class="form-check-label">Destacar lados do corpo</span>
+          </label>
+          <label class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="darkModeToggle">
+            <span class="form-check-label"><span class="light-icon" style="display:none;">☀️</span><span class="dark-icon">🌙</span> Modo noturno</span>
+          </label>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- BLOCO 2 — visualização principal + guia -->
+  <div class="performance-workspace">
+    <section class="performance-workspace__main">
+      <article class="card udx-card performance-preview-card">
+        <div class="card-body">
+          <div class="performance-section-head">
+            <div>
+              <span class="performance-section-index">02</span>
+              <h3>Leitura do Movimento</h3>
             </div>
-            <pre id="explosionFeedback" class="p-3 mt-2 mb-2 small" style="white-space:pre-wrap; overflow:auto;"></pre>
-            <button type="button" class="btn btn-sm btn-udx-modal"
-                    data-bs-toggle="modal" data-bs-target="#explosionFeedbackModal">
-                <i class="mdi mdi-text-box-search-outline me-1"></i> Ver análise detalhada
-            </button>
-        </section>
+            <span class="performance-status-pill">Vídeo + Skeleton</span>
+          </div>
 
-        <section class="chart-section">
-            <h3>Qualitativo Coreográfico – Estilo da Coreografia</h3>
-            <p class="text-muted small level-tag mb-0">Nível detectado: <strong id="effortLevel">—</strong></p>
-            <div class="chart-canvas-wrap"><canvas id="effortDoughnut"></canvas></div>
-            <!-- Painel textual: RESUMO curto do feedback por objetivo (estático) -->
-            <!-- Seleção do tipo de feedback. Os botões são inertes por si:
-                 effortFeedback.js vincula um único listener em `document` via
-                 attachFeedbackModeSwitch() e alterna .is-active/aria-pressed em
-                 TODAS as instâncias de [data-udx-feedback-mode] da página.
-                 aria-pressed inicial reflete FEEDBACK_MODE_DEFAULT; se houver
-                 preferência salva, o módulo a reaplica no carregamento. -->
-            <div class="udx-mode-switch mt-2" role="group" aria-label="Tipo de feedback">
-              <button type="button" class="udx-mode-switch__btn"
-                      data-udx-feedback-mode="simplificado" aria-pressed="false">
-                <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
-              </button>
-              <button type="button" class="udx-mode-switch__btn is-active"
-                      data-udx-feedback-mode="especialista" aria-pressed="true">
-                <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
-              </button>
+          <div id="videoCanvasWrapper" class="video-canvas-wrapper performance-video-wrap">
+            <video id="video" controls autoplay muted></video>
+            <canvas id="canvas"></canvas>
+          </div>
+
+          <div class="timeline-container performance-timeline mt-3">
+            <div class="timeline">
+              <div id="timelineDetection" class="timeline-marker detection"></div>
+              <div id="timelinePlayhead" class="timeline-playhead"></div>
+              <div id="timelineStartMarker" class="timeline-marker start-marker"></div>
+              <div id="timelineEndMarker" class="timeline-marker end-marker"></div>
+              <div id="timelineKeyframes" class="timeline-keyframes"></div>
             </div>
-
-            <!-- Painel textual: RESUMO curto do feedback por objetivo (estático) -->
-            <pre id="effortFeedback" class="p-3 mt-2 mb-2 small" style="white-space:pre-wrap; overflow:auto;"></pre>
-            <!-- Gatilho declarativo do relatório completo (Bootstrap nativo — sem JS custom) -->
-            <button type="button" class="btn btn-sm btn-udx-modal"
-                    data-bs-toggle="modal" data-bs-target="#effortFeedbackModal">
-                <i class="mdi mdi-text-box-search-outline me-1"></i> Ver análise detalhada
-            </button>
-        </section>
-
-        <section class="chart-section">
-            <h3>Fundamentos de Movimento — Presença no Trecho</h3>
-            <p class="text-muted small level-tag mb-0">Faixa dominante: <strong id="fundamentalsDominant">—</strong></p>
-            <div class="chart-canvas-wrap"><canvas id="fundamentalsChart"></canvas></div>
-
-            <!-- N2c: pílula segmentada de modo (paridade com #effortFeedback
-                 L388-397 e #explosionFeedback L356-368). Botões são inertes por
-                 si: fundamentalsFeedback.js vincula UM único listener em
-                 `document` via attachFundamentalsFeedbackModeSwitch() e alterna
-                 .is-active/aria-pressed em TODAS as instâncias de
-                 [data-udx-fundamentals-feedback-mode] da página.
-                 aria-pressed inicial reflete FUNDAMENTALS_FEEDBACK_MODE_DEFAULT
-                 ('especialista'); preferência persistida em localStorage sob a
-                 chave 'udx:fundamentalsFeedbackMode' é reaplicada no load. -->
-            <div class="udx-mode-switch mt-2" role="group" aria-label="Tipo de feedback dos fundamentos">
-                <button type="button" class="udx-mode-switch__btn"
-                        data-udx-fundamentals-feedback-mode="simplificado" aria-pressed="false">
-                    <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
-                </button>
-                <button type="button" class="udx-mode-switch__btn is-active"
-                        data-udx-fundamentals-feedback-mode="especialista" aria-pressed="true">
-                    <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
-                </button>
+            <div class="timeline-labels mt-2">
+              <div class="d-flex justify-content-between small">
+                <span id="timelineStartTime">0.00s</span>
+                <span id="timelineCurrent">0.00s</span>
+                <span id="timelineEndTime">0.00s</span>
+                <span id="timelineTotal">0.00s</span>
+              </div>
+              <div class="text-center small text-muted mt-1">
+                Arraste os marcadores ciano e vermelho para selecionar o trecho.
+              </div>
             </div>
+          </div>
+        </div>
+      </article>
+    </section>
 
-            <!-- N2/N2c: painel resumido do scoring dos fundamentos (preenchido
-                 por mountFundamentalsFeedback com o modo corrente). Mesmo padrão
-                 visual/estrutural dos painéis #effortFeedback (L400) e
-                 #explosionFeedback (L370). -->
-            <pre id="fundamentalsFeedback" class="p-3 mt-2 mb-2 small" style="white-space:pre-wrap; overflow:auto;"></pre>
-            <button type="button" class="btn btn-sm btn-udx-modal"
-                    data-bs-toggle="modal" data-bs-target="#fundamentalsFeedbackModal">
-                <i class="mdi mdi-text-box-search-outline me-1"></i> Ver notas e feedback detalhados
-            </button>
-        </section>
+    <aside class="performance-workspace__side">
+      <section class="card udx-card performance-guide-card">
+        <div class="card-body">
+          <span class="performance-eyebrow">Guia rápido</span>
+          <h5 class="card-title">Como ler a análise</h5>
+          <div class="performance-guide-list mt-3">
+            <div><span class="performance-guide-dot"></span><p><strong>Explosão</strong><br>Picos e acelerações do gesto.</p></div>
+            <div><span class="performance-guide-dot performance-guide-dot--b"></span><p><strong>Qualitativo</strong><br>Perfil global da coreografia.</p></div>
+            <div><span class="performance-guide-dot performance-guide-dot--c"></span><p><strong>Fundamentos</strong><br>Presença dos padrões de movimento.</p></div>
+          </div>
+        </div>
+      </section>
 
-        <!--<section class="chart-section">
-            <h3>Sobreposição Qualitativa – Estilo da Coreografia</h3>
-            <p class="text-muted small level-tag mb-0">Nível detectado: <strong id="overleyLevel">—</strong></p>
-            <div class="chart-canvas-wrap"><canvas id="overlapChart"></canvas></div>
-        </section>-->
+      <section class="card udx-card performance-help-card">
+        <div class="card-body">
+          <span class="performance-eyebrow">Fluxo</span>
+          <h5 class="card-title">Sequência recomendada</h5>
+          <ol class="performance-flow-list mt-3">
+            <li>Selecione o vídeo.</li>
+            <li>Ajuste o perfil de referência.</li>
+            <li>Processe o trecho.</li>
+            <li>Compare as leituras abaixo.</li>
+          </ol>
+        </div>
+      </section>
+    </aside>
+  </div>
 
-        <!--<section class="chart-section">
-            <h3>Perfil de Esforço Qualitativo – Radar</h3>
-            <p class="text-muted small level-tag mb-0">Nível detectado: <strong id="radarLevel">—</strong></p>
-            <div class="chart-canvas-wrap"><canvas id="effortRadarChart"></canvas></div>
-        </section>-->
-
-        <!--<section class="chart-section">
-            <h3>Oscilações Coreográficas (Ritmo)</h3>
-            <p class="text-muted small mb-0">Variação e cruzamentos de velocidade</p>
-            <div id="oscillationWrap" class="chart-canvas-wrap"><canvas id="oscillationChart"></canvas></div>
-        </section>-->
-
-        <!--<section class="chart-section">
-            <h3>Níveis de Performance – Aproveitamento de Escalas</h3>
-            <p class="text-muted small level-tag mb-0">Nível detectado: <strong id="postureLevel">—</strong></p>
-            <div class="chart-canvas-wrap"><canvas id="postureEventChart"></canvas></div>
-        </section>-->
-
-        <!-- ============== Resultados / Downloads ============== -->
-        <section class="chart-section">
-            <h3>Resultados (Array de Movimentos)</h3>
-            <pre id="output" class="p-3 mt-3 mb-3" style="max-height:400px; overflow:auto;"></pre>
-            <div class="d-flex flex-wrap gap-2">
-                <button id="downloadJsonBtn" class="btn btn-udx-success" style="display:none;">
-                    <i class="mdi mdi-download me-1"></i> Download JSON
-                </button>
-                <button id="downloadCsvBtn" class="btn btn-udx-info" style="display:none;">
-                    <i class="mdi mdi-file-delimited-outline me-1"></i> Download CSV
-                </button>
-            </div>
-        </section>
-
+  <!-- BLOCO 3 — leituras -->
+  <section class="performance-analysis-section">
+    <div class="performance-section-head performance-section-head--analysis">
+      <div>
+        <span class="performance-section-index">03</span>
+        <h3>Leituras da Performance</h3>
+      </div>
+      <span class="performance-status-pill">Análise quantitativa + qualitativa</span>
     </div>
 
-    <!-- ======================================================
+    <div class="performance-analysis-grid">
+      <section class="chart-section performance-analysis-card performance-analysis-card--explosion">
+        <h3>Explosão Coreográfica – Picos de Velocidade</h3>
+        <p class="text-muted small level-tag mb-0">Nível detectado: <strong id="explosionLevel">—</strong></p>
+        <div class="chart-canvas-wrap"><canvas id="explosionChart"></canvas></div>
+        <div class="udx-mode-switch mt-2" role="group" aria-label="Tipo de feedback por segmento">
+          <button type="button" class="udx-mode-switch__btn" data-udx-exp-feedback-mode="simplificado" aria-pressed="false"><i class="mdi mdi-comment-text-outline"></i> Simplificado</button>
+          <button type="button" class="udx-mode-switch__btn is-active" data-udx-exp-feedback-mode="especialista" aria-pressed="true"><i class="mdi mdi-chart-box-outline"></i> Especialista</button>
+          <button type="button" class="udx-mode-switch__btn" data-udx-exp-feedback-mode="dicas" aria-pressed="false"><i class="mdi mdi-dumbbell"></i> Dicas de Treino</button>
+        </div>
+        <pre id="explosionFeedback" class="p-3 mt-2 mb-2 small" style="white-space:pre-wrap; overflow:auto;"></pre>
+        <button type="button" class="btn btn-sm btn-udx-modal" data-bs-toggle="modal" data-bs-target="#explosionFeedbackModal"><i class="mdi mdi-text-box-search-outline me-1"></i> Ver análise detalhada</button>
+      </section>
+
+      <section class="chart-section performance-analysis-card performance-analysis-card--effort">
+        <h3>Qualitativo Coreográfico – Estilo da Coreografia</h3>
+        <p class="text-muted small level-tag mb-0">Nível detectado: <strong id="effortLevel">—</strong></p>
+        <div class="chart-canvas-wrap"><canvas id="effortDoughnut"></canvas></div>
+        <div class="udx-mode-switch mt-2" role="group" aria-label="Tipo de feedback">
+          <button type="button" class="udx-mode-switch__btn" data-udx-feedback-mode="simplificado" aria-pressed="false"><i class="mdi mdi-comment-text-outline"></i> Simplificado</button>
+          <button type="button" class="udx-mode-switch__btn is-active" data-udx-feedback-mode="especialista" aria-pressed="true"><i class="mdi mdi-chart-box-outline"></i> Especialista</button>
+        </div>
+        <pre id="effortFeedback" class="p-3 mt-2 mb-2 small" style="white-space:pre-wrap; overflow:auto;"></pre>
+        <button type="button" class="btn btn-sm btn-udx-modal" data-bs-toggle="modal" data-bs-target="#effortFeedbackModal"><i class="mdi mdi-text-box-search-outline me-1"></i> Ver análise detalhada</button>
+      </section>
+
+      <section class="chart-section performance-analysis-card performance-analysis-card--fundamentals">
+        <h3>Fundamentos de Movimento — Presença no Trecho</h3>
+        <p class="text-muted small level-tag mb-0">Faixa dominante: <strong id="fundamentalsDominant">—</strong></p>
+        <div class="chart-canvas-wrap"><canvas id="fundamentalsChart"></canvas></div>
+        <div class="udx-mode-switch mt-2" role="group" aria-label="Tipo de feedback dos fundamentos">
+          <button type="button" class="udx-mode-switch__btn" data-udx-fundamentals-feedback-mode="simplificado" aria-pressed="false"><i class="mdi mdi-comment-text-outline"></i> Simplificado</button>
+          <button type="button" class="udx-mode-switch__btn is-active" data-udx-fundamentals-feedback-mode="especialista" aria-pressed="true"><i class="mdi mdi-chart-box-outline"></i> Especialista</button>
+        </div>
+        <pre id="fundamentalsFeedback" class="p-3 mt-2 mb-2 small" style="white-space:pre-wrap; overflow:auto;"></pre>
+        <button type="button" class="btn btn-sm btn-udx-modal" data-bs-toggle="modal" data-bs-target="#fundamentalsFeedbackModal"><i class="mdi mdi-text-box-search-outline me-1"></i> Ver notas e feedback detalhados</button>
+      </section>
+    </div>
+  </section>
+
+  <!-- BLOCO 4 — resultados -->
+  <section class="chart-section performance-results-section">
+    <div class="performance-section-head">
+      <div>
+        <span class="performance-section-index">04</span>
+        <h3>Resultados e Exportação</h3>
+      </div>
+      <span class="performance-status-pill">Dados processados</span>
+    </div>
+
+    <pre id="output" class="p-3 mt-3 mb-3" style="max-height:400px; overflow:auto;"></pre>
+    <div class="d-flex flex-wrap gap-2">
+      <button id="downloadJsonBtn" class="btn btn-udx-success" style="display:none;"><i class="mdi mdi-download me-1"></i> Download JSON</button>
+      <button id="downloadCsvBtn" class="btn btn-udx-info" style="display:none;"><i class="mdi mdi-file-delimited-outline me-1"></i> Download CSV</button>
+    </div>
+  </section>
+
+</main>
+
+<!-- ======================================================
      RODAPE  (usa as classes .blog-footer* ja estilizadas)
 ====================================================== -->
 <footer class="blog-footer" aria-label="Rodape">
