@@ -183,19 +183,6 @@
   .perception-result .result-radar-wrap{height:300px}
 }
 @media(pointer:coarse){.perception-page button,.perception-page .btn,.perception-page .quiz-opt{min-height:44px}}
-@media(prefers-reduced-motion:reduce){
-  .perception-page *, .perception-page *::before,.perception-page *::after,.prisma-chart-tooltip{
-    transition:none!important;animation:none!important;scroll-behavior:auto!important
-  }
-
-  /* Fallback crítico: respostas continuam disponíveis mesmo sem animações. */
-  .perception-page .quiz-card,
-  .perception-page .quiz-opt{
-    opacity:1!important;
-    filter:none!important;
-    transform:none!important;
-  }
-}
 
 
 /* ==========================================================
