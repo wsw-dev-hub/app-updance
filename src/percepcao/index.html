@@ -374,12 +374,13 @@
             .quiz-opt{ transition: none; }
         }*/
     </style>
+    <link rel="stylesheet" href="/css/perception-app.css">
 </head>
 
 <!-- .page-apps mantém paridade visual com /apps/ e com o performer-analyzer.
      Se a decisão futura for adotar .page-membros page-prisma, é a única linha
      a mudar. -->
-<body class="page-apps">
+<body class="page-apps perception-page">
 <script src="/js/loader.js"></script>
 <!-- ==========================================================
      Topbar de identificação do membro (paridade com performer-analyzer)
@@ -422,74 +423,104 @@
     </div>
 </section>
 
-<div class="container my-5">
+<main class="container perception-main my-5">
 
-    <div class="text-center mb-4">
-        <h1 class="page-heading">Percepção &amp; Múltiplas Inteligências</h1>
-        <p class="text-muted mb-0">
-            18 perguntas curtas. Escolha a alternativa que <em>mais</em> se parece com você.
-            Não há resposta certa &mdash; há você.
-        </p>
+<header class="perception-page-heading text-center">
+  <span class="perception-section-index">01 · Percepção</span>
+  <h1 class="page-heading">Percepção &amp; Múltiplas Inteligências</h1>
+  <p class="text-muted mb-0">18 perguntas curtas. Escolha a alternativa que <em>mais</em> se parece com você. Não há resposta certa &mdash; há você.</p>
+</header>
+
+<section class="perception-intro-grid" aria-label="Como funciona o PRISMA">
+  <article class="card udx-card perception-intro-card">
+    <div class="card-body">
+      <div class="perception-card-title">
+        <span class="perception-card-icon mdi mdi-head-snowflake-outline" aria-hidden="true"></span>
+        <div><span class="perception-eyebrow">Autoconhecimento</span><h2>Leia, reconheça e responda com naturalidade</h2></div>
+      </div>
+      <p>O PRISMA organiza suas respostas em seis formas de percepção. A proposta não é acertar, mas observar quais caminhos você tende a usar para compreender, decidir e aprender.</p>
     </div>
+  </article>
+  <article class="card udx-card perception-intro-card">
+    <div class="card-body">
+      <span class="perception-eyebrow">Fluxo da experiência</span>
+      <div class="perception-guide-list">
+        <div><b>01</b><span>Leia a pergunta sem pressa.</span></div>
+        <div><b>02</b><span>Escolha a opção que mais combina com você.</span></div>
+        <div><b>03</b><span>Explore seu mapa ao final.</span></div>
+      </div>
+    </div>
+  </article>
+</section>
 
-    <!-- Container principal do fluxo (largura contida para leitura confortável) -->
-    <div class="mx-auto" style="max-width: 760px;">
-
-        <!-- Progresso -->
+<section class="perception-workspace" aria-label="Questionário PRISMA">
+  <div class="perception-workspace__main">
+    <article class="card udx-card perception-quiz-shell">
+      <div class="card-body">
+        <div class="perception-section-head">
+          <div><span class="perception-eyebrow">02 · Questionário</span><h2>Seu mapa começa aqui</h2></div>
+          <span class="perception-status-pill">18 perguntas</span>
+        </div>
         <div class="quiz-progress" aria-hidden="false">
-            <div class="quiz-progress__track" role="progressbar"
-                 aria-valuemin="0" aria-valuemax="18" aria-valuenow="0"
-                 id="quizProgressTrack">
-                <div class="quiz-progress__fill" id="quizProgressFill"></div>
-            </div>
-            <div class="quiz-progress__label" id="quizProgressLabel">0 / 18</div>
+          <div class="quiz-progress__track" role="progressbar" aria-valuemin="0" aria-valuemax="18" aria-valuenow="0" id="quizProgressTrack">
+            <div class="quiz-progress__fill" id="quizProgressFill"></div>
+          </div>
+          <div class="quiz-progress__label" id="quizProgressLabel">0 / 18</div>
         </div>
+        <div class="quiz-stage" id="quizStage" aria-live="polite" aria-atomic="true"></div>
+      </div>
+    </article>
 
-        <!-- Palco: SINGLE ACTIVE CARD injetado por JS -->
-        <div class="quiz-stage"
-             id="quizStage"
-             aria-live="polite"
-             aria-atomic="true">
-            <!-- Cartões renderizados aqui pelo módulo quiz-prisma.js inline -->
-        </div>
-
-        <!-- Painel de resultado (revelado após concluir) -->
-        <div class="prisma-result" id="prismaResult" hidden>
-            <h3>Seu perfil de percepção</h3>
-            <p class="lead-muted">Baseado nas suas 18 respostas. Cada categoria abaixo aparece com sua pontuação e uma descrição prática.</p>
-
-            <div class="result-chart-wrap"><canvas id="prismaChart"></canvas></div>
-
-            <div id="prismaCategoryBlocks"></div>
-
-            <div class="prisma-gardner">
-                <h5><span class="mdi mdi-book-open-variant" aria-hidden="true"></span> Como este mapa se relaciona com o modelo estendido de Gardner</h5>
-                <table>
-                    <tbody>
-                        <tr><td>Musical</td>            <td>equivale a <b>Auditivo</b> neste mapa.</td></tr>
-                        <tr><td>Cinética / Cinestésica</td> <td>equivale a <b>Corporal (Cinético)</b> neste mapa.</td></tr>
-                        <tr><td>Verbo-Linguística</td>  <td>representada por <b>Verbal</b>.</td></tr>
-                        <tr><td>Lógico-Matemática</td>  <td>representada por <b>Lógico</b>.</td></tr>
-                        <tr><td>Espacial / Visual</td>  <td>desdobrada em <b>Visual</b> e <b>Espacial</b>.</td></tr>
-                        <tr><td>Interpessoal · Naturalista · Intrapessoal</td>
-                            <td>camadas complementares do PRISMA — não pontuadas por este questionário; abordadas em jornadas específicas da plataforma.</td></tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="prisma-result__actions">
-                <button type="button" class="btn btn-udx-primary" id="btnRestart">
-                    <i class="mdi mdi-refresh me-1"></i> Refazer questionário
-                </button>
-                <a class="btn btn-udx-info" href="https://app.updance.workers.dev/">
-                    <i class="mdi mdi-apps me-1"></i> Voltar para apps
-                </a>
-            </div>
-        </div>
-
+    <div class="prisma-result perception-result" id="prismaResult" hidden>
+      <div class="perception-section-head">
+        <div><span class="perception-eyebrow">03 · Resultado</span><h3>Seu perfil de percepção</h3></div>
+        <span class="perception-status-pill perception-status-pill--result">Mapa PRISMA</span>
+      </div>
+      <p class="lead-muted">Baseado nas suas 18 respostas. Cada categoria abaixo aparece com sua pontuação e uma descrição prática.</p>
+      <div class="perception-result-grid">
+        <section class="perception-result-chart"><div class="result-chart-wrap"><canvas id="prismaChart"></canvas></div></section>
+        <aside class="perception-result-help">
+          <span class="perception-eyebrow">Como ler</span>
+          <h4>Observe combinações, não apenas o primeiro lugar.</h4>
+          <p>Categorias próximas indicam caminhos perceptivos que podem trabalhar em conjunto. Use o resultado como referência para experimentar estratégias diferentes.</p>
+        </aside>
+      </div>
+      <div id="prismaCategoryBlocks" class="perception-category-blocks"></div>
+      <div class="prisma-gardner">
+        <h5><span class="mdi mdi-book-open-variant" aria-hidden="true"></span> Como este mapa se relaciona com o modelo estendido de Gardner</h5>
+        <div class="perception-table-wrap"><table><tbody>
+          <tr><td>Musical</td><td>equivale a <b>Auditivo</b> neste mapa.</td></tr>
+          <tr><td>Cinética / Cinestésica</td><td>equivale a <b>Corporal (Cinético)</b> neste mapa.</td></tr>
+          <tr><td>Verbo-Linguística</td><td>representada por <b>Verbal</b>.</td></tr>
+          <tr><td>Lógico-Matemática</td><td>representada por <b>Lógico</b>.</td></tr>
+          <tr><td>Espacial / Visual</td><td>desdobrada em <b>Visual</b> e <b>Espacial</b>.</td></tr>
+          <tr><td>Interpessoal · Naturalista · Intrapessoal</td><td>camadas complementares do PRISMA — não pontuadas por este questionário; abordadas em jornadas específicas da plataforma.</td></tr>
+        </tbody></table></div>
+      </div>
+      <div class="prisma-result__actions">
+        <button type="button" class="btn btn-udx-primary" id="btnRestart"><i class="mdi mdi-refresh me-1"></i> Refazer questionário</button>
+        <a class="btn btn-udx-info" href="https://app.updance.workers.dev/"><i class="mdi mdi-apps me-1"></i> Voltar para apps</a>
+      </div>
     </div>
+  </div>
 
-</div>
+  <aside class="perception-workspace__side">
+    <article class="card udx-card perception-side-card"><div class="card-body">
+      <span class="perception-eyebrow">Leitura rápida</span><h3>As seis lentes do PRISMA</h3>
+      <div class="perception-lens-list">
+        <span><i style="--lens:#EAB308"></i>Visual</span><span><i style="--lens:#F97316"></i>Lógico</span>
+        <span><i style="--lens:#7C3AED"></i>Verbal</span><span><i style="--lens:#16A34A"></i>Espacial</span>
+        <span><i style="--lens:#2563EB"></i>Auditivo</span><span><i style="--lens:#E11D48"></i>Cinético</span>
+      </div>
+    </div></article>
+    <article class="card udx-card perception-side-card"><div class="card-body">
+      <span class="perception-eyebrow">Dica</span><h3>Responda pelo que você faz.</h3>
+      <p>Evite escolher aquilo que parece ideal. Pense em como você costuma agir de verdade no cotidiano, no estudo e na dança.</p>
+    </div></article>
+  </aside>
+</section>
+
+</main>
 
 <!-- ======================================================
      RODAPÉ (idêntico ao performer-analyzer)
