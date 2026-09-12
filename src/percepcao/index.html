@@ -433,6 +433,7 @@
 
 
 
+
 <section class="perception-intro-grid" aria-label="Como funciona o PRISMA">
   <article class="card udx-card perception-intro-card">
     <div class="card-body">
@@ -478,7 +479,7 @@
         <div><span class="perception-eyebrow">03 · Resultado</span><h3>Seu perfil de percepção</h3></div>
         <span class="perception-status-pill perception-status-pill--result">Mapa PRISMA</span>
       </div>
-      <p class="lead-muted">Baseado nas suas 18 respostas. Cada categoria abaixo aparece com sua pontuação e uma descrição prática.</p>
+      <p class="lead-muted">Baseado nas suas 18 respostas. Abaixo destacamos apenas os 3 perfis mais presentes no seu resultado, com uma leitura prática voltada à dança.</p>
       <div class="perception-result-visuals" aria-label="Visualizações do resultado PRISMA">
         <section class="perception-result-chart perception-result-chart--bars">
           <div class="perception-visual-head">
@@ -516,7 +517,16 @@
           </div>
         </div>
       </aside>
-      <div id="prismaCategoryBlocks" class="perception-category-blocks"></div>
+      <section class="perception-top-feedbacks" aria-labelledby="topFeedbacksTitle">
+        <div class="perception-top-feedbacks__head">
+          <div>
+            <span class="perception-eyebrow">Seus maiores destaques</span>
+            <h4 id="topFeedbacksTitle">Os 3 perfis mais presentes na sua dança</h4>
+          </div>
+          <span class="perception-top-feedbacks__note">Top 3</span>
+        </div>
+        <div id="prismaCategoryBlocks" class="perception-category-blocks"></div>
+      </section>
       <div class="prisma-gardner">
         <h5><span class="mdi mdi-book-open-variant" aria-hidden="true"></span> Como este mapa se relaciona com o modelo estendido de Gardner</h5>
         <div class="perception-table-wrap"><table><tbody>
@@ -1339,23 +1349,25 @@
             });
         }
 
-        // Blocos descritivos — ordem decrescente por pontuação, empates preservam a ordem canônica das 9 categorias
+        // Blocos descritivos — somente os 3 maiores resultados.
+        // Em caso de empate, preserva-se a ordem canônica das 9 categorias.
         var sorted = CAT_IDS.slice().sort(function(a, b){
             if (totals[b] !== totals[a]) return totals[b] - totals[a];
             return a - b;
         });
 
+        var topFeedbacks = sorted.slice(0, 3);
+
         catBlocks.innerHTML = '';
-        sorted.forEach(function(cid){
+        topFeedbacks.forEach(function(cid){
             var cat = CATEGORIES[cid];
             var block = document.createElement('div');
             block.className = 'cat-block';
 
             var h = document.createElement('h4');
-            var rank = sorted.indexOf(cid);
-            var rankLabel = rank === 0 ? 'Predominante' :
-                            rank <= 2 ? 'Muito presente' :
-                            rank <= 5 ? 'Complementar' : 'A desenvolver';
+            var rank = topFeedbacks.indexOf(cid);
+            var rankLabel = rank === 0 ? 'Maior destaque' :
+                            rank === 1 ? '2º destaque' : '3º destaque';
 
             h.innerHTML =
                 '<span class="cat-swatch" style="background:' + cat.color + '" aria-hidden="true"></span>' +
