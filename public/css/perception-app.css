@@ -63,11 +63,22 @@
 .perception-page .quiz-opt{
   min-width:0;min-height:58px;padding:11px 13px;border-radius:11px;background:rgba(223,224,242,.025);
   border:1.5px solid rgba(223,224,242,.15);display:grid;grid-template-columns:26px 20px minmax(0,1fr);
-  align-items:center;gap:9px;opacity:0;transform:translateY(8px);
+  align-items:center;gap:9px;
+  /* VISIBILIDADE É O ESTADO PADRÃO.
+     A animação parte de opacity:0 via keyframes, mas nunca depende dela
+     para que a resposta exista visualmente. */
+  opacity:1;
+  transform:none;
   transition:border-color 220ms ease,background 220ms ease,transform 220ms ease,box-shadow 220ms ease
 }
-.perception-page .quiz-card.is-visible .quiz-opt{animation:prismaOptionIn 380ms cubic-bezier(.22,.7,.24,1) forwards;animation-delay:calc(70ms + (var(--opt-index) * 28ms))}
-@keyframes prismaOptionIn{to{opacity:1;transform:translateY(0)}}
+.perception-page .quiz-card.is-visible .quiz-opt{
+  animation:prismaOptionIn 380ms cubic-bezier(.22,.7,.24,1) both;
+  animation-delay:calc(70ms + (var(--opt-index) * 28ms))
+}
+@keyframes prismaOptionIn{
+  from{opacity:0;transform:translateY(8px)}
+  to{opacity:1;transform:translateY(0)}
+}
 @media(hover:hover) and (pointer:fine){
   .perception-page .quiz-opt:hover{transform:translateY(-2px);border-color:var(--udx-primary-hot);background:rgba(250,51,161,.055);box-shadow:0 10px 24px rgba(191,4,73,.08)}
 }
@@ -175,5 +186,26 @@
 @media(prefers-reduced-motion:reduce){
   .perception-page *, .perception-page *::before,.perception-page *::after,.prisma-chart-tooltip{
     transition:none!important;animation:none!important;scroll-behavior:auto!important
+  }
+
+  /* Fallback crítico: respostas continuam disponíveis mesmo sem animações. */
+  .perception-page .quiz-card,
+  .perception-page .quiz-opt{
+    opacity:1!important;
+    filter:none!important;
+    transform:none!important;
+  }
+}
+
+
+/* ==========================================================
+   FALLBACK DE VISIBILIDADE DO QUIZ
+   Mantém opções clicáveis/visíveis mesmo quando animações são
+   bloqueadas, interrompidas ou não suportadas pelo navegador.
+========================================================== */
+@supports not (animation-name: prismaOptionIn){
+  .perception-page .quiz-opt{
+    opacity:1!important;
+    transform:none!important;
   }
 }
