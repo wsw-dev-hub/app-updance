@@ -275,43 +275,338 @@
 
 
 /* ==========================================================
-   CORREÇÃO FAB — DISPONÍVEL NOS APPS EM TODAS AS LARGURAS
+   RESPONSIVIDADE CONSOLIDADA — PRISMA / PERCEPÇÃO
    ----------------------------------------------------------
-   O mediaQuery.css global contém:
-     @media (min-width:992px) { .udx-fab { display:none!important; } }
-   Isso fazia o menu desaparecer no desktop.
-   A página Percepção é um app e mantém o FAB também em desktop.
+   Mantém intactas as funcionalidades da versão Top 3 e
+   acrescenta apenas regras de adaptação visual.
 ========================================================== */
-.perception-page .udx-fab{
-  display:flex !important;
-}
 
-.perception-page .udx-fab.is-visible{
-  opacity:1;
-  visibility:visible;
-  transform:translateY(0);
-  pointer-events:auto;
-}
-
-@media(min-width:992px){
-  .perception-page .udx-fab{
-    bottom:24px;
+/* Desktop amplo */
+@media (min-width: 1440px){
+  .perception-main{
+    max-width:1320px;
   }
 
-  .perception-page .udx-fab__radial{
-    width:64px;
-    height:64px;
+  .perception-workspace{
+    grid-template-columns:minmax(0,1fr) 330px;
+    gap:24px;
   }
 
-  .perception-page .udx-fab__core{
-    width:64px;
-    height:64px;
+  .perception-intro-grid{
+    gap:22px;
+  }
+
+  .perception-page .udx-card .card-body,
+  .perception-result{
+    padding:24px;
+  }
+
+  .perception-result .result-chart-wrap,
+  .perception-result .result-radar-wrap{
+    height:370px;
   }
 }
 
-@media(max-width:575.98px){
-  .perception-page .udx-fab{
-    bottom:12px;
-    padding-inline:8px;
+/* Desktop / notebook */
+@media (max-width: 1199.98px){
+  .perception-main{
+    max-width:1140px;
+  }
+
+  .perception-workspace{
+    grid-template-columns:minmax(0,1fr) 290px;
+    gap:18px;
+  }
+
+  .perception-result-visuals{
+    grid-template-columns:minmax(0,1fr) minmax(280px,.9fr);
+  }
+
+  .perception-page .perception-category-blocks{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+}
+
+/* Tablet landscape / notebook compacto */
+@media (max-width: 991.98px){
+  .perception-main{
+    max-width:960px;
+    padding-top:46px;
+  }
+
+  .perception-intro-grid{
+    grid-template-columns:1fr 1fr;
+    gap:16px;
+  }
+
+  .perception-workspace{
+    grid-template-columns:1fr;
+    grid-template-areas:
+      "main"
+      "side";
+  }
+
+  .perception-workspace__side{
+    position:static;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+  }
+
+  .perception-result-visuals{
+    grid-template-columns:1fr;
+  }
+
+  .perception-page .perception-category-blocks{
+    grid-template-columns:1fr;
+  }
+
+  .perception-result .result-chart-wrap{
+    height:360px;
+  }
+
+  .perception-result .result-radar-wrap{
+    height:340px;
+  }
+}
+
+/* Tablet portrait */
+@media (max-width: 767.98px){
+  .perception-main{
+    max-width:720px;
+    padding-top:36px;
+  }
+
+  .perception-intro-grid{
+    grid-template-columns:1fr;
+  }
+
+  .perception-workspace__side{
+    grid-template-columns:1fr;
+  }
+
+  .perception-page .quiz-opts{
+    grid-template-columns:1fr;
+  }
+
+  .perception-page .quiz-stage,
+  .perception-page .quiz-card{
+    min-height:0;
+  }
+
+  .perception-result-help__grid{
+    grid-template-columns:1fr;
+  }
+
+  .perception-table-wrap{
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+  }
+
+  .perception-page .prisma-gardner table{
+    min-width:620px;
+  }
+}
+
+/* Mobile amplo */
+@media (max-width: 575.98px){
+  .perception-main{
+    width:100%;
+    max-width:none;
+    padding:30px 10px 58px;
+  }
+
+  .perception-page-heading{
+    margin-bottom:24px;
+  }
+
+  .perception-page .udx-card .card-body,
+  .perception-result{
+    padding:15px 13px;
+  }
+
+  .perception-section-head{
+    flex-direction:column;
+    align-items:flex-start;
+  }
+
+  .perception-status-pill{
+    align-self:flex-start;
+  }
+
+  .perception-page .quiz-progress{
+    grid-template-columns:1fr;
+    gap:7px;
+  }
+
+  .perception-page .quiz-progress__label{
+    text-align:left;
+  }
+
+  .perception-page .quiz-card{
+    padding:17px 14px;
+  }
+
+  .perception-page .quiz-opt{
+    grid-template-columns:25px 19px minmax(0,1fr);
+    min-height:54px;
+    padding:11px 12px;
+  }
+
+  .perception-page .quiz-opts--color{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+
+  .perception-page .quiz-nav{
+    flex-direction:column;
+    align-items:stretch;
+    gap:10px;
+  }
+
+  .perception-page .quiz-nav__hint{
+    max-width:none;
+    text-align:left;
+  }
+
+  .perception-result .result-chart-wrap{
+    height:410px;
+  }
+
+  .perception-result .result-radar-wrap{
+    height:330px;
+  }
+
+  .perception-top-feedbacks__head{
+    flex-direction:column;
+  }
+
+  .perception-top-feedbacks__note{
+    align-self:flex-start;
+  }
+
+  .perception-result .cat-block h4{
+    grid-template-columns:14px minmax(0,1fr) auto;
+  }
+
+  .cat-rank{
+    grid-column:2 / 4;
+    justify-self:start;
+  }
+
+  .perception-result .prisma-result__actions{
+    display:grid;
+    grid-template-columns:1fr;
+  }
+
+  .perception-result .prisma-result__actions .btn{
+    width:100%;
+  }
+}
+
+/* Mobile */
+@media (max-width: 479.98px){
+  .perception-page-heading .page-heading{
+    font-size:1.35rem;
+  }
+
+  .perception-card-title{
+    align-items:flex-start;
+  }
+
+  .perception-card-icon{
+    flex-basis:40px;
+    width:40px;
+    height:40px;
+    font-size:1.1rem;
+  }
+
+  .perception-lens-list{
+    grid-template-columns:1fr;
+  }
+
+  .perception-result-help{
+    padding:12px;
+  }
+
+  .perception-result .cat-block{
+    padding:13px 12px;
+  }
+}
+
+/* Mobile pequeno */
+@media (max-width: 359.98px){
+  .perception-main{
+    padding-left:8px;
+    padding-right:8px;
+  }
+
+  .perception-page .udx-card .card-body,
+  .perception-result{
+    padding:13px 10px;
+  }
+
+  .perception-page .quiz-opts--color{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+
+  .perception-page .quiz-opt{
+    grid-template-columns:24px 18px minmax(0,1fr);
+    gap:7px;
+  }
+
+  .perception-result .result-chart-wrap{
+    height:390px;
+  }
+
+  .perception-result .result-radar-wrap{
+    height:300px;
+  }
+
+  .perception-status-pill{
+    white-space:normal;
+    text-align:center;
+  }
+}
+
+/* Landscape com pouca altura */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 991.98px){
+  .perception-workspace__side{
+    position:static;
+  }
+
+  .perception-page .quiz-stage,
+  .perception-page .quiz-card{
+    min-height:0;
+  }
+}
+
+/* Dispositivos touch */
+@media (pointer: coarse){
+  .perception-page button,
+  .perception-page .btn,
+  .perception-page .quiz-opt{
+    min-height:44px;
+  }
+
+  .perception-page .quiz-opt{
+    touch-action:manipulation;
+  }
+}
+
+/* Acessibilidade */
+@media (prefers-reduced-motion: reduce){
+  .perception-page *,
+  .perception-page *::before,
+  .perception-page *::after,
+  .prisma-chart-tooltip{
+    transition:none !important;
+    animation:none !important;
+    scroll-behavior:auto !important;
+  }
+
+  .perception-page .quiz-card,
+  .perception-page .quiz-opt{
+    opacity:1 !important;
+    filter:none !important;
+    transform:none !important;
   }
 }
