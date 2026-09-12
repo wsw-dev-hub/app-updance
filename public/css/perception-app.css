@@ -831,3 +831,22 @@
     scroll-behavior:auto!important;
   }
 }
+
+
+/* ==========================================================
+   CORREÇÃO DE POSICIONAMENTO — INTRODUÇÃO PÓS-HERO
+   Garante que o heading do módulo pertença ao fluxo do <main>
+   e nunca seja tratado como parte do header/topbar.
+========================================================== */
+.perception-page-heading{
+  position:relative;
+  inset:auto;
+  z-index:auto;
+  display:block;
+  clear:both;
+}
+
+.members-topbar .perception-page-heading,
+.apps-hero .perception-page-heading{
+  display:none !important;
+}
