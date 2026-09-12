@@ -477,14 +477,43 @@
         <span class="perception-status-pill perception-status-pill--result">Mapa PRISMA</span>
       </div>
       <p class="lead-muted">Baseado nas suas 18 respostas. Cada categoria abaixo aparece com sua pontuação e uma descrição prática.</p>
-      <div class="perception-result-grid">
-        <section class="perception-result-chart"><div class="result-chart-wrap"><canvas id="prismaChart"></canvas></div></section>
-        <aside class="perception-result-help">
-          <span class="perception-eyebrow">Como ler</span>
-          <h4>Observe combinações, não apenas o primeiro lugar.</h4>
-          <p>Categorias próximas indicam caminhos perceptivos que podem trabalhar em conjunto. Use o resultado como referência para experimentar estratégias diferentes.</p>
-        </aside>
+      <div class="perception-result-visuals" aria-label="Visualizações do resultado PRISMA">
+        <section class="perception-result-chart perception-result-chart--bars">
+          <div class="perception-visual-head">
+            <div>
+              <span class="perception-eyebrow">Pontuação absoluta</span>
+              <h4>Distribuição por percepção</h4>
+            </div>
+            <span class="mdi mdi-chart-bar" aria-hidden="true"></span>
+          </div>
+          <div class="result-chart-wrap"><canvas id="prismaChart"></canvas></div>
+        </section>
+
+        <section class="perception-result-chart perception-result-chart--radar">
+          <div class="perception-visual-head">
+            <div>
+              <span class="perception-eyebrow">Perfil relativo</span>
+              <h4>Forma do seu PRISMA</h4>
+            </div>
+            <span class="mdi mdi-radar" aria-hidden="true"></span>
+          </div>
+          <div class="result-radar-wrap"><canvas id="prismaRadarChart"></canvas></div>
+        </section>
       </div>
+
+      <aside class="perception-result-help">
+        <span class="perception-eyebrow">Como interpretar</span>
+        <div class="perception-result-help__grid">
+          <div>
+            <h4>Barras = quantidade de escolhas</h4>
+            <p>Mostram quantas respostas foram associadas a cada forma de percepção.</p>
+          </div>
+          <div>
+            <h4>Radar = relação entre suas forças</h4>
+            <p>Compara cada categoria com o seu maior resultado. O ponto dominante vale 100% e os demais mostram proximidade relativa.</p>
+          </div>
+        </div>
+      </aside>
       <div id="prismaCategoryBlocks" class="perception-category-blocks"></div>
       <div class="prisma-gardner">
         <h5><span class="mdi mdi-book-open-variant" aria-hidden="true"></span> Como este mapa se relaciona com o modelo estendido de Gardner</h5>
@@ -924,6 +953,7 @@
         goingBack: false
     };
     var chartInstance = null;
+    var radarChartInstance = null;
     var TRANSITION_MS = 320;
     var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -993,11 +1023,20 @@
                 btn.appendChild(nm);
                 btn.setAttribute('aria-label', opt.name);
             } else {
+                var key = document.createElement('span');
+                key.className = 'quiz-opt__key';
+                key.textContent = String.fromCharCode(65 + idx);
+                key.setAttribute('aria-hidden', 'true');
+
                 var b = document.createElement('span');
                 b.className = 'quiz-opt__bullet';
                 b.setAttribute('aria-hidden', 'true');
+
                 var txt = document.createElement('span');
+                txt.className = 'quiz-opt__text';
                 txt.textContent = opt.label;
+
+                btn.appendChild(key);
                 btn.appendChild(b);
                 btn.appendChild(txt);
             }
@@ -1160,8 +1199,86 @@
                 }
             }
         });
-        // Chart.js precisa de altura fixa quando maintainAspectRatio: false
-        ctx.canvas.parentNode.style.height = '340px';
+        // Altura controlada pela folha perception-app.css; não escreve estilos inline
+        // para evitar divergência entre breakpoints e preservar a estrutura responsiva.
+
+        // ── Radar complementar ────────────────────────────────────────────────
+        // Usa os MESMOS totais do gráfico de barras. Para complementar a leitura,
+        // o radar converte cada valor em relação ao maior resultado do próprio perfil:
+        // dominante = 100%; demais = proximidade relativa. A pontuação absoluta
+        // continua disponível no gráfico de barras e nos blocos descritivos.
+        if (radarChartInstance){ radarChartInstance.destroy(); radarChartInstance = null; }
+
+        var radarCanvas = document.getElementById('prismaRadarChart');
+        if (radarCanvas){
+            var radarCtx = radarCanvas.getContext('2d');
+            var maxScore = Math.max.apply(null, data.concat([1]));
+            var radarData = data.map(function(v){
+                return Math.round((v / maxScore) * 1000) / 10;
+            });
+
+            radarChartInstance = new Chart(radarCtx, {
+                type: 'radar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Perfil relativo',
+                        data: radarData,
+                        borderColor: '#FA33A1',
+                        backgroundColor: 'rgba(111,66,193,.20)',
+                        borderWidth: 2,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: colors,
+                        pointBorderColor: '#DFE0F2',
+                        pointBorderWidth: 1.5,
+                        pointHoverBorderColor: '#ffffff',
+                        pointHoverBorderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'nearest', intersect: true },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            enabled: true,
+                            callbacks: {
+                                label: function(context){
+                                    var i = context.dataIndex;
+                                    return labels[i] + ': ' + data[i] + ' pt' +
+                                        (data[i] === 1 ? '' : 's') +
+                                        ' · ' + radarData[i].toFixed(1) + '% do dominante';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            min: 0,
+                            max: 100,
+                            ticks: {
+                                stepSize: 25,
+                                display: false,
+                                backdropColor: 'transparent'
+                            },
+                            grid: { color: 'rgba(223,224,242,.12)' },
+                            angleLines: { color: 'rgba(223,224,242,.10)' },
+                            pointLabels: {
+                                color: '#DFE0F2',
+                                font: {
+                                    family: 'Poppins, sans-serif',
+                                    size: 11,
+                                    weight: '600'
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
 
         // Blocos descritivos — ordem decrescente por pontuação, empates preservam ordem canônica 1..6
         var sorted = CAT_IDS.slice().sort(function(a, b){
@@ -1196,6 +1313,7 @@
 
     function restart(){
         if (chartInstance){ chartInstance.destroy(); chartInstance = null; }
+        if (radarChartInstance){ radarChartInstance.destroy(); radarChartInstance = null; }
         state = { i: 0, answers: new Array(QUESTIONS.length).fill(null), goingBack: false };
         catBlocks.innerHTML = '';
         resultPanel.hidden = true;
