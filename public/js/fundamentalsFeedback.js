@@ -118,8 +118,7 @@ function bandBadgeClass(bandaId) {
 // e generateTrainingTipsSimplificado). Fica só o par especialista/simplificado.
 export const MODOS = Object.freeze({
   especialista: { id: 'especialista', nome: 'Especialista', descricao: 'Notas, sub-scores e subtipos técnicos.' },
-  simplificado: { id: 'simplificado', nome: 'Simplificado', descricao: 'Leitura acessível para dançarinos.' },
-  dicas:        { id: 'dicas',        nome: 'Dicas de Treino', descricao: 'Prioridades práticas por fundamento.' }
+  simplificado: { id: 'simplificado', nome: 'Simplificado', descricao: 'Leitura acessível para dançarinos.' }
 });
 export const MODO_PADRAO = 'especialista';
 export function normalizarModo(m) {
@@ -687,63 +686,6 @@ ${blocks}
 </div>`.trim();
 }
 
-
-// ── MODO DICAS DE TREINO ────────────────────────────────────────────────────
-function renderSummaryDicas(scoring) {
-  const ranking = scoring.ranking || [];
-  const byFund = scoring.byFundamental || {};
-  const prioridades = ranking
-    .slice()
-    .sort((a, b) => a.score - b.score)
-    .slice(0, 3);
-
-  const lines = ['DICAS DE TREINO — PRIORIDADES'];
-  prioridades.forEach((r, i) => {
-    const entry = byFund[r.fundamento];
-    const tips = entry ? generateTrainingTipsSimplificado(r.fundamento, entry, 1) : [];
-    lines.push(`${i + 1}. ${fundLabel(r.fundamento)} — ${tips[0] || 'Refine a execução e varie o uso deste fundamento.'}`);
-  });
-  lines.push('');
-  lines.push('Sugestão: treine uma prioridade por bloco e reavalie com um novo vídeo.');
-  return lines.join('\n');
-}
-
-function renderDetailedReportDicas(scoring) {
-  const ranking = scoring.ranking || [];
-  const byFund = scoring.byFundamental || {};
-
-  const ordered = ranking.slice().sort((a, b) => a.score - b.score);
-  const blocks = ordered.map((r, i) => {
-    const entry = byFund[r.fundamento];
-    if (!entry) return '';
-    const tips = generateTrainingTipsSimplificado(r.fundamento, entry, 3);
-    const itens = tips.length
-      ? tips.map((t, idx) => _li(escHtml(t), `${idx + 1}.`, idx === 0 ? 'subir' : 'nota'))
-      : [_li('Mantenha o trabalho atual e busque variações de qualidade.', '✓', 'ok')];
-
-    const intro = _prose([
-      `<strong>${escHtml(fundLabel(r.fundamento))}</strong> — nota atual ${Number(r.score).toFixed(1)}.`,
-      i < 3 ? 'Este fundamento está entre as prioridades de desenvolvimento deste vídeo.' : 'Este fundamento pode ser mantido enquanto as prioridades acima recebem mais atenção.'
-    ]);
-
-    return _bloco(
-      `treino_${r.fundamento}`,
-      'sugestoes',
-      `${i + 1}. ${escHtml(fundLabel(r.fundamento))}`,
-      'mdi-dumbbell',
-      intro + _lista(itens)
-    );
-  }).join('\n');
-
-  return `
-<div class="udx-report udx-report--dicas" data-mode="dicas">
-  ${_bloco('treino_intro', 'veredito', 'Plano de treino por fundamentos', 'mdi-run-fast',
-    _prose('Prioridades ordenadas do fundamento menos consolidado para o mais consolidado. As dicas vêm dos mesmos subscores usados na avaliação.'))}
-  ${blocks}
-  <p class="udx-report__footer">Treine em blocos curtos, filme novamente e compare a evolução antes de aumentar a carga.</p>
-</div>`.trim();
-}
-
 // ── Estado interno + máquina de modo (paridade com explosionFeedback.js) ────
 
 // Chave de persistência (paralelo a 'udx.feedbackMode' e 'udx:explosionFeedbackMode').
@@ -783,22 +725,18 @@ function _pintar(scoring, alvo, modalId, m) {
   if (alvo && typeof alvo === 'object' && 'textContent' in alvo) preEl = alvo;
   else if (typeof alvo === 'string') preEl = doc.getElementById(alvo);
   if (preEl) {
-    preEl.textContent = (m === 'dicas')
-      ? renderSummaryDicas(scoring)
-      : (m === 'simplificado')
-        ? renderSummarySimplificado(scoring)
-        : renderSummary(scoring);
+    preEl.textContent = (m === 'simplificado')
+      ? renderSummarySimplificado(scoring)
+      : renderSummary(scoring);
     if (preEl.dataset) preEl.dataset.mode = m;
   }
 
   // Modal (<div>): innerHTML.
   const modalEl = doc.getElementById(modalId);
   if (modalEl) {
-    modalEl.innerHTML = (m === 'dicas')
-      ? renderDetailedReportDicas(scoring)
-      : (m === 'simplificado')
-        ? renderDetailedReportSimplificado(scoring)
-        : renderDetailedReport(scoring);
+    modalEl.innerHTML = (m === 'simplificado')
+      ? renderDetailedReportSimplificado(scoring)
+      : renderDetailedReport(scoring);
     if (modalEl.dataset) modalEl.dataset.mode = m;
   }
 

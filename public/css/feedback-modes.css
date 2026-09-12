@@ -1,0 +1,27 @@
+/* UDX — Feedbacks em 3 modos */
+.udx-mode-switch{
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+}
+
+.udx-mode-switch__btn{
+  min-height:40px;
+  flex:1 1 145px;
+}
+
+.udx-report--dicas .udx-report__chip{
+  color:var(--udx-primary-hot,#FA33A1);
+}
+
+@media(max-width:575.98px){
+  .udx-mode-switch__btn{
+    flex:1 1 100%;
+  }
+}
+
+@media(pointer:coarse){
+  .udx-mode-switch__btn{
+    min-height:44px;
+  }
+}

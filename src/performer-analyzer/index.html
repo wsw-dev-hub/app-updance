@@ -26,7 +26,8 @@
     <link rel="stylesheet" href="/css/format_modal-trilhas.css">
     <link rel="stylesheet" href="/style.css">
     <link rel="stylesheet" href="/css/mediaQuery.css">
-    <link rel="stylesheet" href="/css/performance-app.css">
+    <link rel="stylesheet" href="/css/performance-shapes.css">
+    <link rel="stylesheet" href="/css/feedback-modes.css">
 
 
     <!-- ================================================================
@@ -398,9 +399,16 @@
         <h3>Qualitativo Coreográfico – Estilo da Coreografia</h3>
         <p class="text-muted small level-tag mb-0">Nível detectado: <strong id="effortLevel">—</strong></p>
         <div class="chart-canvas-wrap"><canvas id="effortDoughnut"></canvas></div>
-        <div class="udx-mode-switch mt-2" role="group" aria-label="Tipo de feedback">
-          <button type="button" class="udx-mode-switch__btn" data-udx-feedback-mode="simplificado" aria-pressed="false"><i class="mdi mdi-comment-text-outline"></i> Simplificado</button>
-          <button type="button" class="udx-mode-switch__btn is-active" data-udx-feedback-mode="especialista" aria-pressed="true"><i class="mdi mdi-chart-box-outline"></i> Especialista</button>
+        <div class="udx-mode-switch mt-2" role="group" aria-label="Tipo de feedback de qualidade de movimento">
+          <button type="button" class="udx-mode-switch__btn" data-udx-feedback-mode="simplificado" aria-pressed="false">
+            <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
+          </button>
+          <button type="button" class="udx-mode-switch__btn is-active" data-udx-feedback-mode="especialista" aria-pressed="true">
+            <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
+          </button>
+          <button type="button" class="udx-mode-switch__btn" data-udx-feedback-mode="dicas" aria-pressed="false">
+            <i class="mdi mdi-dumbbell" aria-hidden="true"></i> Dicas de Treino
+          </button>
         </div>
         <pre id="effortFeedback" class="p-3 mt-2 mb-2 small" style="white-space:pre-wrap; overflow:auto;"></pre>
         <button type="button" class="btn btn-sm btn-udx-modal" data-bs-toggle="modal" data-bs-target="#effortFeedbackModal"><i class="mdi mdi-text-box-search-outline me-1"></i> Ver análise detalhada</button>
@@ -411,8 +419,15 @@
         <p class="text-muted small level-tag mb-0">Faixa dominante: <strong id="fundamentalsDominant">—</strong></p>
         <div class="chart-canvas-wrap"><canvas id="fundamentalsChart"></canvas></div>
         <div class="udx-mode-switch mt-2" role="group" aria-label="Tipo de feedback dos fundamentos">
-          <button type="button" class="udx-mode-switch__btn" data-udx-fundamentals-feedback-mode="simplificado" aria-pressed="false"><i class="mdi mdi-comment-text-outline"></i> Simplificado</button>
-          <button type="button" class="udx-mode-switch__btn is-active" data-udx-fundamentals-feedback-mode="especialista" aria-pressed="true"><i class="mdi mdi-chart-box-outline"></i> Especialista</button>
+          <button type="button" class="udx-mode-switch__btn" data-udx-fundamentals-feedback-mode="simplificado" aria-pressed="false">
+            <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
+          </button>
+          <button type="button" class="udx-mode-switch__btn is-active" data-udx-fundamentals-feedback-mode="especialista" aria-pressed="true">
+            <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
+          </button>
+          <button type="button" class="udx-mode-switch__btn" data-udx-fundamentals-feedback-mode="dicas" aria-pressed="false">
+            <i class="mdi mdi-dumbbell" aria-hidden="true"></i> Dicas de Treino
+          </button>
         </div>
         <pre id="fundamentalsFeedback" class="p-3 mt-2 mb-2 small" style="white-space:pre-wrap; overflow:auto;"></pre>
         <button type="button" class="btn btn-sm btn-udx-modal" data-bs-toggle="modal" data-bs-target="#fundamentalsFeedbackModal"><i class="mdi mdi-text-box-search-outline me-1"></i> Ver notas e feedback detalhados</button>
@@ -560,7 +575,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="effortFeedbackModalTitle">
-          <i class="mdi mdi-map-marker-path" aria-hidden="true"></i> Análise Coreográfica — Feedback por Objetivo
+          <i class="mdi mdi-map-marker-path" aria-hidden="true"></i> Qualidade de Movimento — Feedback Coreográfico
         </h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
       </div>
@@ -570,23 +585,20 @@
         </div>
       </div>
       <div class="modal-footer">
-        <!-- Segunda instância do seletor: permite trocar de modo sem fechar o
-             relatório. me-auto empurra o "Fechar" para a direita (o footer do
-             Bootstrap é flex com justify-content:flex-end). -->
-        <div class="udx-mode-switch me-auto" role="group" aria-label="Tipo de feedback por segmento">
-            <button type="button" class="udx-mode-switch__btn"
-                    data-udx-exp-feedback-mode="simplificado" aria-pressed="false">
-                <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
-            </button>
-            <button type="button" class="udx-mode-switch__btn is-active"
-                    data-udx-exp-feedback-mode="especialista" aria-pressed="true">
-                <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
-            </button>
-            <button type="button" class="udx-mode-switch__btn"
-                    data-udx-exp-feedback-mode="dicas" aria-pressed="false">
-                <i class="mdi mdi-dumbbell" aria-hidden="true"></i> Dicas de Treino
-            </button>
-            </div>
+        <div class="udx-mode-switch me-auto" role="group" aria-label="Tipo de feedback de qualidade de movimento">
+          <button type="button" class="udx-mode-switch__btn"
+                  data-udx-feedback-mode="simplificado" aria-pressed="false">
+            <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
+          </button>
+          <button type="button" class="udx-mode-switch__btn is-active"
+                  data-udx-feedback-mode="especialista" aria-pressed="true">
+            <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
+          </button>
+          <button type="button" class="udx-mode-switch__btn"
+                  data-udx-feedback-mode="dicas" aria-pressed="false">
+            <i class="mdi mdi-dumbbell" aria-hidden="true"></i> Dicas de Treino
+          </button>
+        </div>
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
       </div>
     </div>
@@ -653,21 +665,19 @@
         </div>
       </div>
       <div class="modal-footer">
-        <!-- N2c: segunda instância do seletor (paridade com #effortFeedbackModal
-             L597-610 e #explosionFeedbackModal L635-648). Permite trocar de
-             modo sem fechar o relatório. me-auto empurra o "Fechar" para a
-             direita (o footer do Bootstrap é flex com justify-content:flex-end).
-             O mesmo listener global de fundamentalsFeedback.js atende ambas
-             as instâncias (chart-section + modal-footer) via delegação. -->
         <div class="udx-mode-switch me-auto" role="group" aria-label="Tipo de feedback dos fundamentos">
-            <button type="button" class="udx-mode-switch__btn"
-                    data-udx-fundamentals-feedback-mode="simplificado" aria-pressed="false">
-                <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
-            </button>
-            <button type="button" class="udx-mode-switch__btn is-active"
-                    data-udx-fundamentals-feedback-mode="especialista" aria-pressed="true">
-                <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
-            </button>
+          <button type="button" class="udx-mode-switch__btn"
+                  data-udx-fundamentals-feedback-mode="simplificado" aria-pressed="false">
+            <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
+          </button>
+          <button type="button" class="udx-mode-switch__btn is-active"
+                  data-udx-fundamentals-feedback-mode="especialista" aria-pressed="true">
+            <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
+          </button>
+          <button type="button" class="udx-mode-switch__btn"
+                  data-udx-fundamentals-feedback-mode="dicas" aria-pressed="false">
+            <i class="mdi mdi-dumbbell" aria-hidden="true"></i> Dicas de Treino
+          </button>
         </div>
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
       </div>
@@ -941,7 +951,7 @@
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (u) {
             //if (!u || !u.email) { location.href = '/entrar/'; return; }
-            if (!u || !u.email) { location.href = 'https://blog.updance.workers.dev/entrar/'; return; }
+            //if (!u || !u.email) { location.href = 'https://blog.updance.workers.dev/entrar/'; return; }
 
             var types = (Array.isArray(u.types) && u.types.length)
                 ? u.types
@@ -962,7 +972,7 @@
         btnSair.addEventListener('click', function () {
             fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
                 .catch(function () {})
-                .finally(function () { location.href = '/'; });
+                //.finally(function () { location.href = '/'; });
         });
     }
 }());

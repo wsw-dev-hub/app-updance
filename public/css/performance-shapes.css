@@ -1,777 +1,389 @@
 /* ==========================================================
-   PERFORMER ANALYZER — EXPERIÊNCIA UDX / CLIENTE
-   ----------------------------------------------------------
-   Atualização de apresentação:
-   - mantém header e hero sob as folhas globais;
-   - melhora hierarquia, legibilidade e sensação de produto;
-   - preserva a linguagem do app Ritmo e os tokens UP Dance;
-   - não altera IDs, eventos ou contratos funcionais.
+   PERFORMANCE ANALYZER — NOVA LINGUAGEM DE FORMAS
+   Escopo exclusivo: corpo da página ABAIXO do hero.
+   Header e hero NÃO são alterados.
+   Mantém tokens e cromática oficiais da UP Dance.
 ========================================================== */
 
 .performance-shapes{
-  --pf-surface:rgba(2,2,26,.72);
-  --pf-surface-2:rgba(17,2,115,.16);
-  --pf-surface-3:rgba(111,66,193,.10);
-  --pf-surface-4:rgba(255,255,255,.035);
-  --pf-border:var(--udx-border);
-  --pf-border-strong:rgba(223,224,242,.18);
-  --pf-grad:var(--seg-grad,var(--udx-grad-apps));
-  --pf-grad-soft:var(--seg-grad-soft,linear-gradient(135deg,rgba(191,4,73,.16),rgba(111,66,193,.18)));
-  --pf-glow:var(--seg-glow,rgba(191,4,73,.32));
-  --pf-text:var(--udx-text);
-  --pf-muted:var(--udx-text-muted);
-  overflow-x:hidden;
+    --pf-cut: 18px;
+    --pf-cut-sm: 11px;
+    --pf-rail: 4px;
+    --pf-surface: rgba(2,2,26,.70);
+    --pf-surface-soft: rgba(17,2,115,.16);
+    --pf-border: var(--udx-border);
+    --pf-grad: var(--udx-grad-apps);
 }
 
 /* ==========================================================
-   1. ÁREA PRINCIPAL
+   1. CARDS PRINCIPAIS
+   Deixam de ser retângulos arredondados genéricos e passam a
+   usar canto diagonal + canto oposto amplo.
 ========================================================== */
 
-.performance-main{
-  max-width:1280px;
-  padding-top:56px;
-  padding-bottom:84px;
+.performance-shapes .container.my-5 .pf-shape-card{
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--pf-border);
+    border-radius: 0 22px 0 22px;
+    background:
+        linear-gradient(145deg, rgba(111,66,193,.09), transparent 46%),
+        var(--pf-surface);
+    box-shadow: var(--udx-shadow-card);
 }
 
-.performance-page-heading{
-  position:relative;
-  max-width:760px;
-  margin:0 auto 34px;
+.performance-shapes .container.my-5 .pf-shape-card::before{
+    content:"";
+    position:absolute;
+    left:0;
+    top:0;
+    width:72px;
+    height:4px;
+    background:var(--pf-grad);
+    box-shadow:0 0 16px rgba(102,16,242,.45);
 }
 
-.performance-section-index,
-.performance-eyebrow{
-  color:var(--udx-primary-hot);
-  font-size:.68rem;
-  font-weight:700;
-  letter-spacing:.13em;
-  text-transform:uppercase;
+.performance-shapes .container.my-5 .pf-shape-card::after{
+    content:"";
+    position:absolute;
+    right:-18px;
+    bottom:-18px;
+    width:54px;
+    height:54px;
+    border:1px solid rgba(111,66,193,.20);
+    transform:rotate(45deg);
+    pointer-events:none;
 }
 
-.performance-shapes .page-heading{
-  margin:.28rem 0 .45rem;
-  letter-spacing:-.025em;
+.performance-shapes .container.my-5 .pf-shape-card--controls{
+    border-radius:22px 0 22px 0;
 }
 
-.performance-page-heading .text-muted{
-  max-width:640px;
-  margin-inline:auto;
-  line-height:1.6;
+.performance-shapes .container.my-5 .pf-shape-card--controls::before{
+    left:auto;
+    right:0;
+    background:linear-gradient(90deg,var(--udx-primary-hot),var(--udx-primary-orange));
 }
 
 /* ==========================================================
-   2. SUPERFÍCIES / CARDS
+   2. INPUTS / SELECTS
+   Formas chanfradas, mantendo interação nativa.
 ========================================================== */
 
-.performance-shapes .udx-card,
-.performance-shapes .chart-section{
-  position:relative;
-  border:1px solid var(--pf-border);
-  background:
-    radial-gradient(circle at 100% 0,rgba(111,66,193,.055),transparent 32%),
-    var(--pf-surface);
-  box-shadow:var(--udx-shadow-card);
-  backdrop-filter:blur(9px);
-  -webkit-backdrop-filter:blur(9px);
-  transition:border-color .22s ease,box-shadow .22s ease,transform .22s ease;
+.performance-shapes .container.my-5 .pf-file-input,
+.performance-shapes .container.my-5 .pf-select{
+    min-height:46px;
+    border-radius:0 12px 0 12px;
+    border:1px solid rgba(223,224,242,.18);
+    background-color:rgba(17,2,115,.16);
+    color:var(--udx-text);
+    box-shadow:inset 3px 0 0 rgba(250,51,161,.55);
 }
 
-.performance-shapes .udx-card{
-  border-radius:var(--udx-radius-lg);
-  overflow:hidden;
-}
-
-.performance-shapes .udx-card::before{
-  content:"";
-  position:absolute;
-  inset:0 auto auto 0;
-  width:100%;
-  height:3px;
-  background:var(--pf-grad);
-  opacity:.9;
-  box-shadow:0 0 18px rgba(102,16,242,.25);
-  pointer-events:none;
-}
-
-.performance-shapes .udx-card:hover,
-.performance-shapes .chart-section:hover{
-  border-color:var(--udx-border-hover);
-  box-shadow:var(--udx-shadow-hover);
+.performance-shapes .container.my-5 .pf-file-input:focus,
+.performance-shapes .container.my-5 .pf-select:focus{
+    border-color:var(--udx-primary-hot);
+    box-shadow:
+        inset 3px 0 0 var(--udx-primary-hot),
+        0 0 0 3px rgba(250,51,161,.08);
 }
 
 /* ==========================================================
-   3. ENTRADA + CONFIGURAÇÃO
+   3. BOTÕES
+   Botões funcionais permanecem iguais em id e comportamento,
+   mas recebem formato assimétrico.
 ========================================================== */
 
-.performance-control-grid{
-  display:grid;
-  grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);
-  gap:18px;
-  margin-bottom:24px;
-  align-items:stretch;
+.performance-shapes .container.my-5 .btn-udx-primary,
+.performance-shapes .container.my-5 .btn-udx-warning,
+.performance-shapes .container.my-5 .btn-udx-success,
+.performance-shapes .container.my-5 .btn-udx-info,
+.performance-shapes .container.my-5 .btn-udx-modal{
+    border-radius:0 12px 0 12px;
+    clip-path:polygon(
+        10px 0,
+        100% 0,
+        100% calc(100% - 10px),
+        calc(100% - 10px) 100%,
+        0 100%,
+        0 10px
+    );
 }
 
-.performance-upload-card,
-.performance-settings-card{
-  min-height:100%;
-}
-
-.performance-upload-card .card-body,
-.performance-settings-card .card-body{
-  padding:22px;
-}
-
-.performance-card-title{
-  display:flex;
-  align-items:center;
-  gap:12px;
-}
-
-.performance-card-icon{
-  display:grid;
-  place-items:center;
-  flex:0 0 auto;
-  width:46px;
-  height:46px;
-  border-radius:14px;
-  background:linear-gradient(145deg,rgba(191,4,73,.18),rgba(111,66,193,.12));
-  color:var(--udx-primary-hot);
-  border:1px solid rgba(191,4,73,.24);
-  box-shadow:0 10px 24px rgba(191,4,73,.10);
-  font-size:1.28rem;
-}
-
-.performance-card-icon--alt{
-  color:#c7b5ff;
-  background:linear-gradient(145deg,rgba(111,66,193,.18),rgba(67,10,191,.12));
-  border-color:rgba(111,66,193,.30);
-}
-
-.performance-card-title h5{
-  margin:1px 0 0;
-  font-size:1rem;
-  font-weight:650;
-}
-
-.performance-file-control{
-  display:grid;
-  grid-template-columns:auto 1fr;
-  gap:14px;
-  align-items:center;
-  min-height:96px;
-  padding:18px;
-  border:1px dashed rgba(223,224,242,.25);
-  border-radius:14px;
-  background:
-    linear-gradient(135deg,rgba(191,4,73,.055),rgba(111,66,193,.07)),
-    rgba(17,2,115,.12);
-  cursor:pointer;
-  transition:border-color .2s ease,background .2s ease,transform .2s ease;
-}
-
-.performance-file-control:hover{
-  border-color:var(--udx-primary-hot);
-  background:
-    linear-gradient(135deg,rgba(191,4,73,.09),rgba(111,66,193,.10)),
-    rgba(17,2,115,.15);
-  transform:translateY(-1px);
-}
-
-.performance-file-control>input{display:none}
-
-.performance-file-control>.mdi{
-  display:grid;
-  place-items:center;
-  width:46px;
-  height:46px;
-  border-radius:12px;
-  color:var(--udx-primary-hot);
-  background:rgba(250,51,161,.08);
-  font-size:1.65rem;
-}
-
-.performance-file-control__copy{
-  display:flex;
-  flex-direction:column;
-  min-width:0;
-  gap:3px;
-}
-
-.performance-file-control__copy strong{
-  font-size:.92rem;
-  color:var(--pf-text);
-}
-
-.performance-file-control__copy small{
-  color:var(--pf-muted);
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-}
-
-.performance-status-list{
-  min-height:72px;
-  display:grid;
-  align-content:center;
-  color:var(--pf-muted);
-  padding:10px 12px;
-  border-radius:10px;
-  background:rgba(223,224,242,.025);
-  border:1px solid rgba(223,224,242,.06);
-}
-
-.performance-status-list p{
-  margin-bottom:.25rem;
-}
-
-.performance-actions{
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:10px;
-}
-
-.performance-actions .btn{
-  min-height:44px;
-  font-weight:650;
-  border-radius:10px;
-}
-
-.performance-progress{
-  height:8px;
-  border-radius:999px;
-  overflow:hidden;
-  background:rgba(223,224,242,.08);
-}
-
-.performance-progress .progress-bar{
-  background:var(--pf-grad);
-  box-shadow:0 0 18px rgba(102,16,242,.25);
-}
-
-.performance-options{
-  display:grid;
-  gap:8px;
-  padding:12px;
-  border-radius:12px;
-  background:rgba(17,2,115,.11);
-  border:1px solid var(--pf-border);
-}
-
-.performance-options .form-check{
-  display:flex;
-  align-items:center;
-  gap:10px;
-  min-height:40px;
-  margin:0;
-  padding:8px 10px;
-  border-radius:9px;
-  transition:background .18s ease;
-}
-
-.performance-options .form-check:hover{
-  background:rgba(223,224,242,.035);
-}
-
-.performance-options .form-check-input{
-  margin:0;
-  flex:0 0 auto;
-}
-
-.performance-options .form-check-input:checked{
-  background-color:var(--udx-primary);
-  border-color:var(--udx-primary-hot);
-}
-
-.performance-settings-card .udx-field{
-  padding:13px;
-  border-radius:12px;
-  background:rgba(223,224,242,.025);
-  border:1px solid rgba(223,224,242,.06);
-}
-
-.performance-settings-card .form-select{
-  min-height:44px;
-  border-radius:9px;
-  border:1px solid var(--pf-border-strong);
-  background-color:rgba(2,2,26,.56);
-  color:var(--pf-text);
-}
-
-.performance-settings-card .form-select:focus{
-  border-color:var(--udx-primary-hot);
-  box-shadow:0 0 0 .18rem rgba(250,51,161,.12);
+.performance-shapes .container.my-5 .btn-udx-primary:hover,
+.performance-shapes .container.my-5 .btn-udx-warning:hover,
+.performance-shapes .container.my-5 .btn-udx-success:hover,
+.performance-shapes .container.my-5 .btn-udx-info:hover,
+.performance-shapes .container.my-5 .btn-udx-modal:hover{
+    transform:translateY(-1px);
 }
 
 /* ==========================================================
-   4. ÁREA PRINCIPAL DE VISUALIZAÇÃO
+   4. PROGRESSO
+   Trilho deixa de ser cápsula e assume geometria segmentada.
 ========================================================== */
 
-.performance-workspace{
-  display:grid;
-  grid-template-columns:minmax(0,1fr) 310px;
-  gap:18px;
-  align-items:start;
-  margin-bottom:26px;
+.performance-shapes .container.my-5 .pf-progress{
+    height:10px;
+    overflow:hidden;
+    border-radius:0;
+    clip-path:polygon(
+        7px 0,
+        100% 0,
+        calc(100% - 7px) 100%,
+        0 100%
+    );
+    background:
+        repeating-linear-gradient(
+            90deg,
+            rgba(223,224,242,.08) 0 18px,
+            rgba(223,224,242,.03) 18px 20px
+        );
 }
 
-.performance-workspace__main{
-  min-width:0;
-}
-
-.performance-workspace__side{
-  position:sticky;
-  top:88px;
-  display:grid;
-  gap:14px;
-}
-
-.performance-preview-card .card-body{
-  padding:22px;
-}
-
-.performance-section-head{
-  display:flex;
-  justify-content:space-between;
-  align-items:flex-start;
-  gap:16px;
-  margin-bottom:18px;
-}
-
-.performance-section-head h3{
-  margin:3px 0 0;
-  font-size:1.15rem;
-  font-weight:650;
-}
-
-.performance-status-pill{
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  min-height:28px;
-  padding:5px 10px;
-  border-radius:999px;
-  border:1px solid rgba(111,66,193,.28);
-  background:rgba(111,66,193,.12);
-  color:#c7b9f3;
-  font-size:.66rem;
-  font-weight:700;
-  white-space:nowrap;
-}
-
-.performance-video-wrap{
-  position:relative;
-  overflow:hidden;
-  border-radius:16px;
-  border:1px solid rgba(223,224,242,.14);
-  background:#000;
-  box-shadow:
-    0 18px 50px rgba(0,0,0,.26),
-    inset 0 0 0 1px rgba(255,255,255,.02);
-}
-
-.performance-video-wrap::after{
-  content:"";
-  position:absolute;
-  inset:0;
-  pointer-events:none;
-  border-radius:inherit;
-  box-shadow:inset 0 -60px 90px rgba(2,2,26,.14);
-}
-
-.performance-timeline{
-  margin-top:16px !important;
-  padding:13px 14px !important;
-  border-radius:12px;
-  background:rgba(223,224,242,.025);
-  border:1px solid rgba(223,224,242,.07);
-}
-
-.performance-timeline .timeline{
-  border-radius:999px;
+.performance-shapes .container.my-5 .pf-progress .progress-bar{
+    background:var(--pf-grad);
 }
 
 /* ==========================================================
-   5. COLUNA DE APOIO
+   5. MOLDURA DO VÍDEO
+   Área principal visual passa a ter recorte angular inspirado
+   em tela técnica, mantendo vídeo/canvas intactos.
 ========================================================== */
 
-.performance-guide-card .card-body,
-.performance-help-card .card-body{
-  padding:18px;
+.performance-shapes .container.my-5 .pf-video-frame{
+    position:relative;
+    overflow:hidden;
+    border:1px solid rgba(111,66,193,.30);
+    border-radius:0;
+    clip-path:polygon(
+        18px 0,
+        calc(100% - 18px) 0,
+        100% 18px,
+        100% calc(100% - 18px),
+        calc(100% - 18px) 100%,
+        18px 100%,
+        0 calc(100% - 18px),
+        0 18px
+    );
+    background:#000;
+    box-shadow:
+        0 18px 46px rgba(0,0,0,.34),
+        0 0 0 1px rgba(111,66,193,.14);
 }
 
-.performance-guide-list{
-  display:grid;
-  gap:10px;
-}
-
-.performance-guide-list>div{
-  display:grid;
-  grid-template-columns:18px 1fr;
-  gap:10px;
-  align-items:start;
-  padding:10px;
-  border-radius:10px;
-  background:rgba(223,224,242,.025);
-  border:1px solid rgba(223,224,242,.05);
-}
-
-.performance-guide-list p{
-  margin:0;
-  color:var(--pf-muted);
-  font-size:.74rem;
-  line-height:1.48;
-}
-
-.performance-guide-list p strong{
-  color:var(--pf-text);
-  font-size:.76rem;
-}
-
-.performance-guide-dot{
-  width:9px;
-  height:9px;
-  margin-top:4px;
-  border-radius:50%;
-  background:var(--udx-primary-hot);
-  box-shadow:0 0 10px rgba(250,51,161,.5);
-}
-
-.performance-guide-dot--b{
-  background:#8e6ff0;
-  box-shadow:0 0 10px rgba(111,66,193,.55);
-}
-
-.performance-guide-dot--c{
-  background:var(--udx-cyan);
-  box-shadow:0 0 10px rgba(102,255,255,.38);
-}
-
-.performance-flow-list{
-  margin:0;
-  padding-left:1.15rem;
-  color:var(--pf-muted);
-  font-size:.75rem;
-  line-height:1.7;
-}
-
-.performance-flow-list li+li{
-  margin-top:5px;
+.performance-shapes .container.my-5 .pf-video-frame::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    z-index:5;
+    background:
+        linear-gradient(90deg,var(--udx-primary-hot),transparent 14%) top left/42% 2px no-repeat,
+        linear-gradient(180deg,var(--udx-spark-blue),transparent 16%) top right/2px 42% no-repeat,
+        linear-gradient(270deg,var(--udx-primary-hot),transparent 14%) bottom right/42% 2px no-repeat,
+        linear-gradient(0deg,var(--udx-spark-blue),transparent 16%) bottom left/2px 42% no-repeat;
 }
 
 /* ==========================================================
-   6. ANÁLISES
+   6. TIMELINE
+   Trilha técnica mais linear, com extremidades recortadas.
 ========================================================== */
 
-.performance-analysis-section{
-  margin-top:28px;
-}
-
-.performance-section-head--analysis{
-  padding:0 2px;
-  margin-bottom:16px;
-}
-
-.performance-analysis-grid{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:18px;
-}
-
-.performance-analysis-card{
-  min-width:0;
-  margin-top:0 !important;
-  border-radius:var(--udx-radius-lg);
-}
-
-.performance-analysis-card--fundamentals{
-  grid-column:1/-1;
-}
-
-.performance-analysis-card>h3,
-.performance-results-section h3{
-  position:relative;
-  margin:0 0 6px;
-  padding-left:16px;
-  color:var(--pf-text);
-  font-size:1.05rem;
-  font-weight:650;
-}
-
-.performance-analysis-card>h3::before,
-.performance-results-section h3::before{
-  content:"";
-  position:absolute;
-  left:0;
-  top:4px;
-  bottom:4px;
-  width:5px;
-  border-radius:3px;
-  background-image:var(--pf-grad);
-  box-shadow:0 0 12px rgba(102,16,242,.40);
-}
-
-.performance-analysis-card .level-tag{
-  margin-top:5px;
-}
-
-.performance-analysis-card .level-tag strong{
-  display:inline-flex;
-  align-items:center;
-  min-height:24px;
-  padding:3px 9px;
-  border-radius:999px;
-  background:var(--pf-grad-soft);
-  color:var(--pf-text);
-  border:1px solid rgba(111,66,193,.20);
-}
-
-.performance-analysis-card .chart-canvas-wrap{
-  margin-top:14px;
-  padding:12px;
-  border:1px solid rgba(223,224,242,.075);
-  border-radius:12px;
-  background:
-    linear-gradient(180deg,rgba(255,255,255,.01),transparent),
-    rgba(2,2,26,.28);
-}
-
-.performance-shapes .udx-mode-switch{
-  display:flex;
-  flex-wrap:wrap;
-  gap:5px;
-  padding:5px;
-  border:1px solid var(--pf-border);
-  border-radius:11px;
-  background:rgba(17,2,115,.11);
-}
-
-.performance-shapes .udx-mode-switch__btn{
-  border-radius:8px;
-  min-height:34px;
-}
-
-.performance-shapes .udx-mode-switch__btn.is-active{
-  background-image:var(--pf-grad);
-  color:#fff;
-  box-shadow:0 5px 16px rgba(102,16,242,.16);
-}
-
-.performance-shapes pre{
-  border:1px solid rgba(223,224,242,.10);
-  border-radius:11px;
-  background:
-    linear-gradient(135deg,rgba(111,66,193,.045),transparent 44%),
-    rgba(2,2,26,.44);
-  color:var(--pf-text);
-  line-height:1.52;
-}
-
-.performance-analysis-card .btn-udx-modal{
-  margin-top:4px;
+.performance-shapes .container.my-5 .timeline-container .timeline{
+    height:10px;
+    border-radius:0;
+    clip-path:polygon(
+        8px 0,
+        100% 0,
+        calc(100% - 8px) 100%,
+        0 100%
+    );
 }
 
 /* ==========================================================
-   7. RESULTADOS / EXPORTAÇÃO
+   7. CHART SECTIONS
+   Cada bloco analítico recebe placa facetada, não "card".
 ========================================================== */
 
-.performance-results-section{
-  margin-top:26px;
-  border-radius:var(--udx-radius-lg);
+.performance-shapes .container.my-5 .pf-chart{
+    position:relative;
+    overflow:hidden;
+    border:1px solid var(--pf-border);
+    border-radius:0 24px 0 24px;
+    background:
+        radial-gradient(circle at 100% 0,rgba(111,66,193,.12),transparent 34%),
+        rgba(2,2,26,.68);
+    box-shadow:var(--udx-shadow-card);
 }
 
-.performance-results-section #output{
-  max-height:360px;
-  border-left:3px solid var(--udx-primary-hot);
+.performance-shapes .container.my-5 .pf-chart::before{
+    content:"";
+    position:absolute;
+    left:0;
+    top:0;
+    bottom:0;
+    width:4px;
+    background:var(--pf-grad);
+    box-shadow:0 0 18px rgba(102,16,242,.42);
 }
 
-.performance-results-section .btn{
-  min-height:40px;
-  border-radius:9px;
+.performance-shapes .container.my-5 .pf-chart::after{
+    content:"";
+    position:absolute;
+    right:0;
+    top:0;
+    width:68px;
+    height:68px;
+    border-top:1px solid rgba(250,51,161,.26);
+    border-right:1px solid rgba(250,51,161,.26);
+    clip-path:polygon(35% 0,100% 0,100% 65%);
+    pointer-events:none;
+}
+
+.performance-shapes .container.my-5 .pf-chart--effort{
+    border-radius:24px 0 24px 0;
+}
+
+.performance-shapes .container.my-5 .pf-chart--fundamentals{
+    border-radius:0 30px 0 30px;
+}
+
+.performance-shapes .container.my-5 .pf-chart--results{
+    border-radius:18px 0 18px 0;
+}
+
+/* Títulos assumem barra/placa ao invés de simples linha */
+.performance-shapes .container.my-5 .pf-chart > h3{
+    display:inline-flex;
+    align-items:center;
+    min-height:38px;
+    margin-left:-22px;
+    padding:8px 18px 8px 28px;
+    border-radius:0 999px 999px 0;
+    background:linear-gradient(90deg,rgba(191,4,73,.18),rgba(111,66,193,.10));
+    border-right:1px solid rgba(111,66,193,.26);
 }
 
 /* ==========================================================
-   8. MICROINTERAÇÕES
+   8. CANVAS DOS GRÁFICOS
+   Moldura interna facetada.
 ========================================================== */
 
-.performance-shapes button,
-.performance-shapes .btn,
-.performance-shapes label,
-.performance-shapes .form-select{
-  transition:
-    background-color .18s ease,
-    border-color .18s ease,
-    box-shadow .18s ease,
-    transform .18s ease;
-}
-
-.performance-shapes .btn:hover:not(:disabled){
-  transform:translateY(-1px);
+.performance-shapes .container.my-5 .pf-chart .chart-canvas-wrap{
+    position:relative;
+    overflow:hidden;
+    padding:10px;
+    border:1px solid rgba(223,224,242,.08);
+    border-radius:16px 0 16px 0;
+    background:rgba(2,2,26,.34);
 }
 
 /* ==========================================================
-   9. LIGHT MODE
+   9. SWITCHES DE FEEDBACK
+   Pílulas viram abas chanfradas.
 ========================================================== */
 
-[data-bs-theme="light"] .performance-shapes{
-  --pf-surface:rgba(255,255,255,.82);
-  --pf-surface-2:rgba(87,8,166,.045);
-  --pf-surface-4:rgba(87,8,166,.025);
+.performance-shapes .container.my-5 .udx-mode-switch{
+    gap:5px;
+    padding:4px;
+    border-radius:0 12px 0 12px;
+    background:rgba(17,2,115,.16);
 }
 
-[data-bs-theme="light"] .performance-shapes .udx-card,
-[data-bs-theme="light"] .performance-shapes .chart-section{
-  background:
-    radial-gradient(circle at 100% 0,rgba(111,66,193,.04),transparent 32%),
-    rgba(255,255,255,.86);
+.performance-shapes .container.my-5 .udx-mode-switch__btn{
+    border-radius:0 8px 0 8px;
 }
 
-[data-bs-theme="light"] .performance-shapes pre,
-[data-bs-theme="light"] .performance-analysis-card .chart-canvas-wrap,
-[data-bs-theme="light"] .performance-status-list,
-[data-bs-theme="light"] .performance-guide-list>div,
-[data-bs-theme="light"] .performance-timeline{
-  background:rgba(87,8,166,.035);
-  color:#270140;
-}
-
-[data-bs-theme="light"] .performance-settings-card .form-select{
-  background:#fff;
-  color:#270140;
+.performance-shapes .container.my-5 .udx-mode-switch__btn.is-active{
+    clip-path:polygon(
+        7px 0,
+        100% 0,
+        100% calc(100% - 7px),
+        calc(100% - 7px) 100%,
+        0 100%,
+        0 7px
+    );
 }
 
 /* ==========================================================
-   10. RESPONSIVIDADE
+   10. PAINÉIS TEXTUAIS / OUTPUT
 ========================================================== */
 
-@media(max-width:1100px){
-  .performance-workspace{
-    grid-template-columns:minmax(0,1fr) 270px;
-  }
+.performance-shapes .container.my-5 pre{
+    border:1px solid rgba(223,224,242,.10);
+    border-radius:0 14px 0 14px;
+    background:
+        linear-gradient(135deg,rgba(111,66,193,.08),transparent 45%),
+        rgba(2,2,26,.50);
 }
 
-@media(max-width:991.98px){
-  .performance-control-grid{
-    grid-template-columns:1fr;
-  }
-
-  .performance-workspace{
-    grid-template-columns:1fr;
-  }
-
-  .performance-workspace__side{
-    position:static;
-    grid-template-columns:1fr 1fr;
-  }
-
-  .performance-analysis-grid{
-    grid-template-columns:1fr;
-  }
-
-  .performance-analysis-card--fundamentals{
-    grid-column:auto;
-  }
+.performance-shapes .container.my-5 .pf-output{
+    border-left:4px solid var(--udx-primary-hot);
 }
+
+/* ==========================================================
+   11. LIGHT MODE
+========================================================== */
+
+[data-bs-theme="light"] .performance-shapes .container.my-5 .pf-shape-card,
+[data-bs-theme="light"] .performance-shapes .container.my-5 .pf-chart{
+    background:
+        linear-gradient(145deg,rgba(111,66,193,.045),transparent 46%),
+        rgba(255,255,255,.82);
+}
+
+[data-bs-theme="light"] .performance-shapes .container.my-5 .pf-chart .chart-canvas-wrap,
+[data-bs-theme="light"] .performance-shapes .container.my-5 pre{
+    background:rgba(87,8,166,.035);
+}
+
+/* ==========================================================
+   12. RESPONSIVIDADE
+========================================================== */
 
 @media(max-width:767.98px){
-  .performance-main{
-    padding-top:38px;
-  }
+    .performance-shapes{
+        --pf-cut:12px;
+    }
 
-  .performance-workspace__side{
-    grid-template-columns:1fr;
-  }
+    .performance-shapes .container.my-5 .pf-shape-card,
+    .performance-shapes .container.my-5 .pf-chart{
+        border-radius:0 16px 0 16px;
+    }
 
-  .performance-section-head{
-    align-items:flex-start;
-  }
+    .performance-shapes .container.my-5 .pf-shape-card--controls,
+    .performance-shapes .container.my-5 .pf-chart--effort{
+        border-radius:16px 0 16px 0;
+    }
 
-  .performance-actions{
-    grid-template-columns:1fr 1fr;
-  }
+    .performance-shapes .container.my-5 .pf-video-frame{
+        clip-path:polygon(
+            12px 0,
+            calc(100% - 12px) 0,
+            100% 12px,
+            100% calc(100% - 12px),
+            calc(100% - 12px) 100%,
+            12px 100%,
+            0 calc(100% - 12px),
+            0 12px
+        );
+    }
 
-  .performance-upload-card .card-body,
-  .performance-settings-card .card-body{
-    padding:18px;
-  }
+    .performance-shapes .container.my-5 .pf-chart > h3{
+        margin-left:-10px;
+        padding-left:16px;
+        border-radius:0 12px 12px 0;
+    }
 }
 
-@media(max-width:575.98px){
-  .performance-main{
-    padding-left:10px;
-    padding-right:10px;
-    padding-bottom:58px;
-  }
-
-  .performance-page-heading{
-    margin-bottom:24px;
-  }
-
-  .performance-shapes .chart-section{
-    padding:16px 12px 14px;
-  }
-
-  .performance-preview-card .card-body{
-    padding:14px;
-  }
-
-  .performance-analysis-grid{
-    gap:14px;
-  }
-
-  .performance-shapes .chart-canvas-wrap{
-    height:235px;
-  }
-
-  .performance-shapes .udx-mode-switch__btn{
-    flex:1 1 auto;
-    min-width:0;
-  }
-
-  .performance-actions{
-    grid-template-columns:1fr;
-  }
-
-  .performance-section-head{
-    flex-direction:column;
-  }
-
-  .performance-status-pill{
-    align-self:flex-start;
-  }
-
-  .performance-file-control{
-    min-height:84px;
-    padding:14px;
-  }
-
-  .performance-guide-card .card-body,
-  .performance-help-card .card-body{
-    padding:15px;
-  }
-}
-
-@media(max-width:390px){
-  .performance-card-title{
-    align-items:flex-start;
-  }
-
-  .performance-card-icon{
-    width:42px;
-    height:42px;
-  }
-
-  .performance-shapes .udx-mode-switch{
-    display:grid;
-    grid-template-columns:1fr;
-  }
-}
-
-@media(prefers-reduced-motion:reduce){
-  .performance-shapes *,
-  .performance-shapes *::before,
-  .performance-shapes *::after{
-    scroll-behavior:auto !important;
-    transition:none !important;
-    animation:none !important;
-  }
+@media(max-width:480px){
+    .performance-shapes .container.my-5 .btn-udx-primary,
+    .performance-shapes .container.my-5 .btn-udx-warning,
+    .performance-shapes .container.my-5 .btn-udx-success,
+    .performance-shapes .container.my-5 .btn-udx-info,
+    .performance-shapes .container.my-5 .btn-udx-modal{
+        clip-path:none;
+        border-radius:0 10px 0 10px;
+    }
 }
