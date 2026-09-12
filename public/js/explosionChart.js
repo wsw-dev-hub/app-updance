@@ -38,6 +38,17 @@ export const UDX_PALETTE = {
 const _alpha = (hex, aa) => hex + aa;
 
 // ============================================================================
+// ✨ ATUALIZAÇÃO VISUAL — PARIDADE ENTRE GRÁFICOS
+// O mesmo princípio de feedback do explosionChart foi propagado para:
+//   • effortDoughnut: repouso translúcido + cor plena/realce no hover;
+//   • fundamentalsChart: preenchimento translúcido + borda tracejada +
+//     realce branco/cromático no hover + hit-test individual.
+//   • effortDoughnut: bordas corrigidas para usar a cor específica de cada
+//     qualidade, evitando o contorno branco uniforme entre as fatias.
+// Nenhuma fonte de dados, cálculo ou contrato de evento foi alterado.
+// ============================================================================
+
+// ============================================================================
 // 📐 RESPONSIVIDADE — espelha os breakpoints de mediaQuery.css
 // ============================================================================
 // Tiers oficiais do projeto:
@@ -1259,23 +1270,33 @@ export function renderEffortDoughnut(data, canvasId = 'effortDoughnut') {
         {
           label: outerLabel + ' (principal)',
           data: outerData,
-          backgroundColor: backgroundColor,            // opacidade plena — anel principal
-          borderWidth: 1,
-          borderColor: UDX_PALETTE.text,               // linhas luminosas claras (#DFE0F2)
-          hoverBorderColor: '#ffffff',
-          hoverBorderWidth: 2,
+          // Mesmo princípio visual do explosionChart:
+          // estado-base translúcido + destaque mais intenso no hover.
+          backgroundColor: backgroundColor.map(c => c + '99'),
+          hoverBackgroundColor: backgroundColor,
+          borderWidth: 1.5,
+          // Cada qualidade usa a própria cor também na borda,
+          // espelhando a leitura cromática do explosionChart.
+          borderColor: backgroundColor,
+          hoverBorderColor: backgroundColor.map(c => c),
+          hoverBorderWidth: 2.5,
           hoverOffset: 20,
           weight: 0.65,
         },
         {
           label: innerLabel + ' (referência)',
           data: innerData,
-          backgroundColor: backgroundColor.map(c => c + 'CC'),  // dimmer — anel de referência
-          borderWidth: 1,
-          borderColor: UDX_PALETTE.text,               // mesmo separador luminoso
-          hoverBorderColor: '#ffffff',
-          hoverBorderWidth: 2,
-          hoverOffset: 8,
+          // Referência visual mais discreta; ao hover aproxima-se da
+          // intensidade cromática do gráfico de explosão.
+          backgroundColor: backgroundColor.map(c => c + '55'),
+          hoverBackgroundColor: backgroundColor.map(c => c + 'CC'),
+          borderWidth: 1.5,
+          // O anel interno mantém a mesma identidade cromática da qualidade,
+          // porém com preenchimento mais suave.
+          borderColor: backgroundColor,
+          hoverBorderColor: backgroundColor.map(c => c),
+          hoverBorderWidth: 2.5,
+          hoverOffset: 10,
           weight: 0.35,
         }
       ]
@@ -2595,10 +2616,18 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
   const dataset = {
     label: 'Presença',
     data: rows.map(r => r.value),
-    backgroundColor: rows.map(r => (presenceColors[r.presence] || presenceColors.ausente) + '99'),
-    borderColor:     rows.map(r => (presenceColors[r.presence] || presenceColors.ausente)),
+
+    // Linguagem visual espelhada do explosionChart:
+    // base translúcida, contorno cromático e preenchimento mais forte no hover.
+    backgroundColor: rows.map(r => (presenceColors[r.presence] || presenceColors.ausente) + '55'),
+    hoverBackgroundColor: rows.map(r => (presenceColors[r.presence] || presenceColors.ausente) + '99'),
+    borderColor: rows.map(r => (presenceColors[r.presence] || presenceColors.ausente)),
+    hoverBorderColor: '#ffffff',
     borderWidth: 1.5,
-    borderRadius: 2
+    hoverBorderWidth: 2,
+    borderDash: [4, 3],
+    borderRadius: 3,
+    borderSkipped: false
   };
 
   // ── Responsividade UDX ───────────────────────────────────────────────────
@@ -2623,7 +2652,9 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
       maintainAspectRatio: false,
       devicePixelRatio: getDpr(),
       indexAxis: 'y',
-      interaction: { mode: 'index', intersect: false, axis: 'y' },
+      // Mesmo feedback de interação do explosionChart:
+      // hover/touch atua sobre a barra efetivamente apontada.
+      interaction: { mode: 'nearest', intersect: true, axis: 'y' },
       events: UDX_EVENTS,
       onHover: udxOnHover,
 
@@ -2657,7 +2688,7 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
             generateLabels: () => (
               ['dominante', 'frequente', 'ocasional', 'esporadico', 'ausente'].map(id => ({
                 text: id,
-                fillStyle:   presenceColors[id] + '99',
+                fillStyle:   presenceColors[id] + '55',
                 strokeStyle: presenceColors[id],
                 fontColor:   UDX_PALETTE.text,
                 lineWidth: 1.5,
