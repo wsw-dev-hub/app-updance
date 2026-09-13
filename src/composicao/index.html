@@ -39,16 +39,17 @@
   <header class="members-topbar" aria-label="Identificação do membro">
     <img src="/images/icons/udx-icon.png" alt="">
     <span class="marca">Up Dance</span>
-    <span class="type-badge" id="typeBadge">
-      <span class="mdi mdi-shield-star" aria-hidden="true"></span>
-      <span id="typeBadgeLabel">—</span>
+    <span class="type-badge" id="typeBadge" hidden>
+        <span class="mdi mdi-shield-star" aria-hidden="true"></span>
+        <span id="typeBadgeLabel">—</span>
     </span>
     <span class="spacer"></span>
-    <a class="btn-voltar" href="/src/apps/apps.html">
-      <span class="mdi mdi-arrow-left" aria-hidden="true"></span> Apps
+    <a class="btn-voltar" href="https://app.updance.workers.dev/" aria-label="Voltar para a vitrine de Apps">
+        <span class="mdi mdi-arrow-left" aria-hidden="true"></span>
+        Voltar para apps
     </a>
     <button class="btn-sair" id="sair" type="button">Sair</button>
-  </header>
+</header>
 
   <section class="apps-hero composition-hero" aria-label="Composição Coreográfica">
     <div class="auto-container">
@@ -72,11 +73,11 @@
   </section>
 
   <main class="container composition-main">
-    <header class="composition-page-heading text-center">
+    <div class="composition-page-heading text-center">
       <span class="composition-section-index">Leitura coreográfica</span>
       <h2 class="page-heading">Da estrutura ao <em>desenvolvimento da obra</em></h2>
       <p class="text-muted">A análise descreve padrões observáveis no vídeo e serve como apoio pedagógico ao processo de criação.</p>
-    </header>
+    </div>
 
     <section class="composition-control-grid" aria-label="Entrada e orientação">
       <article class="card udx-card composition-upload-card">
