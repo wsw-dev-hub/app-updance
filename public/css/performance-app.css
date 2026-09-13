@@ -481,16 +481,100 @@
   box-shadow:0 0 10px rgba(102,255,255,.38);
 }
 
-.performance-flow-list{
-  margin:0;
-  padding-left:1.15rem;
-  color:var(--pf-muted);
-  font-size:.75rem;
-  line-height:1.7;
+/* ==========================================================
+   FLUXO — linguagem visual espelhada da página Percepção
+========================================================== */
+
+.performance-help-card{
+  border-radius:18px;
 }
 
-.performance-flow-list li+li{
-  margin-top:5px;
+.performance-help-card .card-body{
+  padding:22px;
+}
+
+.performance-help-card .performance-eyebrow{
+  display:block;
+  margin-bottom:5px;
+  color:var(--udx-primary-hot);
+  font-size:.68rem;
+  font-weight:700;
+  letter-spacing:.13em;
+  line-height:1.2;
+  text-transform:uppercase;
+}
+
+.performance-help-card .card-title{
+  margin:0 0 16px;
+  color:var(--pf-text);
+  font-size:1.08rem;
+  font-weight:650;
+  letter-spacing:-.015em;
+  line-height:1.25;
+}
+
+.performance-flow-list{
+  counter-reset:performance-flow;
+  display:grid;
+  gap:9px;
+  margin:0;
+  padding:0;
+  list-style:none;
+  color:var(--pf-muted);
+}
+
+.performance-flow-list li{
+  counter-increment:performance-flow;
+  display:grid;
+  grid-template-columns:32px minmax(0,1fr);
+  align-items:center;
+  gap:10px;
+  min-height:46px;
+  margin:0;
+  padding:9px 12px 9px 9px;
+  border:1px solid rgba(223,224,242,.075);
+  border-radius:10px;
+  background:
+    linear-gradient(135deg,rgba(191,4,73,.025),rgba(111,66,193,.035)),
+    rgba(2,2,26,.20);
+  color:var(--pf-muted);
+  font-size:.77rem;
+  line-height:1.42;
+  transition:
+    border-color .18s ease,
+    background .18s ease,
+    transform .18s ease;
+}
+
+.performance-flow-list li::before{
+  content:counter(performance-flow,decimal-leading-zero);
+  display:grid;
+  place-items:center;
+  width:28px;
+  height:28px;
+  border-radius:50%;
+  background:linear-gradient(135deg,#BF0449 0%,#6f42c1 100%);
+  color:#fff;
+  box-shadow:0 6px 16px rgba(191,4,73,.18);
+  font-size:.66rem;
+  font-weight:700;
+  line-height:1;
+}
+
+.performance-flow-list li:hover{
+  border-color:rgba(250,51,161,.20);
+  background:
+    linear-gradient(135deg,rgba(191,4,73,.045),rgba(111,66,193,.055)),
+    rgba(2,2,26,.24);
+  transform:translateY(-1px);
+}
+
+[data-bs-theme="light"] .performance-flow-list li{
+  border-color:rgba(87,8,166,.10);
+  background:
+    linear-gradient(135deg,rgba(191,4,73,.025),rgba(111,66,193,.035)),
+    rgba(87,8,166,.025);
+  color:#5a5070;
 }
 
 /* ==========================================================
@@ -1155,5 +1239,122 @@
     scroll-behavior:auto !important;
     transition:none !important;
     animation:none !important;
+  }
+}
+
+
+/* ==========================================================
+   RESPONSIVIDADE ESPECÍFICA — FLUXO / PERCEPÇÃO
+========================================================== */
+
+@media(max-width:991.98px){
+  .performance-help-card .card-body{
+    padding:20px;
+  }
+
+  .performance-flow-list{
+    gap:8px;
+  }
+
+  .performance-flow-list li{
+    min-height:44px;
+  }
+}
+
+@media(max-width:767.98px){
+  .performance-help-card{
+    border-radius:16px;
+  }
+
+  .performance-help-card .card-title{
+    margin-bottom:14px;
+    font-size:1.02rem;
+  }
+
+  .performance-flow-list li{
+    grid-template-columns:30px minmax(0,1fr);
+    gap:9px;
+    padding:9px 11px 9px 9px;
+  }
+
+  .performance-flow-list li::before{
+    width:27px;
+    height:27px;
+  }
+}
+
+@media(max-width:575.98px){
+  .performance-help-card .card-body{
+    padding:14px;
+  }
+
+  .performance-help-card .performance-eyebrow{
+    font-size:.64rem;
+    letter-spacing:.11em;
+  }
+
+  .performance-help-card .card-title{
+    margin-bottom:12px;
+    font-size:.98rem;
+  }
+
+  .performance-flow-list{
+    gap:7px;
+  }
+
+  .performance-flow-list li{
+    grid-template-columns:30px minmax(0,1fr);
+    min-height:43px;
+    padding:8px 10px 8px 8px;
+    border-radius:9px;
+    font-size:.75rem;
+  }
+
+  .performance-flow-list li::before{
+    width:27px;
+    height:27px;
+    font-size:.63rem;
+  }
+}
+
+@media(max-width:479.98px){
+  .performance-flow-list li{
+    grid-template-columns:28px minmax(0,1fr);
+    gap:8px;
+    padding-right:9px;
+  }
+
+  .performance-flow-list li::before{
+    width:26px;
+    height:26px;
+  }
+}
+
+@media(max-width:359.98px){
+  .performance-help-card .card-body{
+    padding:12px;
+  }
+
+  .performance-help-card .card-title{
+    font-size:.94rem;
+  }
+
+  .performance-flow-list li{
+    grid-template-columns:27px minmax(0,1fr);
+    gap:7px;
+    padding:8px;
+    font-size:.72rem;
+  }
+
+  .performance-flow-list li::before{
+    width:25px;
+    height:25px;
+    font-size:.60rem;
+  }
+}
+
+@media(pointer:coarse){
+  .performance-flow-list li{
+    min-height:46px;
   }
 }
