@@ -237,7 +237,7 @@
 }
 
 .performance-progress{
-  height:8px;
+  /*height:8px;*/
   border-radius:999px;
   overflow:hidden;
   background:rgba(223,224,242,.08);
