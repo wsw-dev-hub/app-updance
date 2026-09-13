@@ -426,11 +426,11 @@
 
 <main class="container perception-main my-5">
 
-<div class="perception-page-heading text-center">
+<header class="perception-page-heading text-center">
   <span class="perception-section-index">01 · Percepção</span>
   <h1 class="page-heading">Percepção &amp; Múltiplas Inteligências</h1>
-  <p class="text-muted mb-0">18 perguntas curtas. Escolha a alternativa que <em>mais</em> se parece com você. Não há resposta certa &mdash; há você.</p>
-</div>
+  <p class="text-muted mb-0">18 perguntas curtas, com no máximo 7 opções por etapa. Escolha a alternativa que <em>mais</em> se parece com você. Não há resposta certa &mdash; há você.</p>
+</header>
 
 
 
@@ -463,7 +463,7 @@
       <div class="card-body">
         <div class="perception-section-head">
           <div><span class="perception-eyebrow">02 · Questionário</span><h2>Seu mapa começa aqui</h2></div>
-          <span class="perception-status-pill">18 perguntas</span>
+          <span class="perception-status-pill">18 perguntas · até 7 opções</span>
         </div>
         <div class="quiz-progress" aria-hidden="false">
           <div class="quiz-progress__track" role="progressbar" aria-valuemin="0" aria-valuemax="18" aria-valuenow="0" id="quizProgressTrack">
@@ -671,29 +671,7 @@
 /* Ano no rodapé */
 (function () { var y = document.getElementById("udx-year"); if (y) y.textContent = new Date().getFullYear(); }());
 
-(function () {
-    "use strict";
-    var btn = document.getElementById("btnMobileMenu");
-    var nav = document.getElementById("mobileNav");
-    if (!btn || !nav) return;
-    btn.addEventListener("click", function () {
-        var isOpen = nav.classList.toggle("open");
-        btn.setAttribute("aria-expanded", isOpen);
-        var icon = btn.querySelector(".mdi");
-        icon.classList.toggle("mdi-menu", !isOpen);
-        icon.classList.toggle("mdi-close", isOpen);
-    });
-    nav.querySelectorAll("a").forEach(function (a) {
-        a.addEventListener("click", function () {
-            nav.classList.remove("open");
-            btn.setAttribute("aria-expanded", "false");
-            var ic = btn.querySelector(".mdi");
-            ic.classList.add("mdi-menu");
-            ic.classList.remove("mdi-close");
-        });
-    });
-}());
-
+/* Voltar ao topo */
 (function () {
     "use strict";
     var btn = document.getElementById("toTop");
@@ -706,19 +684,15 @@
     });
 }());
 
-/* FAB radial — aba inicial "destaques" (Apps) */
+/* FAB radial — copiado do template para paridade visual */
 (function () {
     "use strict";
-
     var fab    = document.getElementById("udxFab");
     var radial = document.getElementById("udxFabRadial");
     var core   = document.getElementById("udxFabCore");
     if (!fab || !radial || !core) return;
 
-    var tabsContainer = fab.querySelector(".udx-fab__tabs");
-    var thumb         = fab.querySelector(".udx-fab__tabs-thumb");
-    var tabs          = fab.querySelectorAll(".udx-fab__tab");
-
+    var tabs = fab.querySelectorAll(".udx-fab__tab");
     var PANES = {
         trilhas: [
             { pos:"tl",  icon:"mdi-compass-outline",                    label:"Trilhas",  href:"/src/tracks/trilhas.html"  },
@@ -728,30 +702,27 @@
             { pos:"br",  icon:"mdi-arrow-up",                           label:"Topo",     href:"#topo"     }
         ],
         destaques: [
-            { pos:"tl",  icon:"mdi-human-greeting",        label:"Performance",    href:"https://app.updance.workers.dev" },
-            { pos:"top", icon:"mdi-metronome-tick",        label:"Ritmo",          href:"#ritmo"       },
-            { pos:"tr",  icon:"mdi-head-snowflake",        label:"Percepção",      href:"#percepcao"   },
-            /*{ pos:"bl",  icon:"mdi-cog-sync",              label:"Composição",     href:"#composicao"  },*/
-            { pos:"bl",  icon:"mdi-apps",                  label:"Apps",           href:"/src/apps/apps.html"  },
-            { pos:"br",  icon:"mdi-consolidate",           label:"Movimento",      href:"#movimento"   }
+            { pos:"tl",  icon:"mdi-human-greeting",        label:"Performance", href:"https://app.updance.workers.dev" },
+            { pos:"top", icon:"mdi-metronome-tick",        label:"Ritmo",       href:"#ritmo"     },
+            { pos:"tr",  icon:"mdi-head-snowflake",        label:"Percepção",   href:"#topo"      },
+            { pos:"bl",  icon:"mdi-apps",                  label:"Apps",        href:"/src/apps/apps.html"  },
+            { pos:"br",  icon:"mdi-consolidate",           label:"Movimento",   href:"#movimento" }
         ],
         clube: [
             { pos:"tl",  icon:"mdi-map-marker-path",       label:"Guias",     href:"#guias"     },
             { pos:"top", icon:"mdi-school-outline",        label:"Tutoriais", href:"#tutoriais" },
             { pos:"tr",  icon:"mdi-book-open-variant",     label:"Ebooks",    href:"#ebooks"    },
-            /*{ pos:"bl",  icon:"mdi-lightbulb-on-outline",  label:"Dicas",     href:"#dicas"     },*/
-            { pos:"bl",  icon:"mdi-card-account-details-star-outline",  label:"Clube",     href:"/src/clube/clube.html"     },
-            { pos:"br",  icon:"mdi-lan-connect",      label:"Cursos",    href:"#cursos"    }
+            { pos:"bl",  icon:"mdi-card-account-details-star-outline",  label:"Clube",  href:"/src/clube/clube.html" },
+            { pos:"br",  icon:"mdi-lan-connect",           label:"Cursos",    href:"#cursos"    }
         ]
     };
 
-    var swapLock = false;
-    function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
-
+    function closeRadial(){ fab.classList.remove("is-open"); core.setAttribute("aria-expanded","false"); }
+    function openRadial(){  fab.classList.add("is-open");    core.setAttribute("aria-expanded","true");  }
     function renderPane(name){
         var items = radial.querySelectorAll(".udx-fab__item");
         for (var i = 0; i < items.length; i++) items[i].remove();
-        PANES[name].forEach(function(it){
+        (PANES[name] || []).forEach(function(it){
             var a = document.createElement("a");
             a.className = "udx-fab__item udx-fab__item--" + it.pos;
             a.href = it.href;
@@ -762,88 +733,16 @@
         });
         fab.setAttribute("data-pane", name);
     }
-    function moveThumbTo(tab){
-        var tabsRect = tabsContainer.getBoundingClientRect();
-        var tabRect  = tab.getBoundingClientRect();
-        thumb.style.width = tabRect.width + "px";
-        thumb.style.transform = "translateX(" + (tabRect.left - tabsRect.left) + "px)";
-    }
-    function updateVisibility(){
-        var threshold = Math.max(window.innerHeight * 0.6, 380);
-        var show = window.pageYOffset > threshold;
-        fab.classList.toggle("is-visible", show);
-        fab.setAttribute("aria-hidden", show ? "false" : "true");
-        if (!show) closeRadial();
-    }
-    window.addEventListener("scroll", updateVisibility, { passive: true });
-    window.addEventListener("resize", updateVisibility);
-    updateVisibility();
-
-    function openRadial(){
-        radial.classList.add("is-open");
-        fab.classList.add("is-open");
-        core.setAttribute("aria-expanded", "true");
-        core.querySelector(".udx-fab__core-icon").classList.replace("mdi-menu", "mdi-close");
-        requestAnimationFrame(function(){
-            var active = fab.querySelector(".udx-fab__tab.is-active");
-            if (active) moveThumbTo(active);
-        });
-    }
-    function closeRadial(){
-        radial.classList.remove("is-open", "is-collapsing");
-        fab.classList.remove("is-open");
-        core.setAttribute("aria-expanded", "false");
-        var ic = core.querySelector(".udx-fab__core-icon");
-        if (ic.classList.contains("mdi-close")) ic.classList.replace("mdi-close", "mdi-menu");
-    }
-    async function substitutePane(paneName){
-        if (swapLock) return;
-        swapLock = true;
-        radial.classList.add("is-collapsing");
-        fab.setAttribute("data-pane", paneName);
-        await wait(420);
-        renderPane(paneName);
-        core.classList.remove("is-pulsing");
-        void core.offsetWidth;
-        core.classList.add("is-pulsing");
-        void radial.offsetWidth;
-        await wait(80);
-        radial.classList.remove("is-collapsing");
-        await wait(640);
-        swapLock = false;
-    }
-
-    core.addEventListener("click", function(e){
-        e.stopPropagation();
-        if (radial.classList.contains("is-open")) closeRadial();
-        else openRadial();
+    core.addEventListener("click", function(){
+        fab.classList.contains("is-open") ? closeRadial() : openRadial();
     });
-    tabs.forEach(function(tab){
-        tab.addEventListener("click", function(e){
-            e.stopPropagation();
-            if (tab.classList.contains("is-active") && radial.classList.contains("is-open")) return;
-            tabs.forEach(function(t){
-                t.classList.remove("is-active");
-                t.setAttribute("aria-selected", "false");
-            });
-            tab.classList.add("is-active");
-            tab.setAttribute("aria-selected", "true");
-            moveThumbTo(tab);
-            if (radial.classList.contains("is-open")) substitutePane(tab.dataset.pane);
-            else { renderPane(tab.dataset.pane); openRadial(); }
+    tabs.forEach(function(t){
+        t.addEventListener("click", function(){
+            tabs.forEach(function(x){ x.classList.remove("is-active"); x.setAttribute("aria-selected","false"); });
+            t.classList.add("is-active"); t.setAttribute("aria-selected","true");
+            renderPane(t.getAttribute("data-pane"));
         });
     });
-    document.addEventListener("click", function(e){ if (!fab.contains(e.target)) closeRadial(); });
-    window.addEventListener("resize", function(){
-        var active = fab.querySelector(".udx-fab__tab.is-active");
-        if (active) moveThumbTo(active);
-    });
-    if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(function(){
-            var active = fab.querySelector(".udx-fab__tab.is-active");
-            if (active) moveThumbTo(active);
-        });
-    }
     renderPane("destaques");
 }());
 
@@ -930,94 +829,166 @@
     // Cada pergunta contém uma alternativa por inteligência (1..9).
     var QUESTIONS = [
         { id:1, prompt:'Quando começo a aprender algo novo, prefiro...', options:[
-            {label:'Ver alguém demonstrando',cat:1},{label:'Entender a lógica e a ordem',cat:2},{label:'Ouvir ou formular uma explicação',cat:3},
-            {label:'Perceber onde tudo acontece no espaço',cat:4},{label:'Escutar exemplos, ritmos ou instruções',cat:5},{label:'Experimentar imediatamente com o corpo',cat:6},
-            {label:'Trocar ideias com outras pessoas',cat:7},{label:'Relacionar com padrões do ambiente',cat:8},{label:'Entender o que aquilo desperta em mim',cat:9}
+            {label:'Ouvir ou formular uma explicação',cat:3},
+            {label:'Perceber onde tudo acontece no espaço',cat:4},
+            {label:'Escutar exemplos, ritmos ou instruções',cat:5},
+            {label:'Experimentar imediatamente com o corpo',cat:6},
+            {label:'Trocar ideias com outras pessoas',cat:7},
+            {label:'Relacionar com padrões do ambiente',cat:8},
+            {label:'Entender o que aquilo desperta em mim',cat:9}
         ]},
         { id:2, prompt:'Em uma aula de dança, o que mais facilita meu aprendizado é...', options:[
-            {label:'Observar os detalhes da demonstração',cat:1},{label:'Dividir a sequência em partes e contagens',cat:2},{label:'Dar nomes aos movimentos ou passos',cat:3},
-            {label:'Entender direções, trajetórias e posições',cat:4},{label:'Ouvir a música e as marcações do professor',cat:5},{label:'Repetir até o corpo reconhecer o movimento',cat:6},
-            {label:'Praticar com colegas e ajustar em conjunto',cat:7},{label:'Associar o movimento a imagens e fenômenos naturais',cat:8},{label:'Perceber como me sinto durante a execução',cat:9}
+            {label:'Observar os detalhes da demonstração',cat:1},
+            {label:'Entender direções, trajetórias e posições',cat:4},
+            {label:'Ouvir a música e as marcações do professor',cat:5},
+            {label:'Repetir até o corpo reconhecer o movimento',cat:6},
+            {label:'Praticar com colegas e ajustar em conjunto',cat:7},
+            {label:'Associar o movimento a imagens e fenômenos naturais',cat:8},
+            {label:'Perceber como me sinto durante a execução',cat:9}
         ]},
         { id:3, prompt:'Quando preciso lembrar uma coreografia, costumo...', options:[
-            {label:'Rever mentalmente a imagem dos passos',cat:1},{label:'Reconstruir a sequência pela lógica',cat:2},{label:'Repetir nomes ou frases que criei',cat:3},
-            {label:'Lembrar onde cada trecho acontece no espaço',cat:4},{label:'Recordar a música e seus acentos',cat:5},{label:'Deixar o corpo puxar a memória',cat:6},
-            {label:'Lembrar como o grupo se organizava',cat:7},{label:'Associar trechos a texturas ou imagens orgânicas',cat:8},{label:'Relembrar a intenção que eu estava usando',cat:9}
+            {label:'Rever mentalmente a imagem dos passos',cat:1},
+            {label:'Reconstruir a sequência pela lógica',cat:2},
+            {label:'Recordar a música e seus acentos',cat:5},
+            {label:'Deixar o corpo puxar a memória',cat:6},
+            {label:'Lembrar como o grupo se organizava',cat:7},
+            {label:'Associar trechos a texturas ou imagens orgânicas',cat:8},
+            {label:'Relembrar a intenção que eu estava usando',cat:9}
         ]},
         { id:4, prompt:'Durante um ensaio, minha atenção vai primeiro para...', options:[
-            {label:'Linhas, formas e alinhamento visual',cat:1},{label:'Ordem, precisão e consistência',cat:2},{label:'Mensagem e clareza do que está sendo comunicado',cat:3},
-            {label:'Formações, distâncias e deslocamentos',cat:4},{label:'Timing, acentos e relação com a música',cat:5},{label:'Coordenação, peso e sensação corporal',cat:6},
-            {label:'Conexão e sincronia entre as pessoas',cat:7},{label:'Atmosfera, textura e relação com o ambiente',cat:8},{label:'Meu foco, energia e estado emocional',cat:9}
+            {label:'Linhas, formas e alinhamento visual',cat:1},
+            {label:'Ordem, precisão e consistência',cat:2},
+            {label:'Mensagem e clareza do que está sendo comunicado',cat:3},
+            {label:'Coordenação, peso e sensação corporal',cat:6},
+            {label:'Conexão e sincronia entre as pessoas',cat:7},
+            {label:'Atmosfera, textura e relação com o ambiente',cat:8},
+            {label:'Meu foco, energia e estado emocional',cat:9}
         ]},
         { id:5, prompt:'Quando algo não funciona no meu movimento, eu tendo a...', options:[
-            {label:'Olhar de novo para comparar a forma',cat:1},{label:'Investigar em qual parte a lógica se perdeu',cat:2},{label:'Tentar explicar o problema em palavras',cat:3},
-            {label:'Rever direção, distância e orientação',cat:4},{label:'Escutar novamente a música ou a contagem',cat:5},{label:'Repetir mais devagar para sentir o ajuste',cat:6},
-            {label:'Pedir retorno a alguém e testar junto',cat:7},{label:'Mudar o ambiente ou usar outra referência sensorial',cat:8},{label:'Perceber tensão, ansiedade ou excesso de esforço',cat:9}
+            {label:'Olhar de novo para comparar a forma',cat:1},
+            {label:'Investigar em qual parte a lógica se perdeu',cat:2},
+            {label:'Tentar explicar o problema em palavras',cat:3},
+            {label:'Rever direção, distância e orientação',cat:4},
+            {label:'Pedir retorno a alguém e testar junto',cat:7},
+            {label:'Mudar o ambiente ou usar outra referência sensorial',cat:8},
+            {label:'Perceber tensão, ansiedade ou excesso de esforço',cat:9}
         ]},
         { id:6, prompt:'Em uma criação coreográfica, começo com mais facilidade por...', options:[
-            {label:'Uma imagem, cor ou composição visual',cat:1},{label:'Uma regra, estrutura ou padrão',cat:2},{label:'Uma frase, palavra ou pequena história',cat:3},
-            {label:'Um caminho pelo espaço',cat:4},{label:'Uma música, som ou ritmo',cat:5},{label:'Uma ação física ou sensação corporal',cat:6},
-            {label:'Uma relação entre duas ou mais pessoas',cat:7},{label:'Um elemento da natureza ou textura do ambiente',cat:8},{label:'Uma memória, emoção ou intenção pessoal',cat:9}
+            {label:'Uma imagem, cor ou composição visual',cat:1},
+            {label:'Uma regra, estrutura ou padrão',cat:2},
+            {label:'Uma frase, palavra ou pequena história',cat:3},
+            {label:'Um caminho pelo espaço',cat:4},
+            {label:'Uma música, som ou ritmo',cat:5},
+            {label:'Um elemento da natureza ou textura do ambiente',cat:8},
+            {label:'Uma memória, emoção ou intenção pessoal',cat:9}
         ]},
         { id:7, prompt:'Em trabalhos de grupo, normalmente contribuo mais quando...', options:[
-            {label:'Observo e mostro detalhes que podem melhorar',cat:1},{label:'Organizo etapas, padrões ou decisões',cat:2},{label:'Explico ideias e ajudo a nomear o que fazemos',cat:3},
-            {label:'Ajudo a organizar formações e deslocamentos',cat:4},{label:'Percebo problemas de tempo ou musicalidade',cat:5},{label:'Demonstro fisicamente o que precisa acontecer',cat:6},
-            {label:'Facilito a comunicação e o entendimento do grupo',cat:7},{label:'Percebo como o ambiente influencia o trabalho',cat:8},{label:'Ajudo a manter intenção, presença e concentração',cat:9}
+            {label:'Observo e mostro detalhes que podem melhorar',cat:1},
+            {label:'Organizo etapas, padrões ou decisões',cat:2},
+            {label:'Explico ideias e ajudo a nomear o que fazemos',cat:3},
+            {label:'Ajudo a organizar formações e deslocamentos',cat:4},
+            {label:'Percebo problemas de tempo ou musicalidade',cat:5},
+            {label:'Demonstro fisicamente o que precisa acontecer',cat:6},
+            {label:'Ajudo a manter intenção, presença e concentração',cat:9}
         ]},
         { id:8, prompt:'Qual conjunto de cores mais chama sua atenção?', kind:'color', options:[
-            {color:'#EAB308',name:'dourado',cat:1},{color:'#F97316',name:'laranja',cat:2},{color:'#7C3AED',name:'violeta',cat:3},
-            {color:'#16A34A',name:'verde-esmeralda',cat:4},{color:'#2563EB',name:'azul',cat:5},{color:'#E11D48',name:'vermelho',cat:6},
-            {color:'#EC4899',name:'rosa',cat:7},{color:'#22C55E',name:'verde-natural',cat:8},{color:'#06B6D4',name:'ciano',cat:9}
+            {color:'#EAB308',name:'dourado',cat:1},
+            {color:'#F97316',name:'laranja',cat:2},
+            {color:'#7C3AED',name:'violeta',cat:3},
+            {color:'#16A34A',name:'verde-esmeralda',cat:4},
+            {color:'#2563EB',name:'azul',cat:5},
+            {color:'#E11D48',name:'vermelho',cat:6},
+            {color:'#EC4899',name:'rosa',cat:7}
         ]},
         { id:9, prompt:'Ao entrar em um espaço novo para dançar, eu reparo primeiro...', options:[
-            {label:'Na aparência, iluminação e referências visuais',cat:1},{label:'Na organização e funcionalidade do lugar',cat:2},{label:'Nas informações e explicações disponíveis',cat:3},
-            {label:'Nas dimensões, caminhos e possibilidades de deslocamento',cat:4},{label:'Nos sons, reverberações e ruídos',cat:5},{label:'No piso e em como meu corpo responde',cat:6},
-            {label:'Nas pessoas e no clima social',cat:7},{label:'Na ventilação, materiais e elementos naturais',cat:8},{label:'Em como me sinto naquele ambiente',cat:9}
+            {label:'Na organização e funcionalidade do lugar',cat:2},
+            {label:'Nas informações e explicações disponíveis',cat:3},
+            {label:'Nas dimensões, caminhos e possibilidades de deslocamento',cat:4},
+            {label:'Nos sons, reverberações e ruídos',cat:5},
+            {label:'No piso e em como meu corpo responde',cat:6},
+            {label:'Nas pessoas e no clima social',cat:7},
+            {label:'Na ventilação, materiais e elementos naturais',cat:8}
         ]},
         { id:10, prompt:'Em uma apresentação, o que costuma me envolver mais é...', options:[
-            {label:'A imagem, figurino e iluminação',cat:1},{label:'A estrutura da obra e suas escolhas',cat:2},{label:'A narrativa ou ideia comunicada',cat:3},
-            {label:'O desenho do palco e as formações',cat:4},{label:'A relação entre música e movimento',cat:5},{label:'A qualidade física e expressiva dos corpos',cat:6},
-            {label:'A conexão entre intérpretes e público',cat:7},{label:'A atmosfera, materiais e referências orgânicas',cat:8},{label:'O que a obra desperta dentro de mim',cat:9}
+            {label:'A estrutura da obra e suas escolhas',cat:2},
+            {label:'O desenho do palco e as formações',cat:4},
+            {label:'A relação entre música e movimento',cat:5},
+            {label:'A qualidade física e expressiva dos corpos',cat:6},
+            {label:'A conexão entre intérpretes e público',cat:7},
+            {label:'A atmosfera, materiais e referências orgânicas',cat:8},
+            {label:'O que a obra desperta dentro de mim',cat:9}
         ]},
         { id:11, prompt:'Quando recebo uma correção do professor, ela funciona melhor se...', options:[
-            {label:'Eu puder ver exatamente o que precisa mudar',cat:1},{label:'Eu entender por que o ajuste é necessário',cat:2},{label:'A explicação vier com palavras claras',cat:3},
-            {label:'Ela indicar direção e posição no espaço',cat:4},{label:'Vier acompanhada de contagem, ritmo ou som',cat:5},{label:'Eu puder experimentar o ajuste imediatamente',cat:6},
-            {label:'Houver troca e diálogo durante a correção',cat:7},{label:'Usar imagens ligadas a materiais ou natureza',cat:8},{label:'Eu entender qual sensação ou intenção devo buscar',cat:9}
+            {label:'Eu puder ver exatamente o que precisa mudar',cat:1},
+            {label:'A explicação vier com palavras claras',cat:3},
+            {label:'Vier acompanhada de contagem, ritmo ou som',cat:5},
+            {label:'Eu puder experimentar o ajuste imediatamente',cat:6},
+            {label:'Houver troca e diálogo durante a correção',cat:7},
+            {label:'Usar imagens ligadas a materiais ou natureza',cat:8},
+            {label:'Eu entender qual sensação ou intenção devo buscar',cat:9}
         ]},
         { id:12, prompt:'Quando treino sozinho, gosto de...', options:[
-            {label:'Usar espelho ou gravar vídeos',cat:1},{label:'Definir metas, séries e repetições',cat:2},{label:'Anotar ou verbalizar o que estou estudando',cat:3},
-            {label:'Explorar caminhos e posições diferentes',cat:4},{label:'Treinar com músicas e camadas sonoras variadas',cat:5},{label:'Repetir fisicamente até consolidar',cat:6},
-            {label:'Depois compartilhar e trocar com outras pessoas',cat:7},{label:'Variar o ambiente e observar novas sensações',cat:8},{label:'Registrar como estou evoluindo e me sentindo',cat:9}
+            {label:'Usar espelho ou gravar vídeos',cat:1},
+            {label:'Definir metas, séries e repetições',cat:2},
+            {label:'Explorar caminhos e posições diferentes',cat:4},
+            {label:'Repetir fisicamente até consolidar',cat:6},
+            {label:'Depois compartilhar e trocar com outras pessoas',cat:7},
+            {label:'Variar o ambiente e observar novas sensações',cat:8},
+            {label:'Registrar como estou evoluindo e me sentindo',cat:9}
         ]},
         { id:13, prompt:'Quando improviso, costumo encontrar ideias a partir de...', options:[
-            {label:'Formas e imagens que visualizo',cat:1},{label:'Regras ou desafios que estabeleço',cat:2},{label:'Palavras, temas ou histórias',cat:3},
-            {label:'Trajetórias e pontos do espaço',cat:4},{label:'Sons, pulsações e instrumentos',cat:5},{label:'Impulsos, articulações e sensações físicas',cat:6},
-            {label:'Ações e respostas de outras pessoas',cat:7},{label:'Texturas, animais, elementos e ciclos naturais',cat:8},{label:'Estados internos, memórias e emoções',cat:9}
+            {label:'Formas e imagens que visualizo',cat:1},
+            {label:'Regras ou desafios que estabeleço',cat:2},
+            {label:'Palavras, temas ou histórias',cat:3},
+            {label:'Sons, pulsações e instrumentos',cat:5},
+            {label:'Ações e respostas de outras pessoas',cat:7},
+            {label:'Texturas, animais, elementos e ciclos naturais',cat:8},
+            {label:'Estados internos, memórias e emoções',cat:9}
         ]},
         { id:14, prompt:'Quando preciso tomar uma decisão artística, confio mais em...', options:[
-            {label:'Como a escolha vai parecer visualmente',cat:1},{label:'Qual opção faz mais sentido dentro da estrutura',cat:2},{label:'Qual escolha comunica melhor a ideia',cat:3},
-            {label:'Como ela transforma o uso do espaço',cat:4},{label:'Como ela conversa com a música',cat:5},{label:'Como meu corpo responde ao executar',cat:6},
-            {label:'Como ela afeta parceiros e público',cat:7},{label:'Como ela dialoga com ambiente e contexto',cat:8},{label:'Se ela combina com minha intenção e identidade',cat:9}
+            {label:'Como a escolha vai parecer visualmente',cat:1},
+            {label:'Qual opção faz mais sentido dentro da estrutura',cat:2},
+            {label:'Qual escolha comunica melhor a ideia',cat:3},
+            {label:'Como ela transforma o uso do espaço',cat:4},
+            {label:'Como meu corpo responde ao executar',cat:6},
+            {label:'Como ela dialoga com ambiente e contexto',cat:8},
+            {label:'Se ela combina com minha intenção e identidade',cat:9}
         ]},
         { id:15, prompt:'O que mais prejudica minha concentração em aula ou ensaio é...', options:[
-            {label:'Excesso de informação visual',cat:1},{label:'Falta de organização ou lógica',cat:2},{label:'Instruções confusas ou pouco claras',cat:3},
-            {label:'Espaço apertado ou mal organizado',cat:4},{label:'Ruído ou música pouco definida',cat:5},{label:'Ficar parado por muito tempo',cat:6},
-            {label:'Conflitos, tensão ou pouca cooperação no grupo',cat:7},{label:'Ambiente desconfortável ou artificial demais',cat:8},{label:'Ansiedade, autocrítica ou falta de conexão comigo',cat:9}
+            {label:'Excesso de informação visual',cat:1},
+            {label:'Falta de organização ou lógica',cat:2},
+            {label:'Instruções confusas ou pouco claras',cat:3},
+            {label:'Espaço apertado ou mal organizado',cat:4},
+            {label:'Ruído ou música pouco definida',cat:5},
+            {label:'Conflitos, tensão ou pouca cooperação no grupo',cat:7},
+            {label:'Ansiedade, autocrítica ou falta de conexão comigo',cat:9}
         ]},
         { id:16, prompt:'Quando aprendo uma nova coreografia, o que mais me ajuda é...', options:[
-            {label:'Ver o professor demonstrando',cat:1},{label:'Contar e estruturar os passos em blocos',cat:2},{label:'Nomear cada parte enquanto aprendo',cat:3},
-            {label:'Entender desenhos, direções e mudanças de lugar',cat:4},{label:'Ouvir atentamente a marcação musical',cat:5},{label:'Fazer e deixar o corpo construir a memória',cat:6},
-            {label:'Ensaiar com alguém e ajustar pela troca',cat:7},{label:'Associar qualidades a elementos e texturas naturais',cat:8},{label:'Definir uma intenção pessoal para a sequência',cat:9}
+            {label:'Ver o professor demonstrando',cat:1},
+            {label:'Contar e estruturar os passos em blocos',cat:2},
+            {label:'Nomear cada parte enquanto aprendo',cat:3},
+            {label:'Entender desenhos, direções e mudanças de lugar',cat:4},
+            {label:'Ouvir atentamente a marcação musical',cat:5},
+            {label:'Fazer e deixar o corpo construir a memória',cat:6},
+            {label:'Associar qualidades a elementos e texturas naturais',cat:8}
         ]},
         { id:17, prompt:'Ao ensaiar em grupo, o que mais me destaca é...', options:[
-            {label:'Perceber visualmente alinhamentos e detalhes',cat:1},{label:'Identificar padrões e inconsistências da sequência',cat:2},{label:'Explicar aos colegas o que pode ser ajustado',cat:3},
-            {label:'Manter noção clara do meu lugar na formação',cat:4},{label:'Ajustar meu tempo pela música e pelo som do grupo',cat:5},{label:'Executar com segurança física e coordenação',cat:6},
-            {label:'Ler parceiros e favorecer a sintonia coletiva',cat:7},{label:'Adaptar minha presença ao ambiente e à atmosfera',cat:8},{label:'Perceber meu estado e regular minha energia',cat:9}
+            {label:'Identificar padrões e inconsistências da sequência',cat:2},
+            {label:'Explicar aos colegas o que pode ser ajustado',cat:3},
+            {label:'Manter noção clara do meu lugar na formação',cat:4},
+            {label:'Ajustar meu tempo pela música e pelo som do grupo',cat:5},
+            {label:'Executar com segurança física e coordenação',cat:6},
+            {label:'Ler parceiros e favorecer a sintonia coletiva',cat:7},
+            {label:'Perceber meu estado e regular minha energia',cat:9}
         ]},
         { id:18, prompt:'O que mais gostaria de desenvolver como dançarino(a)?', options:[
-            {label:'Refinar meu olhar para forma, estética e detalhes',cat:1},{label:'Entender melhor estruturas, contagens e padrões',cat:2},{label:'Comunicar ideias e narrativas com mais clareza',cat:3},
-            {label:'Usar o espaço com mais consciência e precisão',cat:4},{label:'Aprofundar minha musicalidade e escuta',cat:5},{label:'Ganhar domínio corporal e qualidade de movimento',cat:6},
-            {label:'Conectar-me melhor com parceiros e grupos',cat:7},{label:'Explorar ambientes, texturas e qualidades orgânicas',cat:8},{label:'Conhecer melhor minhas intenções, limites e presença',cat:9}
+            {label:'Refinar meu olhar para forma, estética e detalhes',cat:1},
+            {label:'Comunicar ideias e narrativas com mais clareza',cat:3},
+            {label:'Usar o espaço com mais consciência e precisão',cat:4},
+            {label:'Aprofundar minha musicalidade e escuta',cat:5},
+            {label:'Ganhar domínio corporal e qualidade de movimento',cat:6},
+            {label:'Conectar-me melhor com parceiros e grupos',cat:7},
+            {label:'Explorar ambientes, texturas e qualidades orgânicas',cat:8}
         ]}
     ];
 
