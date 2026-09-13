@@ -5,6 +5,7 @@
 // Toda cor usada nos gráficos abaixo referencia este objeto.
 // ============================================================================
 import { isRelevantOverlap } from './overlapBands.js';
+import { buildOverlapSeries } from './overlapSeries.js';
 //import { } from '.fundamentalsDetector.js';
 
 export const UDX_PALETTE = {
@@ -585,12 +586,11 @@ export function renderExplosionChart(data, canvas) {
     return null;
   }
 
-  // ── CORREÇÃO: o explosionChart é a decomposição POR SEGMENTO do esforço.
-  // Lê a matriz compartilhada — a MESMA fonte que o effortDoughnut agrega.
-  // SEM zeragem de arms/legs: o calculator já reconstrói effortWeighted[arms|legs]
-  // = laterais (l.6068-6079); zerar aqui reintroduzia o bug de Exp/Ráp.
+  // ── EXPLOSION: domínio estritamente SEGMENTAR.
+  // Este gráfico recebe a projeção de segmentos e não depende da série global
+  // do gráfico de Qualidade. A matriz permanece local ao domínio Explosion.
   const _matrix  = buildSegmentEffortMatrix(data);
-  const _segOverlap = buildSegmentOverlap(data);   // anel interno por segmento
+  const _segOverlap = buildSegmentOverlap(data);
 
   const segments = _matrix.segments;   // ['head','torso','hips','arms','legs'] (presentes)
 
@@ -964,121 +964,88 @@ export function renderEffortDoughnut(data, canvasId = 'effortDoughnut') {
     return null;
   }
 
-  // ── FONTE DE DADOS DOS DOIS ANÉIS: sobreposição semântica por label ──────────
-  // P1 overlapSemantic  → convergência genuína (baseline descontado)
-  // P2 overlapRate      → taxa bruta de co-ocorrência
-  // P3 effortPercentages→ potencial P(A)×(1−P(A)), sempre disponível
-  const _sem  = data.global?.overlapSemantic   ?? {};
-  const _rate = data.global?.overlapRate       ?? {};
-  const _pcts = data.global?.effortPercentages ?? {};
+  // ── FONTE DO GRÁFICO DE QUALIDADE — GLOBAL E DESACOPLADA ──────────────────
+  // Este gráfico NÃO lê `data.segments`. A fonte passa a ser a mesma série
+  // GLOBAL já utilizada por effortFeedback.js: buildOverlapSeries(data).
+  // Assim, Qualidade deixa de ser a soma/decomposição visual do Explosion.
+  const _qualitySeries = buildOverlapSeries(data);
 
-  // Itera o VOCABULÁRIO, não as chaves do payload: `out[lbl] = …` era
-  // atribuição, então duas chaves colapsando no mesmo rótulo faziam a segunda
-  // apagar a primeira. Com EFFORT_LEVELS cada rótulo é visitado uma única vez.
-  function _pairSumPerLabel(pairMap) {
-    const out = {};
-    EFFORT_LEVELS.forEach(lbl => {
-      out[lbl] = Object.entries(pairMap ?? {})
-        .filter(([k]) => typeof k === 'string' && k.split('|').includes(lbl))
-        .reduce((s, [, v]) => s + (Number(v) || 0), 0);
-    });
-    return out;
-  }
+  let outerData;
+  let innerData;
+  let outerLabel;
+  let innerLabel;
+  let _qualitySourceId;
+  let _qualityFamily;
 
-  // ── D5: anel INTERNO = Σ_seg da convergência por segmento (buildSegmentOverlap),
-  // espelhando o anel EXTERNO. Assim inner == Σ das barras de convergência do
-  // explosion, por construção. Se não houver overlap por segmento, cai para a
-  // cadeia global _sem → _rate → _pcts.
-  const _segOv = buildSegmentOverlap(data);
-  const _segInner = {};
-  // buildSegmentOverlap já devolve perLabel keyed por EFFORT_LEVELS (l.536):
-  // iterar as chaves do payload aqui era a mesma armadilha de colisão.
-  EFFORT_LEVELS.forEach(lbl => {
-    _segInner[lbl] = Object.values(_segOv).reduce((s, o) => s + (o?.perLabel?.[lbl] ?? 0), 0);
-  });
+  if (_qualitySeries?.ok) {
+    const _globalShares = EFFORT_LEVELS.map(lbl =>
+      Number(_qualitySeries.share(lbl)) || 0
+    );
 
-  let _innerPerLabel, _innerSource;
-  if (Object.values(_segInner).some(v => v > 0)) {
-    _innerPerLabel = _segInner;
-    _innerSource   = 'Convergência por segmento';
+    outerData = _globalShares.slice();
+    innerData = _globalShares.slice();
+    outerLabel = _qualitySeries.camada?.rotulo ?? 'Qualidade global';
+    innerLabel = outerLabel;
+    _qualitySourceId = _qualitySeries.camada?.id ?? _qualitySeries.escala ?? 'global_overlap';
+    _qualityFamily = 'sobreposicao';
   } else {
-    _innerPerLabel = _pairSumPerLabel(_sem);
-    _innerSource   = 'Sobreposição';
-    if (!Object.values(_innerPerLabel).some(v => v > 0)) {
-      _innerPerLabel = _pairSumPerLabel(_rate);
-      _innerSource   = 'Taxa de sobreposição';
-    }
-    if (!Object.values(_innerPerLabel).some(v => v > 0)) {
-      // P4: lê effortPercentages tolerando chave legada. Antes usava `_pcts[k]`
-      // com a chave ORIGINAL — se effortPercentages já viesse canônico e o
-      // effortSummary não (ou vice-versa), pA saía 0 e a fatia sumia do anel.
-      EFFORT_LEVELS.forEach(lbl => {
-        const bruto = Object.entries(_pcts).reduce(
-          (s, [k, v]) => (shortName(k) === lbl ? s + (parseFloat(v) || 0) : s), 0);
-        const pA = bruto / 100;
-        _innerPerLabel[lbl] = pA * (1 - pA);
-      });
-      _innerSource = 'Potencial de sobreposição';
-    }
+    // Fallback preserva os dados globais sem recorrer à decomposição por segmento.
+    outerData = EFFORT_LEVELS.map(lbl => globalEffort[lbl] ?? 0);
+    innerData = outerData.slice();
+    outerLabel = 'Esforço global por categoria';
+    innerLabel = outerLabel;
+    _qualitySourceId = 'global_effort_summary';
+    _qualityFamily = 'classificacao';
+
+    console.warn(
+      '[effortDoughnut] sobreposição global indisponível; usando effortSummary global, ' +
+      'sem consultar Explosion/segments.',
+      _qualitySeries?.motivo ?? ''
+    );
   }
 
-  const innerValues  = EFFORT_LEVELS.map(lbl => _innerPerLabel[lbl] ?? 0);
-  const innerHasData = innerValues.some(v => v > 0);
+  const innerHasData = innerData.some(v => v > 0);
 
-  // ── DISTRIBUIÇÃO DE ESFORÇO (classificação) — PRESERVADA e disponível ────────
-  // Continua computada a partir da MESMA matriz por segmento que o explosionChart
-  // consome (buildSegmentEffortMatrix). NÃO é alterada nem descartada: alimenta o
-  // fallback do anel interno e segue acessível ao cálculo/plugins/tooltips.
-  const _matrix     = buildSegmentEffortMatrix(data);
-  const _effortDist = labels.map(l => _matrix.globalPerLevel[l] ?? 0);
-
-  // ── ANEL INTERNO = sobreposição/convergência por label (semântica mantida).
-  // Sem overlap disponível, cai para a distribuição de esforço classificada.
-  const innerData  = innerHasData ? innerValues : _effortDist;
-
-  // ── ANEL EXTERNO ESPELHA O ANEL INTERNO ──────────────────────────────────────
-  // Princípio: os tipos de esforço se sobrepõem em alguma escala. O anel externo
-  // passa a refletir a MESMA distribuição do anel interno (mesmos valores →
-  // mesmas proporções → mesmos %). Usa-se .slice() para manter arrays
-  // INDEPENDENTES (evita mutação cruzada entre datasets no Chart.js).
-  // A classificação de esforço permanece intacta em _effortDist, no effortSummary
-  // e nos tooltips por label — apenas a PROPORÇÃO desenhada do anel externo muda.
-  const outerData  = innerData.slice();
-  const outerLabel = innerHasData ? _innerSource : 'Esforço por categoria (Σ segmentos)';
-  const innerLabel = innerHasData ? _innerSource : outerLabel;
-
-  // ── SÉRIE PLOTADA PUBLICADA (fonte única para o painel de feedback) ─────────
-  // O painel não pode reimplementar esta cadeia: qualquer divergência de
-  // priorização volta a produzir dois números diferentes na mesma tela.
-  // `assinatura` identifica a ANÁLISE — permite detectar painel obsoleto.
-  // `sourceId` e `familia` acompanham a série: o painel comparava as STRINGS
-  // de rótulo, e 'Esforço por categoria (Σ segmentos)' não existe no vocabulário
-  // dele — divergência reportada mesmo com valores idênticos. `familia` diz se o
-  // que foi plotado é CO-OCORRÊNCIA ou OCUPAÇÃO; sem isso o painel rotulava o
-  // fallback de classificação como "sobreposição".
-  const _RING_SOURCE_ID = {
-    'Convergência por segmento': 'seg_overlap',
-    'Sobreposição':              'overlap_semantic',
-    'Taxa de sobreposição':      'overlap_rate',
-    'Potencial de sobreposição': 'overlap_potential',
-    'Esforço por categoria (Σ segmentos)': 'effort_matrix'
-  };
+  // Publicação restrita ao payload de Qualidade, para auditoria/compatibilidade.
   data.global.__udxRingSeries = {
     labels: labels.slice(),
     values: outerData.slice(),
     source: outerLabel,
-    sourceId: _RING_SOURCE_ID[outerLabel] ?? 'desconhecido',
-    familia: innerHasData ? 'sobreposicao' : 'classificacao',
+    sourceId: _qualitySourceId,
+    familia: _qualityFamily,
     assinatura: labels.map((l, i) => `${l}:${(outerData[i] ?? 0).toFixed(4)}`).join('|')
   };
-  
 
-  if (!innerHasData) {
-    console.warn('[effortDoughnut] Sobreposição vazia — anéis usando effortSummary. v' +
-      ((typeof Chart !== 'undefined' && Chart.version) ?? '?'));
-  } else {
-    console.debug('[effortDoughnut] fonte:', _innerSource, _innerPerLabel);
+  if (_qualitySeries?.ok) {
+    console.debug('[effortDoughnut] payload independente de Qualidade:', {
+      source: outerLabel,
+      values: outerData
+    });
   }
+
+  // ── ADAPTADOR DE TOOLTIP — série GLOBAL, sem dependência de segments ───────
+  const _innerSource = _qualitySeries?.camada?.rotulo ?? outerLabel;
+  const _innerPerLabel = Object.fromEntries(
+    EFFORT_LEVELS.map(lbl => [
+      lbl,
+      (_qualitySeries?.ok ? _qualitySeries.share(lbl) : 0) / 100
+    ])
+  );
+
+  const _tooltipPairsFor = (label, max = 4) => {
+    if (!_qualitySeries?.ok || !Array.isArray(_qualitySeries.pares)) return [];
+    return _qualitySeries.pares
+      .filter(p => shortName(p.a) === label || shortName(p.b) === label)
+      .slice()
+      .sort((a, b) => (Number(b.pct) || 0) - (Number(a.pct) || 0))
+      .slice(0, max)
+      .map(p => {
+        const other = shortName(shortName(p.a) === label ? p.b : p.a);
+        const pct = Number(p.pct) || 0;
+        const strength = p.rotulo ? ` · ${p.rotulo}` : '';
+        return `  ${pct.toFixed(1)}%  com ${other}${strength}`;
+      });
+  };
 
   // ── Plugin: texto central do doughnut ─────────────────────────────────────
   const centerTextPlugin = {
@@ -1367,66 +1334,45 @@ export function renderEffortDoughnut(data, canvasId = 'effortDoughnut') {
           callbacks: {
               label: (context) => {
                 const label = context.label || '';
-                // Reverse lookup: context.label já foi renomeado pelo shortName;
-                // effortPresenceRate usa a chave original do dado.
-                // Aqui mapeamos de volta para encontrar a chave correta.
                 const presenceLookupKey = Object.keys(data.global?.effortSummary ?? {})
                   .find(k => shortName(k) === label) ?? label;
-                const value = context.raw || 0;
-                const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-                // dataset[0] = EXTERNO (sobreposição + subtipos), dataset[1] = INTERNO (sobreposição + pares)
-                /*const ringName = context.datasetIndex === 0
-                  ? ` Anel Externo · ${_innerSource}`
-                  : ` Anel Interno · ${_innerSource}`;*/
-                  const ringName = context.datasetIndex === 0
-                  ? `Anel Externo`
-                  : `Anel Interno`;
-                const base = `${label} [ - ${ringName} - ]: (${percentage}%)`;
+
+                const value = Number(context.raw) || 0;
+                const total = context.dataset.data.reduce((a, b) => a + (Number(b) || 0), 0);
+                const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
+
+                const ringName = context.datasetIndex === 0
+                  ? 'Qualidade global'
+                  : 'Referência global';
+                const base = `${label}: ${percentage}% · ${ringName}`;
 
                 const global = data.global || {};
                 const impact = global.impactCounts || {};
-                const density = global.densityCounts || {};        // NOVO: deve vir do calculator
-                const pause = global.pauseEvents || {};            // NOVO: deve vir do calculator
+                const density = global.densityCounts || {};
+                const pause = global.pauseEvents || {};
 
-                // ── Pares de sobreposição para este label ─────────────────────
-                const _overlapTipSrc = Object.keys(_sem).length > 0 ? _sem
-                                     : Object.keys(_rate).length > 0 ? _rate
-                                     : null;
+                const overlapScore = (_innerPerLabel?.[label] ?? 0) * 100;
+                const convergenceLines = _tooltipPairsFor(label);
 
-                const convergenceLines = _overlapTipSrc
-                  ? Object.entries(_overlapTipSrc)
-                      .filter(([k]) => k.split('|').includes(label))
-                      .sort(([, a], [, b]) => b - a)
-                      .filter(([, r]) => isRelevantOverlap(r))
-                      .map(([k, r]) => {
-                        const other = k.split('|').find(p => p !== label) ?? '';
-                        return `  ${(r * 100).toFixed(1)}%  ${shortName(other)}`;
-                      })
-                  : [];
-
-                // ── Anel interno (dataset[1]): retorna apenas pares — sem subtipos ───
                 if (context.datasetIndex === 1) {
-                  const overlapScore = (_innerPerLabel?.[label] ?? 0) * 100;
                   return [
                     base,
                     `── ${_innerSource} ──`,
-                    ...(overlapScore > 0 ? [`  participação total: ${overlapScore.toFixed(1)}%`] : []),
-                    ...(convergenceLines.length > 0
-                      ? convergenceLines
-                      : ['  (sem pares detectados)'])
-                  ].filter(Boolean);
+                    ...(overlapScore > 0
+                      ? [`  participação na leitura: ${overlapScore.toFixed(1)}%`]
+                      : []),
+                    ...(convergenceLines.length
+                      ? ['── combinações detectadas ──', ...convergenceLines]
+                      : ['  sem combinações relevantes detectadas'])
+                  ];
                 }
 
-                // ── Anel externo (dataset[0]): convergências + subtipos ──────────
-                const overlapScore = (_innerPerLabel?.[label] ?? 0) * 100;
-                /*const convergenceHeader = convergenceLines.length > 0
-                  ? [`── ${_innerSource} · ${overlapScore.toFixed(1)}% participação ──`,
-                     ...convergenceLines]
-                  : [];*/
-                  const convergenceHeader = convergenceLines.length > 0
-                  ? [`── ${overlapScore.toFixed(1)}% de ${_innerSource} ──`,
-                     ...convergenceLines]
+                const convergenceHeader = convergenceLines.length
+                  ? [
+                      `                     `,
+                      `── combinações com ${label.toLowerCase()} ──`,
+                      ...convergenceLines
+                    ]
                   : [];
 
                 // Detalha subtipos apenas para Alto Impacto
@@ -1472,7 +1418,8 @@ export function renderEffortDoughnut(data, canvasId = 'effortDoughnut') {
                     /*fmtSub('furar', ic.thrust, [['esq', ic.thrustLeft], ['dir', ic.thrustRight], ['duplo', ic.thrustDouble]]),*/
                     /*fmtSub('arco', ic.arc, [['esq', ic.arcLeft], ['dir', ic.arcRight]]),*/
                     fmtSub('círculo', ic.circular, [['esq', ic.circularLeft], ['dir', ic.circularRight], ['duplo', ic.circularDouble]]),
-                    ...(presenceLine != null ? [presenceLine] : [])];
+                    ...(presenceLine != null ? [presenceLine] : []),
+                    ...convergenceHeader];
                     //...convergenceHeader ]  // ← única linha adicionada por bloco de label ]
                     /*...(presenceLine ? [presenceLine] : []),
                     //...convergenceHeader      // ← novo
@@ -1571,7 +1518,8 @@ export function renderEffortDoughnut(data, canvasId = 'effortDoughnut') {
                             ];
                           })()
                         : []),
-                    ...(presenceLine != null ? [presenceLine] : [])];
+                    ...(presenceLine != null ? [presenceLine] : []),
+                    ...convergenceHeader];
                     //...convergenceHeader ];  // ← única linha adicionada por bloco de label ]
                     /*...(presenceLine ? [presenceLine] : []),
                     //...convergenceHeader      // ← novo
@@ -1675,7 +1623,8 @@ export function renderEffortDoughnut(data, canvasId = 'effortDoughnut') {
                             /*`  ∑ tíbia:           ${forelegsSum}`,*/
                           ]
                         : []),
-                    ...(presenceLine != null ? [presenceLine] : [])];
+                    ...(presenceLine != null ? [presenceLine] : []),
+                    ...convergenceHeader];
                     //...convergenceHeader ];  // ← única linha adicionada por bloco de label ]
                     /*...(presenceLine ? [presenceLine] : []),
                     //...convergenceHeader      // ← novo
@@ -1733,7 +1682,8 @@ export function renderEffortDoughnut(data, canvasId = 'effortDoughnut') {
                     `  chicotadas fluidas: ${impact.whip ?? 0}`,
                     `  fluxo encadeado: ${global.fluidFlowCount ?? 0}`,           // opcional
                     `  transições suaves: ${global.effortSummary?.['Fluidos'] ?? 0}`,
-                    ...(presenceLine != null ? [presenceLine] : [])];
+                    ...(presenceLine != null ? [presenceLine] : []),
+                    ...convergenceHeader];
                     //...convergenceHeader ]  // ← única linha adicionada por bloco de label ]
                     /*...(presenceLine ? [presenceLine] : []),
                     //...convergenceHeader      // ← novo
@@ -1768,7 +1718,8 @@ export function renderEffortDoughnut(data, canvasId = 'effortDoughnut') {
                     `  ∑ sin+arco+circ:${(data.global?.lightShapeSummary?.sinuoso  ?? 0)
                                        + (data.global?.lightShapeSummary?.arco     ?? 0)
                                        + (data.global?.lightShapeSummary?.circular ?? 0)}`,
-                    ...(presenceLine != null ? [presenceLine] : [])];
+                    ...(presenceLine != null ? [presenceLine] : []),
+                    ...convergenceHeader];
                     //...convergenceHeader ]  // ← única linha adicionada por bloco de label ]
                     /*...(presenceLine ? [presenceLine] : []),
                     //...convergenceHeader      // ← novo
@@ -1795,7 +1746,8 @@ export function renderEffortDoughnut(data, canvasId = 'effortDoughnut') {
                     `  pausas sutis: ${pause.micro ?? 0}`,
                     `  baixa amplitude sustentada: ${density.heavyIsometric ?? 0}`,
                     `  contenção expressiva: ${global.minimalistControlCount ?? 0}`,
-                    ...(presenceLine != null ? [presenceLine] : [])];
+                    ...(presenceLine != null ? [presenceLine] : []),
+                    ...convergenceHeader];
                     //...convergenceHeader ]  // ← única linha adicionada por bloco de label ]
                     /*...(presenceLine ? [presenceLine] : []),
                     //...convergenceHeader      // ← novo
@@ -1808,8 +1760,8 @@ export function renderEffortDoughnut(data, canvasId = 'effortDoughnut') {
         title: {
           display: true,
           text: [
-            'Distribuição de Esforço Qualitativo',
-            'externo: sobreposição + subtipos · interno: sobreposição + pares'
+            'Distribuição de Qualidades de Movimento',
+            'principal: percentual + subtipos · referência: combinações entre qualidades'
           ],
           font: { size: _f.title, family: 'Poppins, sans-serif' },
           padding: _pad,

@@ -39,6 +39,7 @@
 //  famílias: veredito perfil caracteristicas convergencias fortes fracas
 //            sugestoes faixas          tons: ok subir descer alerta nota vazio paragrafo
 //  barra: --udx-bar 0–100%     modo: [data-udx-feedback-mode] .is-active aria-pressed
+//  modos suportados: especialista | simplificado | dicas
 // Nenhuma classe, token, ícone ou variável CSS foi criada, renomeada ou removida.
 // ============================================================================
 
@@ -152,7 +153,7 @@ export const SUBTIPOS = Object.freeze({
 export const MODOS = Object.freeze({
   especialista: { id: 'especialista', nome: 'Especialista', descricao: 'Percentuais, faixas-alvo, lacunas e subtipos.' },
   simplificado: { id: 'simplificado', nome: 'Simplificado', descricao: 'Leitura dissertativa, sem números.' },
-  dicas:        { id: 'dicas',        nome: 'Dicas de Treino', descricao: 'Prioridades e exercícios derivados da mesma leitura do gráfico.' }
+  dicas:        { id: 'dicas',        nome: 'Dicas de Treino', descricao: 'Plano prático derivado das mesmas qualidades, lacunas e subtipos do doughnut.' }
 });
 export const MODO_PADRAO = 'especialista';
 export function normalizarModo(m) {
@@ -682,72 +683,147 @@ function blocosSimplificado(L) {
   return B;
 }
 
-// ── DICAS DE TREINO ─────────────────────────────────────────────────────────
-// Usa exclusivamente `L.dimensoes`, já calculado por `ler()` a partir de
-// buildOverlapSeries(data). Não cria fonte paralela de métricas.
-function blocosDicas(L) {
+// ── MODO DICAS DE TREINO ────────────────────────────────────────────────────
+// Este modo NÃO calcula novas métricas.
+// Toda decisão de treino nasce de:
+//   • L.dimensoes  -> mesma série global do doughnut;
+//   • L.subtipos   -> mesmos contadores globais já usados nos tooltips;
+//   • L.serie.pares -> mesmas convergências exibidas no gráfico/feedback.
+//
+// Assim, "Dicas de Treino" é uma NOVA APRESENTAÇÃO do mesmo resultado,
+// não uma segunda análise concorrente.
+function blocosDicasTreino(L) {
   const B = [];
-  const prioridades = L.dimensoes
+  const { dimensoes, subtipos, serie } = L;
+
+  const ajustar = dimensoes
     .filter(d => d.acao !== 'manter')
     .sort((a, b) => b.lacunaPp - a.lacunaPp);
-  const consolidadas = L.dimensoes.filter(d => d.acao === 'manter');
 
+  const manter = dimensoes
+    .filter(d => d.acao === 'manter')
+    .sort((a, b) => b.pct - a.pct);
+
+  const prioridade = ajustar.slice(0, 3);
+
+  // 1. Prioridades
   B.push({
-    id: 'treino_foco',
-    titulo: 'FOCO DO PRÓXIMO TREINO',
-    itens: prioridades.length
-      ? prioridades.slice(0, 3).map((d, i) =>
-          it(`${i + 1}.`,
-             `${capital(d.acao === 'aumentar' ? 'desenvolver' : 'equilibrar')} ${LEIGO[d.dimensao]}. ` +
-             `Prioridade: ${d.dimensao.toLowerCase()}.`,
-             i === 0 ? 'subir' : 'nota'))
-      : [it('✓', 'As seis dimensões estão próximas do objetivo. Trabalhe acabamento, intenção e consistência.', 'ok')]
+    id: 'treino_prioridades',
+    titulo: 'PRIORIDADES DO PRÓXIMO TREINO',
+    itens: prioridade.length
+      ? prioridade.map((d, i) => {
+          const verbo = d.acao === 'aumentar' ? 'desenvolver' : 'equilibrar';
+          const tom = d.acao === 'aumentar' ? 'subir' : 'descer';
+          return it(
+            `${i + 1}.`,
+            `${capital(verbo)} ${LEIGO[d.dimensao]} (${d.faixa}). ` +
+            `${ACAO_LEIGA[d.dimensao]?.[d.acao] ?? 'Explore esta qualidade com intenção clara.'}`,
+            tom
+          );
+        })
+      : [it('✓', 'A distribuição está próxima do objetivo. Use o treino para acabamento, precisão e intenção.', 'ok')]
   });
 
-  if (prioridades.length) {
+  // 2. Exercícios objetivos
+  if (prioridade.length) {
     B.push({
       id: 'treino_exercicios',
       titulo: 'EXERCÍCIOS DIRECIONADOS',
-      itens: prioridades.slice(0, 3).map((d, i) => {
-        const acao = ACAO_LEIGA[d.dimensao]?.[d.acao] ?? 'explorar esta qualidade';
-        return it(`${i + 1}.`, `${capital(EXERCICIO[d.dimensao])}. Em seguida, ${acao}.`);
+      itens: prioridade.map((d, i) => {
+        const subt = subtipos[d.faixa]?.topo?.[0]?.nome;
+        const ancora = subt
+          ? ` Use "${subt}" como ponto de partida, porque esse recurso já aparece no seu movimento.`
+          : ' Comece em uma frase curta e simples para isolar a qualidade.';
+        return it(
+          `${i + 1}.`,
+          `${capital(EXERCICIO[d.dimensao])}.${ancora}`,
+          i === 0 ? 'subir' : 'nota'
+        );
       })
-    });
-
-    B.push({
-      id: 'treino_progressao',
-      titulo: 'COMO PROGREDIR',
-      itens: [
-        par('Trabalhe cada prioridade em blocos de 8 a 12 minutos, sem tentar corrigir todas as qualidades ao mesmo tempo.'),
-        par('Grave uma repetição antes e outra depois do bloco. Quando a principal lacuna deixar de ser dominante, avance para a próxima dimensão.')
-      ]
     });
   }
 
-  if (consolidadas.length) {
+  // 3. Progressão
+  B.push({
+    id: 'treino_progressao',
+    titulo: 'PROGRESSÃO',
+    itens: [
+      par('Treine uma prioridade por vez em blocos de 8 a 12 minutos. Evite corrigir todas as qualidades na mesma repetição.'),
+      par('Faça 3 etapas: execução isolada da qualidade → aplicação em uma frase curta → aplicação na coreografia completa.'),
+      par('Grave uma repetição antes e outra depois do bloco. Reprocesse o vídeo e só avance quando a prioridade deixar de ser a maior lacuna.')
+    ]
+  });
+
+  // 4. Frequência
+  B.push({
+    id: 'treino_frequencia',
+    titulo: 'FREQUÊNCIA SUGERIDA',
+    itens: prioridade.length
+      ? [
+          it('•', '2 a 3 blocos curtos por sessão para a prioridade principal.'),
+          it('•', '1 bloco de manutenção para uma qualidade que já está no alvo.'),
+          it('•', 'Reavalie com novo vídeo após 2 a 4 sessões para verificar mudança real na distribuição.')
+        ]
+      : [
+          it('•', '1 a 2 blocos de refinamento por sessão.'),
+          it('•', 'Alterne qualidades para preservar versatilidade e evitar excesso de uma única assinatura.')
+        ]
+  });
+
+  // 5. Combinações
+  const pares = (serie?.pares ?? []).slice(0, 2);
+  if (pares.length) {
+    B.push({
+      id: 'treino_combinacoes',
+      titulo: 'COMBINAÇÕES A EXPLORAR',
+      itens: pares.map((p, i) => {
+        const a = LEIGO[DIMENSAO[p.a]] ?? p.a;
+        const b = LEIGO[DIMENSAO[p.b]] ?? p.b;
+        return it(
+          `${i + 1}.`,
+          `Explore ${a} + ${b} conscientemente em uma frase curta. Depois, separe as duas qualidades em momentos diferentes para treinar contraste.`
+        );
+      })
+    });
+  }
+
+  // 6. O que preservar
+  if (manter.length) {
     B.push({
       id: 'treino_preservar',
       titulo: 'O QUE PRESERVAR',
-      itens: [
-        par(`Mantenha presentes ${enume(consolidadas.map(d => LEIGO[d.dimensao]))}; essas qualidades já estão próximas do perfil escolhido.`)
-      ]
+      itens: manter.slice(0, 3).map(d =>
+        it('✓', `${capital(LEIGO[d.dimensao])}: já está próxima da faixa desejada. Mantenha sem aumentar desnecessariamente o volume.`, 'ok')
+      )
     });
   }
+
+  // 7. Atenção
+  B.push({
+    id: 'treino_atencao',
+    titulo: 'ATENÇÃO DURANTE O TREINO',
+    itens: [
+      par('Priorize qualidade de execução sobre velocidade ou quantidade de repetições.'),
+      par('Se a alteração técnica mudar completamente a intenção artística do trecho, preserve a intenção e ajuste apenas a proporção da qualidade.')
+    ]
+  });
 
   return B;
 }
 
 function rodapeDe(L, modo) {
-  if (!L.ok) return modo === 'simplificado'
-    ? '— leitura automática do movimento · não substitui avaliação artística.'
-    : modo === 'dicas'
-      ? '— plano de treino indisponível sem leitura válida do movimento.'
-      : '— nenhuma base de sobreposição disponível · nenhum valor foi estimado.';
+  if (!L.ok) {
+    if (modo === 'simplificado')
+      return '— leitura automática do movimento · não substitui avaliação artística.';
+    if (modo === 'dicas')
+      return '— dicas de treino indisponíveis sem uma leitura válida das qualidades de movimento.';
+    return '— nenhuma base de sobreposição disponível · nenhum valor foi estimado.';
+  }
 
   if (modo === 'simplificado')
     return '— leitura automática do movimento · não substitui avaliação artística.';
   if (modo === 'dicas')
-    return '— dicas derivadas da mesma análise do gráfico; ajuste volume e intensidade ao seu nível técnico.';
+    return `— plano de treino derivado de ${L.serie.camada.rotulo}; não cria métricas paralelas e não substitui orientação presencial.`;
   return `— ${L.serie.camada.rotulo} · feedback automático (não substitui avaliação artística).`;
 }
 function resumoDe(L, modo) {
@@ -755,9 +831,25 @@ function resumoDe(L, modo) {
     ? 'Ainda não foi possível ler esta coreografia. Envie um trecho mais longo, com o corpo inteiro visível.'
     : `Análise indisponível: ${L.motivo}. Nenhum percentual foi estimado a partir da distribuição de esforço.`;
   const fr = L.dimensoes.filter(d => d.acao !== 'manter').sort((a, b) => b.lacunaPp - a.lacunaPp);
-  if (modo === 'dicas') return fr.length
-    ? `Treino recomendado: priorize ${LEIGO[fr[0].dimensao]}.\nExercício inicial: ${capital(EXERCICIO[fr[0].dimensao])}.`
-    : 'Treino recomendado: mantenha as qualidades atuais e trabalhe acabamento, precisão e intenção.';
+
+  if (modo === 'dicas') {
+    if (!fr.length) {
+      return [
+        'Treino: refinamento e manutenção.',
+        'As qualidades principais já estão próximas do objetivo.',
+        'Priorize precisão, acabamento, intenção e contraste.'
+      ].join('\n');
+    }
+
+    const p = fr[0];
+    return [
+      `Prioridade de treino: ${LEIGO[p.dimensao]}.`,
+      `${capital(ACAO_LEIGA[p.dimensao]?.[p.acao] ?? 'Explore esta qualidade de forma consciente')}.`,
+      `Exercício inicial: ${capital(EXERCICIO[p.dimensao])}.`,
+      fr[1] ? `Segunda prioridade: ${LEIGO[fr[1].dimensao]}.` : 'Depois, reavalie o vídeo antes de adicionar outra prioridade.'
+    ].join('\n');
+  }
+
   if (modo === 'simplificado') return [
     `Objetivo: ${L.objetivo.nome}.`,
     L.aderencia.classe === 'alinhado' ? 'A coreografia já reflete bem essa intenção.'
@@ -781,9 +873,11 @@ export function compor(leitura, modo = MODO_PADRAO) {
   if (!leitura.ok && leitura.causa === 'objetivo')
     return { modo: m, blocos: [], rodape: '', resumo: `Feedback indisponível: ${leitura.motivo}.` };
   const blocos = !leitura.ok ? blocosIndisponivel(leitura, m)
-    : (m === 'dicas' ? blocosDicas(leitura)
-      : m === 'simplificado' ? blocosSimplificado(leitura)
-      : blocosEspecialista(leitura));
+    : (m === 'dicas'
+      ? blocosDicasTreino(leitura)
+      : m === 'simplificado'
+        ? blocosSimplificado(leitura)
+        : blocosEspecialista(leitura));
   return { modo: m, blocos, rodape: rodapeDe(leitura, m), resumo: resumoDe(leitura, m) };
 }
 

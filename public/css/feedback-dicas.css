@@ -1,0 +1,19 @@
+/* UDX — modo Dicas de Treino do doughnut */
+.udx-report--dicas .udx-report__block[data-bloco="sugestoes"],
+.udx-report--dicas .udx-report__block[data-id^="treino_"]{
+  border-left-color:var(--udx-primary-hot,#FA33A1);
+}
+
+.udx-report--dicas .udx-report__chip{
+  color:var(--udx-primary-hot,#FA33A1);
+}
+
+[data-udx-feedback-mode="dicas"].is-active{
+  font-weight:600;
+}
+
+@media(max-width:575.98px){
+  [data-udx-feedback-mode="dicas"]{
+    flex:1 1 100%;
+  }
+}

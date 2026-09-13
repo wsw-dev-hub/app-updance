@@ -1,5 +1,6 @@
 // Import dos módulos de explosão
 import { calculateExplosionPicos } from './explosionCalculator.js';
+import { routeAnalysisPayloads, assertPayloadIsolation } from './analysisPayloadRouter.js';
 import { renderExplosionChart, renderEffortDoughnut, renderOverlapChart, renderEffortRadar,
          renderPostureEventChart/*, renderIntensityChart */, renderOscillationChart, renderFundamentalsChart } from './explosionChart.js';
 import { mountEffortFeedback } from './effortFeedback.js';   // ← NOVO         
@@ -38,7 +39,8 @@ const PERFIL_PADRAO      = 'equilibrado';   // precisa casar com o <option selec
 const PERFIL_STORAGE_KEY = 'udx:choreoProfile';
 
 let objetivoAlvo      = PERFIL_PADRAO;  // estado corrente, sincronizado com o <select>
-let lastExplosionData = null;           // último resultado, para remontar sem reprocessar
+let lastExplosionData = null;           // resultado bruto completo
+let lastAnalysisPayloads = null;         // projeções independentes {quality, explosion}
 
 // ================= DOM =================
 const videoInput = document.getElementById('videoInput');
@@ -180,15 +182,13 @@ function initChoreoProfile() {
     objetivoAlvo = e.target.value;
     try { localStorage.setItem(PERFIL_STORAGE_KEY, objetivoAlvo); } catch (_) { /* storage off */ }
 
-    // Remonta os feedbacks dependentes do perfil SEM reprocessar. Os três modos
-    // (simplificado/especialista/dicas) preservam o modo corrente de cada módulo.
-    // Sem isto, o <select> exibiria um
+    // Remonta o feedback SEM reprocessar. Sem isto, o <select> exibiria um
     // perfil e o texto abaixo continuaria referente ao anterior.
-    if (!lastExplosionData) return;
+    if (!lastAnalysisPayloads) return;
     try {
-      mountEffortFeedback('effortFeedback', lastExplosionData,
+      mountEffortFeedback('effortFeedback', lastAnalysisPayloads.quality,
                           resolvePerfilFeedback(objetivoAlvo));
-      mountExplosionFeedback('explosionFeedback', lastExplosionData,
+      mountExplosionFeedback('explosionFeedback', lastAnalysisPayloads.explosion,
                              resolvePerfilFeedback(objetivoAlvo));
     } catch (err) {
       console.error('[perfil] falha ao remontar o feedback:', err?.message ?? err);
@@ -196,66 +196,6 @@ function initChoreoProfile() {
   });
 }
 initChoreoProfile();
-
-// ================= MODOS DE FEEDBACK DOS GRÁFICOS =================
-// Garante paridade entre Qualidade, Explosion e Fundamentos mesmo quando
-// o HTML legado contém apenas 2 botões. É idempotente e não duplica controles.
-const FEEDBACK_MODE_UI = Object.freeze([
-  {
-    targetId: 'effortFeedback',
-    attr: 'data-udx-feedback-mode',
-    aria: 'Tipo de feedback de qualidade de movimento'
-  },
-  {
-    targetId: 'explosionFeedback',
-    attr: 'data-udx-exp-feedback-mode',
-    aria: 'Tipo de feedback por segmento'
-  },
-  {
-    targetId: 'fundamentalsFeedback',
-    attr: 'data-udx-fundamentals-feedback-mode',
-    aria: 'Tipo de feedback dos fundamentos'
-  }
-]);
-
-const FEEDBACK_MODE_BUTTONS = Object.freeze([
-  { id: 'simplificado', icon: 'mdi-comment-text-outline', label: 'Simplificado' },
-  { id: 'especialista', icon: 'mdi-chart-box-outline', label: 'Especialista' },
-  { id: 'dicas',        icon: 'mdi-dumbbell', label: 'Dicas de Treino' }
-]);
-
-function ensureFeedbackModeControls() {
-  FEEDBACK_MODE_UI.forEach(cfg => {
-    const target = document.getElementById(cfg.targetId);
-    if (!target) return;
-
-    let host = target.parentElement?.querySelector(`.udx-mode-switch [${cfg.attr}]`)?.closest('.udx-mode-switch');
-
-    if (!host) {
-      host = document.createElement('div');
-      host.className = 'udx-mode-switch mt-2';
-      host.setAttribute('role', 'group');
-      host.setAttribute('aria-label', cfg.aria);
-      target.parentElement?.insertBefore(host, target);
-    }
-
-    FEEDBACK_MODE_BUTTONS.forEach(mode => {
-      let btn = host.querySelector(`[${cfg.attr}="${mode.id}"]`);
-      if (btn) return;
-
-      btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'udx-mode-switch__btn';
-      btn.setAttribute(cfg.attr, mode.id);
-      btn.setAttribute('aria-pressed', 'false');
-      btn.innerHTML = `<i class="mdi ${mode.icon}" aria-hidden="true"></i> ${mode.label}`;
-      host.appendChild(btn);
-    });
-  });
-}
-
-ensureFeedbackModeControls();
-
 
 // ================= MEDIAPIPE =================
 async function initializeLandmarker() {
@@ -674,6 +614,7 @@ async function processVideo() {
   // reprocessamento remontaria o feedback com os dados do vídeo antigo,
   // dessincronizado dos gráficos que estão sendo redesenhados.
   lastExplosionData = null;
+  lastAnalysisPayloads = null;
   // Reset defensivo do EMA. O valor 1.0 é apenas placeholder —
   // o bootstrap abaixo recalcula com a mediana dos primeiros frames do recorte.
   // O reset garante que, se o bootstrap falhar completamente (nenhuma pose detectada),
@@ -896,13 +837,27 @@ async function processVideo() {
   // o feedback sem reexecutar o pipeline de detecção.
   lastExplosionData = explosionData;
 
-  renderExplosionChart(explosionData, 'explosionChart');
+  // ── FAN-OUT DA MESMA REMESSA ─────────────────────────────────────────────
+  // Uma única análise é projetada para dois destinos independentes.
+  lastAnalysisPayloads = routeAnalysisPayloads(explosionData);
+
+  const payloadErrors = assertPayloadIsolation(lastAnalysisPayloads);
+  if (payloadErrors.length) {
+    console.error('[payload-router] isolamento inválido:', payloadErrors);
+  } else {
+    console.debug('[payload-router] remessa distribuída:', {
+      explosion: lastAnalysisPayloads.explosion.__udxPayload,
+      quality: lastAnalysisPayloads.quality.__udxPayload
+    });
+  }
+
+  renderExplosionChart(lastAnalysisPayloads.explosion, 'explosionChart');
   // Novo: renderiza o doughnut de esforço
-  renderEffortDoughnut(explosionData, 'effortDoughnut');
+  renderEffortDoughnut(lastAnalysisPayloads.quality, 'effortDoughnut');
   // ── NOVO: feedback textual por objetivo (mesma fonte do doughnut) ──
-  mountEffortFeedback('effortFeedback', explosionData, resolvePerfilFeedback(objetivoAlvo));
+  mountEffortFeedback('effortFeedback', lastAnalysisPayloads.quality, resolvePerfilFeedback(objetivoAlvo));
   // ── NOVO: feedback por segmento (mesma fonte do explosionChart) ──
-  mountExplosionFeedback('explosionFeedback', explosionData, resolvePerfilFeedback(objetivoAlvo));
+  mountExplosionFeedback('explosionFeedback', lastAnalysisPayloads.explosion, resolvePerfilFeedback(objetivoAlvo));
   // Fundamentos por RECORRÊNCIA (contagem de eventos discretos) no trecho
   // selecionado pelo usuário. Consome global.fundamentalsReport (produzido
   // em explosionCalculator.js via FundamentalsDetector.getReport({startSec,
@@ -1044,7 +999,8 @@ videoInput.onchange = async e => {
   preprocessReady = false;
   progressBar.style.width = '0%';
   progressBar.textContent = '0%';
-  lastExplosionData = null;   // resultado do vídeo anterior deixa de valer aqui
+  lastExplosionData = null;   // resultado bruto anterior deixa de valer aqui
+  lastAnalysisPayloads = null; // invalida projeções anteriores
 
   statusEl.textContent = 'Carregando vídeo...';
   video.src = URL.createObjectURL(f);
