@@ -26,6 +26,7 @@
 .members-topbar .type-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:50px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--cp-grad);color:#fff;font-size:10.5px}
 .members-topbar .spacer{flex:1}
 .members-topbar .btn-voltar,.members-topbar .btn-sair{display:inline-flex;align-items:center;gap:6px;background:transparent;color:var(--cp-text);border:1px solid rgba(223,224,242,.28);padding:8px 14px;border-radius:8px;text-decoration:none}
+.members-topbar .btn-sair{ margin-bottom: 0;}
 
 .composition-main{max-width:1280px;padding-top:54px;padding-bottom:84px}
 .composition-page-heading{max-width:780px;margin:0 auto 34px}
