@@ -671,7 +671,29 @@
 /* Ano no rodapé */
 (function () { var y = document.getElementById("udx-year"); if (y) y.textContent = new Date().getFullYear(); }());
 
-/* Voltar ao topo */
+(function () {
+    "use strict";
+    var btn = document.getElementById("btnMobileMenu");
+    var nav = document.getElementById("mobileNav");
+    if (!btn || !nav) return;
+    btn.addEventListener("click", function () {
+        var isOpen = nav.classList.toggle("open");
+        btn.setAttribute("aria-expanded", isOpen);
+        var icon = btn.querySelector(".mdi");
+        icon.classList.toggle("mdi-menu", !isOpen);
+        icon.classList.toggle("mdi-close", isOpen);
+    });
+    nav.querySelectorAll("a").forEach(function (a) {
+        a.addEventListener("click", function () {
+            nav.classList.remove("open");
+            btn.setAttribute("aria-expanded", "false");
+            var ic = btn.querySelector(".mdi");
+            ic.classList.add("mdi-menu");
+            ic.classList.remove("mdi-close");
+        });
+    });
+}());
+
 (function () {
     "use strict";
     var btn = document.getElementById("toTop");
@@ -684,15 +706,19 @@
     });
 }());
 
-/* FAB radial — copiado do template para paridade visual */
+/* FAB radial — aba inicial "destaques" (Apps) */
 (function () {
     "use strict";
+
     var fab    = document.getElementById("udxFab");
     var radial = document.getElementById("udxFabRadial");
     var core   = document.getElementById("udxFabCore");
     if (!fab || !radial || !core) return;
 
-    var tabs = fab.querySelectorAll(".udx-fab__tab");
+    var tabsContainer = fab.querySelector(".udx-fab__tabs");
+    var thumb         = fab.querySelector(".udx-fab__tabs-thumb");
+    var tabs          = fab.querySelectorAll(".udx-fab__tab");
+
     var PANES = {
         trilhas: [
             { pos:"tl",  icon:"mdi-compass-outline",                    label:"Trilhas",  href:"/src/tracks/trilhas.html"  },
@@ -702,27 +728,30 @@
             { pos:"br",  icon:"mdi-arrow-up",                           label:"Topo",     href:"#topo"     }
         ],
         destaques: [
-            { pos:"tl",  icon:"mdi-human-greeting",        label:"Performance", href:"https://app.updance.workers.dev" },
-            { pos:"top", icon:"mdi-metronome-tick",        label:"Ritmo",       href:"#ritmo"     },
-            { pos:"tr",  icon:"mdi-head-snowflake",        label:"Percepção",   href:"#topo"      },
-            { pos:"bl",  icon:"mdi-apps",                  label:"Apps",        href:"/src/apps/apps.html"  },
-            { pos:"br",  icon:"mdi-consolidate",           label:"Movimento",   href:"#movimento" }
+            { pos:"tl",  icon:"mdi-human-greeting",        label:"Performance",    href:"https://app.updance.workers.dev" },
+            { pos:"top", icon:"mdi-metronome-tick",        label:"Ritmo",          href:"#ritmo"       },
+            { pos:"tr",  icon:"mdi-head-snowflake",        label:"Percepção",      href:"#percepcao"   },
+            /*{ pos:"bl",  icon:"mdi-cog-sync",              label:"Composição",     href:"#composicao"  },*/
+            { pos:"bl",  icon:"mdi-apps",                  label:"Apps",           href:"/src/apps/apps.html"  },
+            { pos:"br",  icon:"mdi-consolidate",           label:"Movimento",      href:"#movimento"   }
         ],
         clube: [
             { pos:"tl",  icon:"mdi-map-marker-path",       label:"Guias",     href:"#guias"     },
             { pos:"top", icon:"mdi-school-outline",        label:"Tutoriais", href:"#tutoriais" },
             { pos:"tr",  icon:"mdi-book-open-variant",     label:"Ebooks",    href:"#ebooks"    },
-            { pos:"bl",  icon:"mdi-card-account-details-star-outline",  label:"Clube",  href:"/src/clube/clube.html" },
-            { pos:"br",  icon:"mdi-lan-connect",           label:"Cursos",    href:"#cursos"    }
+            /*{ pos:"bl",  icon:"mdi-lightbulb-on-outline",  label:"Dicas",     href:"#dicas"     },*/
+            { pos:"bl",  icon:"mdi-card-account-details-star-outline",  label:"Clube",     href:"/src/clube/clube.html"     },
+            { pos:"br",  icon:"mdi-lan-connect",      label:"Cursos",    href:"#cursos"    }
         ]
     };
 
-    function closeRadial(){ fab.classList.remove("is-open"); core.setAttribute("aria-expanded","false"); }
-    function openRadial(){  fab.classList.add("is-open");    core.setAttribute("aria-expanded","true");  }
+    var swapLock = false;
+    function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+
     function renderPane(name){
         var items = radial.querySelectorAll(".udx-fab__item");
         for (var i = 0; i < items.length; i++) items[i].remove();
-        (PANES[name] || []).forEach(function(it){
+        PANES[name].forEach(function(it){
             var a = document.createElement("a");
             a.className = "udx-fab__item udx-fab__item--" + it.pos;
             a.href = it.href;
@@ -733,16 +762,88 @@
         });
         fab.setAttribute("data-pane", name);
     }
-    core.addEventListener("click", function(){
-        fab.classList.contains("is-open") ? closeRadial() : openRadial();
+    function moveThumbTo(tab){
+        var tabsRect = tabsContainer.getBoundingClientRect();
+        var tabRect  = tab.getBoundingClientRect();
+        thumb.style.width = tabRect.width + "px";
+        thumb.style.transform = "translateX(" + (tabRect.left - tabsRect.left) + "px)";
+    }
+    function updateVisibility(){
+        var threshold = Math.max(window.innerHeight * 0.6, 380);
+        var show = window.pageYOffset > threshold;
+        fab.classList.toggle("is-visible", show);
+        fab.setAttribute("aria-hidden", show ? "false" : "true");
+        if (!show) closeRadial();
+    }
+    window.addEventListener("scroll", updateVisibility, { passive: true });
+    window.addEventListener("resize", updateVisibility);
+    updateVisibility();
+
+    function openRadial(){
+        radial.classList.add("is-open");
+        fab.classList.add("is-open");
+        core.setAttribute("aria-expanded", "true");
+        core.querySelector(".udx-fab__core-icon").classList.replace("mdi-menu", "mdi-close");
+        requestAnimationFrame(function(){
+            var active = fab.querySelector(".udx-fab__tab.is-active");
+            if (active) moveThumbTo(active);
+        });
+    }
+    function closeRadial(){
+        radial.classList.remove("is-open", "is-collapsing");
+        fab.classList.remove("is-open");
+        core.setAttribute("aria-expanded", "false");
+        var ic = core.querySelector(".udx-fab__core-icon");
+        if (ic.classList.contains("mdi-close")) ic.classList.replace("mdi-close", "mdi-menu");
+    }
+    async function substitutePane(paneName){
+        if (swapLock) return;
+        swapLock = true;
+        radial.classList.add("is-collapsing");
+        fab.setAttribute("data-pane", paneName);
+        await wait(420);
+        renderPane(paneName);
+        core.classList.remove("is-pulsing");
+        void core.offsetWidth;
+        core.classList.add("is-pulsing");
+        void radial.offsetWidth;
+        await wait(80);
+        radial.classList.remove("is-collapsing");
+        await wait(640);
+        swapLock = false;
+    }
+
+    core.addEventListener("click", function(e){
+        e.stopPropagation();
+        if (radial.classList.contains("is-open")) closeRadial();
+        else openRadial();
     });
-    tabs.forEach(function(t){
-        t.addEventListener("click", function(){
-            tabs.forEach(function(x){ x.classList.remove("is-active"); x.setAttribute("aria-selected","false"); });
-            t.classList.add("is-active"); t.setAttribute("aria-selected","true");
-            renderPane(t.getAttribute("data-pane"));
+    tabs.forEach(function(tab){
+        tab.addEventListener("click", function(e){
+            e.stopPropagation();
+            if (tab.classList.contains("is-active") && radial.classList.contains("is-open")) return;
+            tabs.forEach(function(t){
+                t.classList.remove("is-active");
+                t.setAttribute("aria-selected", "false");
+            });
+            tab.classList.add("is-active");
+            tab.setAttribute("aria-selected", "true");
+            moveThumbTo(tab);
+            if (radial.classList.contains("is-open")) substitutePane(tab.dataset.pane);
+            else { renderPane(tab.dataset.pane); openRadial(); }
         });
     });
+    document.addEventListener("click", function(e){ if (!fab.contains(e.target)) closeRadial(); });
+    window.addEventListener("resize", function(){
+        var active = fab.querySelector(".udx-fab__tab.is-active");
+        if (active) moveThumbTo(active);
+    });
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function(){
+            var active = fab.querySelector(".udx-fab__tab.is-active");
+            if (active) moveThumbTo(active);
+        });
+    }
     renderPane("destaques");
 }());
 
@@ -761,7 +862,7 @@
     fetch('/api/me', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (u) {
-            if (!u || !u.email) { location.href = '/entrar/'; return; }
+            //if (!u || !u.email) { location.href = '/entrar/'; return; }
             var types = (Array.isArray(u.types) && u.types.length) ? u.types : [u.type || 'Free'];
             if (typeBadgeLabel) typeBadgeLabel.textContent = types.join(' · ');
             if (typeBadge)      typeBadge.hidden = false;
@@ -776,7 +877,7 @@
         btnSair.addEventListener('click', function () {
             fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
                 .catch(function () {})
-                .finally(function () { location.href = '/'; });
+                //.finally(function () { location.href = '/'; });
         });
     }
 }());
@@ -1485,6 +1586,60 @@
         window.__udxPrisma = { get state(){ return state; }, score: score, restart: restart };
     }
 }());
+
+/* ─────────────────────────────────────────────────────────────
+   Guard de sessão + identificação de membro (performer-analyzer)
+   Espelha o padrão de /membros/nivel-intermediario/, adaptado
+   para .page-apps (paridade visual com /apps/index.html):
+     • GET /api/me     → sem email → location.href = '/entrar/'
+     • Multi-tipo      → types.join(' · ') no #typeBadge
+     • POST /api/member/logout → location.href = '/'
+   A página é servida pelo worker do blog em /src/performer-analyzer/
+   (protegida server-side, ver index.js L274-283). O guard client-side
+   é defesa em profundidade — preenche identidade e trata logout.
+   Tipos canônicos (MEMBER_TYPES do worker):
+     Free · Iniciante · Intermediário · Técnico ·
+     Estagiário(a) · Monitor(a) · Assistente · Professor(a) · Premium
+───────────────────────────────────────────────────────────── */
+(function () {
+    "use strict";
+
+    var typeBadge      = document.getElementById('typeBadge');
+    var typeBadgeLabel = document.getElementById('typeBadgeLabel');
+    var userChip       = document.getElementById('userChip');
+    var userEmail      = document.getElementById('userEmail');
+    var btnSair        = document.getElementById('sair');
+
+    fetch('/api/me', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (u) {
+            //if (!u || !u.email) { location.href = '/entrar/'; return; }
+            if (!u || !u.email) { location.href = 'https://blog.updance.workers.dev/entrar/'; return; }
+
+            var types = (Array.isArray(u.types) && u.types.length)
+                ? u.types
+                : [u.type || 'Free'];
+
+            if (typeBadgeLabel) typeBadgeLabel.textContent = types.join(' · ');
+            if (typeBadge)      typeBadge.hidden = false;
+
+            if (userEmail) userEmail.textContent = u.email;
+            if (userChip)  userChip.hidden = false;
+        })
+        .catch(function (err) {
+            console.error('[udx-analyzer-guard] falha em /api/me:', err);
+            /* silencia — server-side já protege; página segue utilizável */
+        });
+
+    if (btnSair) {
+        btnSair.addEventListener('click', function () {
+            fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
+                .catch(function () {})
+                .finally(function () { location.href = '/'; });
+        });
+    }
+}());
+
 </script>
 
 </body>
