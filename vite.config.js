@@ -97,7 +97,7 @@ export default defineConfig(({ command }) => ({
         'apps/apps': resolve(__dirname, 'src/performer-analyzer/index.html'),
         'apps/composicao': resolve(__dirname, 'src/composicao/index.html'),
         'apps/explosion': resolve(__dirname, 'src/explosion/index.html'),
-        'apps/performer': resolve(__dirname, 'src/performer/index.html'),
+        /*'apps/performer': resolve(__dirname, 'src/performer/index.html'),*/
         'apps/fundamentos': resolve(__dirname, 'src/fundamentos/index.html'),
         'apps/percepcao': resolve(__dirname, 'src/percepcao/index.html'),
         'apps/ritmo': resolve(__dirname, 'src/ritmo/index.html'),
