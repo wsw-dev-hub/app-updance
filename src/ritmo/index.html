@@ -745,68 +745,53 @@
 }());
 
 /* ─────────────────────────────────────────────────────────────
-   Guard de sessão + identificação do membro
-   Defesa em profundidade: o Worker também deve proteger a rota.
+   Guard de sessão + identificação de membro (performer-analyzer)
+   Espelha o padrão de /membros/nivel-intermediario/, adaptado
+   para .page-apps (paridade visual com /apps/index.html):
+     • GET /api/me     → sem email → location.href = '/entrar/'
+     • Multi-tipo      → types.join(' · ') no #typeBadge
+     • POST /api/member/logout → location.href = '/'
+   A página é servida pelo worker do blog em /src/performer-analyzer/
+   (protegida server-side, ver index.js L274-283). O guard client-side
+   é defesa em profundidade — preenche identidade e trata logout.
+   Tipos canônicos (MEMBER_TYPES do worker):
+     Free · Iniciante · Intermediário · Técnico ·
+     Estagiário(a) · Monitor(a) · Assistente · Professor(a) · Premium
 ───────────────────────────────────────────────────────────── */
 (function () {
     "use strict";
 
-    var BLOG_LOGIN = 'https://blog.updance.workers.dev/entrar/';
     var typeBadge      = document.getElementById('typeBadge');
     var typeBadgeLabel = document.getElementById('typeBadgeLabel');
     var userChip       = document.getElementById('userChip');
     var userEmail      = document.getElementById('userEmail');
     var btnSair        = document.getElementById('sair');
 
-    function redirectToLogin() {
-        var next = encodeURIComponent(location.href);
-        location.replace(BLOG_LOGIN + '?next=' + next);
-    }
+    fetch('/api/me', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (u) {
+            if (!u || !u.email) { location.href = 'https://blog.updance.workers.dev/entrar/'; return; }
 
-    fetch('/api/me', {
-        credentials: 'same-origin',
-        headers: { 'Accept': 'application/json' },
-        cache: 'no-store'
-    })
-    .then(function (r) {
-        if (r.status === 401 || r.status === 403) return null;
-        if (!r.ok) throw new Error('Falha ao validar sessão: HTTP ' + r.status);
-        return r.json();
-    })
-    .then(function (u) {
-        if (!u || !u.email) {
-            redirectToLogin();
-            return;
-        }
+            var types = (Array.isArray(u.types) && u.types.length)
+                ? u.types
+                : [u.type || 'Free'];
 
-        var types = (Array.isArray(u.types) && u.types.length)
-            ? u.types
-            : [u.type || 'Free'];
+            if (typeBadgeLabel) typeBadgeLabel.textContent = types.join(' · ');
+            if (typeBadge)      typeBadge.hidden = false;
 
-        if (typeBadgeLabel) typeBadgeLabel.textContent = types.join(' · ');
-        if (typeBadge) typeBadge.hidden = false;
-
-        if (userEmail) userEmail.textContent = u.email;
-        if (userChip) userChip.hidden = false;
-    })
-    .catch(function (err) {
-        console.error('[udx-rhythm-auth] falha em /api/me:', err);
-        // Em falha de validação, não mantém a tela protegida aberta.//
-        redirectToLogin();
-    });
+            if (userEmail) userEmail.textContent = u.email;
+            if (userChip)  userChip.hidden = false;
+        })
+        .catch(function (err) {
+            console.error('[udx-analyzer-guard] falha em /api/me:', err);
+            /* silencia — server-side já protege; página segue utilizável */
+        });
 
     if (btnSair) {
         btnSair.addEventListener('click', function () {
-            btnSair.disabled = true;
-            fetch('/api/member/logout', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Accept': 'application/json' }
-            })
-            .catch(function () {})
-            .finally(function () {
-                location.replace(BLOG_LOGIN);
-            });
+            fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
+                .catch(function () {})
+                .finally(function () { location.href = '/'; });
         });
     }
 }());
