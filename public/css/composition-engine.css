@@ -627,3 +627,35 @@
   pointer-events:none;
   image-rendering:auto;
 }
+
+
+/* ==========================================================
+   V2.8 — CARD UNIFICADO: UPLOAD → VÍDEO → CONTROLES → RANGE
+========================================================== */
+.composition-control-grid--single{grid-template-columns:minmax(0,1fr)}
+.composition-preview-card--unified .card-body{padding:22px}
+.composition-video-wrap--uploader{position:relative;min-height:360px;background:radial-gradient(circle at 50% 35%,rgba(111,66,193,.13),transparent 34%),linear-gradient(160deg,rgba(2,2,26,.94),rgba(17,2,115,.32))}
+.composition-video-wrap--uploader video,.composition-video-wrap--uploader canvas{z-index:1}
+.composition-video-uploader{position:absolute;z-index:8;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:28px;text-align:center;cursor:pointer;background:radial-gradient(circle at 50% 40%,rgba(191,4,73,.12),transparent 28%),linear-gradient(145deg,rgba(2,2,26,.96),rgba(17,2,115,.90));transition:opacity .22s ease,visibility .22s ease,transform .22s ease}
+.composition-video-uploader::before{content:"";position:absolute;inset:18px;border:1px dashed rgba(223,224,242,.20);border-radius:14px;pointer-events:none}
+.composition-video-uploader:hover::before{border-color:rgba(250,51,161,.48)}
+.composition-video-uploader input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.composition-video-uploader.is-hidden{opacity:0;visibility:hidden;pointer-events:none;transform:scale(.985)}
+.composition-video-uploader__icon{display:grid;place-items:center;width:66px;height:66px;border-radius:20px;background:linear-gradient(135deg,rgba(191,4,73,.23),rgba(111,66,193,.26));color:#FA33A1;font-size:2rem;box-shadow:0 12px 34px rgba(0,0,0,.20)}
+.composition-video-uploader__copy{display:flex;flex-direction:column;gap:5px;max-width:520px}
+.composition-video-uploader__copy strong{color:var(--cp-text,#DFE0F2);font-size:1rem;font-weight:600}
+.composition-video-uploader__copy small{color:var(--cp-muted,#b0b3cc);font-size:.73rem;line-height:1.45}
+.composition-video-uploader__action{display:inline-flex;align-items:center;justify-content:center;min-height:40px;margin-top:5px;padding:8px 16px;border-radius:9px;background:linear-gradient(135deg,#BF0449,#6f42c1);color:#fff;font-size:.73rem;font-weight:700;box-shadow:0 8px 22px rgba(87,8,166,.24)}
+.composition-processing-panel{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;margin-top:14px;margin-bottom:14px;padding:14px;border:1px solid rgba(223,224,242,.075);border-radius:12px;background:rgba(223,224,242,.025)}
+.composition-actions--inline{display:flex;grid-template-columns:none;gap:9px;margin:0}
+.composition-actions--inline .btn{min-width:150px;min-height:42px;white-space:nowrap}
+.composition-progress-wrap{min-width:0}
+.composition-processing-panel .composition-progress{margin:0!important}
+.composition-processing-panel .composition-processing-meta{margin-top:7px!important}
+.composition-preview-card--unified .composition-range-panel{margin-top:0!important}
+[data-bs-theme="light"] .composition-video-uploader{background:radial-gradient(circle at 50% 40%,rgba(191,4,73,.07),transparent 28%),linear-gradient(145deg,rgba(255,255,255,.98),rgba(245,241,255,.97))}
+[data-bs-theme="light"] .composition-processing-panel{background:rgba(87,8,166,.035)}
+@media(max-width:991.98px){.composition-video-wrap--uploader{min-height:320px}}
+@media(max-width:767.98px){.composition-processing-panel{grid-template-columns:1fr}.composition-actions--inline{width:100%}.composition-actions--inline .btn{flex:1 1 0;min-width:0}}
+@media(max-width:575.98px){.composition-preview-card--unified .card-body{padding:14px}.composition-video-wrap--uploader{min-height:260px}.composition-video-uploader{padding:20px 16px}.composition-video-uploader::before{inset:12px}.composition-video-uploader__icon{width:56px;height:56px;border-radius:16px;font-size:1.7rem}.composition-processing-panel{padding:11px;gap:11px}.composition-actions--inline{display:grid;grid-template-columns:1fr 1fr}}
+@media(max-width:419.98px){.composition-actions--inline{grid-template-columns:1fr}.composition-video-wrap--uploader{min-height:235px}.composition-video-uploader__copy strong{font-size:.9rem}}

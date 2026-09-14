@@ -82,42 +82,7 @@
       <p class="text-muted">A análise descreve padrões observáveis no vídeo e serve como apoio pedagógico ao processo de criação.</p>
     </div>
 
-    <section class="composition-control-grid" aria-label="Entrada e orientação">
-      <article class="card udx-card composition-upload-card">
-        <div class="card-body">
-          <div class="composition-card-title">
-            <span class="composition-card-icon mdi mdi-video-outline" aria-hidden="true"></span>
-            <div>
-              <span class="composition-eyebrow">01 · Entrada</span>
-              <h5>Selecione sua coreografia</h5>
-            </div>
-          </div>
-
-          <label class="composition-file-control mt-3" for="videoInput">
-            <input type="file" id="videoInput" accept="video/mp4,video/webm" aria-label="Selecionar vídeo">
-            <span class="mdi mdi-cloud-upload-outline" aria-hidden="true"></span>
-            <span class="composition-file-control__copy">
-              <strong id="fileName">Escolher vídeo</strong>
-              <small>MP4 ou WebM · uma pessoa por vez · enquadramento do corpo inteiro</small>
-            </span>
-          </label>
-
-          <div class="composition-actions mt-3">
-            <button id="processBtn" class="btn btn-primary" type="button" disabled>
-              <span class="mdi mdi-chart-box-outline" aria-hidden="true"></span> Analisar composição
-            </button>
-            <button id="resetBtn" class="btn btn-outline-light" type="button">
-              <span class="mdi mdi-refresh" aria-hidden="true"></span> Limpar
-            </button>
-          </div>
-
-          <div class="progress composition-progress mt-3" role="progressbar" aria-label="Progresso da análise">
-            <div id="progressBar" class="progress-bar" style="width:0%">0%</div>
-          </div>
-          <div id="status" class="composition-status mt-2" aria-live="polite">Aguardando um vídeo.</div>
-        </div>
-      </article>
-
+    <section class="composition-control-grid composition-control-grid--single" aria-label="Orientação">
       <article class="card udx-card composition-help-card">
         <div class="card-body">
           <span class="composition-eyebrow">Fluxo da experiência</span>
@@ -135,26 +100,59 @@
 
     <section class="composition-workspace">
       <div class="composition-workspace__main">
-        <article class="card udx-card composition-preview-card">
+        <article class="card udx-card composition-preview-card composition-preview-card--unified">
           <div class="card-body">
             <div class="composition-section-head">
               <div>
-                <span class="composition-eyebrow">02 · Visualização</span>
-                <h3>Vídeo e leitura corporal</h3>
+                <span class="composition-eyebrow">01 · Vídeo e análise</span>
+                <h3>Selecione e analise sua coreografia</h3>
               </div>
               <span class="composition-status-pill" id="sampleInfo">Sem análise</span>
             </div>
 
-            <div id="videoCanvasWrapper" class="composition-video-wrap">
+            <div id="videoCanvasWrapper" class="composition-video-wrap composition-video-wrap--uploader">
               <video id="video" controls playsinline preload="metadata"></video>
               <canvas id="canvas"></canvas>
+
+              <label class="composition-video-uploader" id="videoUploader" for="videoInput">
+                <input type="file" id="videoInput" accept="video/mp4,video/webm" aria-label="Selecionar vídeo">
+                <span class="composition-video-uploader__icon mdi mdi-cloud-upload-outline" aria-hidden="true"></span>
+                <span class="composition-video-uploader__copy">
+                  <strong id="fileName">Selecionar vídeo da coreografia</strong>
+                  <small>MP4 ou WebM · corpo inteiro visível · uma pessoa por vez</small>
+                </span>
+                <span class="composition-video-uploader__action">Escolher vídeo</span>
+              </label>
             </div>
 
-            <!-- Seleção de intervalo: mesma mecânica do Performer Analyzer -->
-            <div class="composition-range-panel mt-3" aria-label="Selecionar trecho para processamento">
+            <div class="composition-processing-panel" aria-label="Controles da análise">
+              <div class="composition-actions composition-actions--inline">
+                <button id="processBtn" class="btn btn-primary" type="button" disabled>
+                  <span class="mdi mdi-chart-box-outline" aria-hidden="true"></span> Iniciar Análise
+                </button>
+                <button id="resetBtn" class="btn btn-outline-light" type="button">
+                  <span class="mdi mdi-refresh" aria-hidden="true"></span> Limpar
+                </button>
+              </div>
+
+              <div class="composition-progress-wrap">
+                <div class="progress composition-progress" role="progressbar" aria-label="Progresso da análise">
+                  <div id="progressBar" class="progress-bar" style="width:0%">0%</div>
+                </div>
+                <div class="composition-processing-meta mt-2">
+                  <div id="status" class="composition-status" aria-live="polite">Aguardando um vídeo.</div>
+                  <span class="composition-status-pill composition-fps-badge" id="fpsDetectedBadge" hidden>
+                    <span class="mdi mdi-speedometer" aria-hidden="true"></span>
+                    <span id="fpsDetectedValue">—</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="composition-range-panel" aria-label="Selecionar trecho para processamento">
               <div class="composition-range-panel__head">
                 <div>
-                  <span class="composition-eyebrow">Trecho da análise</span>
+                  <span class="composition-eyebrow">02 · Trecho da análise</span>
                   <p>Arraste os marcadores para definir onde o processamento começa e termina.</p>
                 </div>
                 <span class="composition-status-pill" id="timelineRangeLabel">Vídeo completo</span>
@@ -166,17 +164,9 @@
                   <div class="timeline-detection" id="timelineDetection"></div>
                   <div class="timeline-playhead" id="timelinePlayhead"></div>
                   <div class="timeline-keyframes" id="timelineKeyframes"></div>
-
-                  <button class="timeline-marker timeline-marker--start"
-                          id="timelineStartMarker"
-                          type="button"
-                          aria-label="Definir início do processamento"></button>
-                  <button class="timeline-marker timeline-marker--end"
-                          id="timelineEndMarker"
-                          type="button"
-                          aria-label="Definir término do processamento"></button>
+                  <button class="timeline-marker timeline-marker--start" id="timelineStartMarker" type="button" aria-label="Definir início do processamento"></button>
+                  <button class="timeline-marker timeline-marker--end" id="timelineEndMarker" type="button" aria-label="Definir término do processamento"></button>
                 </div>
-
                 <div class="timeline-range-times">
                   <span>Início <b id="timelineStartTime">0.00s</b></span>
                   <span>Atual <b id="timelineCurrent">0.00s</b></span>
@@ -606,7 +596,7 @@
         })
         .catch(function (err) {
             console.error('[udx-analyzer-guard] falha em /api/me:', err);
-            /** silencia — server-side já protege; página segue utilizável **/
+            /* silencia — server-side já protege; página segue utilizável */
         });
 
     if (btnSair) {

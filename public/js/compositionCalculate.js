@@ -29,6 +29,7 @@ const progressBar = $('progressBar');
 const statusEl = $('status');
 const fileName = $('fileName');
 const sampleInfo = $('sampleInfo');
+const videoUploader = $('videoUploader');
 const results = $('results');
 const feedbackSection = $('feedbackSection');
 
@@ -1288,7 +1289,11 @@ function resetAll() {
   detectionStartTime = null;
   previousKeypoints = null;
   if (videoInput) videoInput.value = '';
-  if (fileName) fileName.textContent = 'Escolher vídeo';
+  if (fileName) fileName.textContent = 'Selecionar vídeo da coreografia';
+  if (videoUploader) {
+    videoUploader.classList.remove('is-hidden');
+    videoUploader.removeAttribute('aria-hidden');
+  }
   if (sampleInfo) sampleInfo.textContent = 'Sem análise';
 
   processedFrames = [];
@@ -1329,6 +1334,12 @@ videoInput?.addEventListener('change', () => {
   objectUrl = URL.createObjectURL(f);
   video.src = objectUrl;
   fileName.textContent = f.name;
+
+  if (videoUploader) {
+    videoUploader.classList.add('is-hidden');
+    videoUploader.setAttribute('aria-hidden', 'true');
+  }
+
   setStatus('Carregando vídeo…');
 
   video.onloadedmetadata = async () => {
