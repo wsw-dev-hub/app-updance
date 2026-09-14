@@ -1,0 +1,940 @@
+// compositionCalculate.js
+// -----------------------------------------------------------------------------
+// Entry point da Composição Coreográfica.
+// Compartilha o MOTOR de cálculo do Performer Analyzer, mas não importa
+// fpsCalculate.js porque esse arquivo é um controller de página acoplado aos
+// IDs do Performer. A composição fornece seu próprio controller.
+// -----------------------------------------------------------------------------
+
+import { calculateExplosionPicos } from './explosionCalculator.js';
+import {
+  buildCompositionPayload,
+  assertCompositionIsolation
+} from './compositionAnalysisAdapter.js';
+import {
+  renderCompositionProfile,
+  renderCompositionTimeline,
+  destroyCompositionCharts
+} from './compositionCharts.js';
+
+const $ = id => document.getElementById(id);
+
+const videoInput = $('videoInput');
+const video = $('video');
+const canvas = $('canvas');
+const wrapper = $('videoCanvasWrapper');
+const processBtn = $('processBtn');
+const resetBtn = $('resetBtn');
+const progressBar = $('progressBar');
+const statusEl = $('status');
+const fileName = $('fileName');
+const sampleInfo = $('sampleInfo');
+const results = $('results');
+const feedbackSection = $('feedbackSection');
+
+// Seleção de intervalo — mesmos contratos de ID do Performer Analyzer.
+const timelineDetection = $('timelineDetection');
+const timelinePlayhead = $('timelinePlayhead');
+const timelineKeyframes = $('timelineKeyframes');
+const timelineCurrent = $('timelineCurrent');
+const timelineTotal = $('timelineTotal');
+const timelineStartTime = $('timelineStartTime');
+const timelineEndTime = $('timelineEndTime');
+const timelineStartMarker = $('timelineStartMarker');
+const timelineEndMarker = $('timelineEndMarker');
+const timelineRangeTrack = $('timelineRangeTrack');
+const timelineRangeSelection = $('timelineRangeSelection');
+const timelineRangeLabel = $('timelineRangeLabel');
+
+let selectedStartTime = 0;
+let selectedEndTime = null;
+let startTimeIndicator = null;
+let endTimeIndicator = null;
+let rangeEventsBound = false;
+
+let landmarker = null;
+let drawingUtils = null;
+let processedFrames = [];
+let lastRawAnalysis = null;
+let lastCompositionPayload = null;
+let feedbackMode = 'simplificado';
+let objectUrl = null;
+
+let fps = 30;
+let frameDuration = 1 / 30;
+let detectedConfig = {};
+
+function setStatus(text) {
+  if (statusEl) statusEl.textContent = text;
+}
+
+function setProgress(v) {
+  const p = Math.max(0, Math.min(100, Number(v) || 0));
+  if (!progressBar) return;
+  progressBar.style.width = `${p.toFixed(1)}%`;
+  progressBar.textContent = `${p.toFixed(1)}%`;
+}
+
+function syncCanvasToVideo() {
+  if (!video?.videoWidth || !video?.videoHeight || !canvas) return;
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+  if (wrapper) {
+    wrapper.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
+    wrapper.style.width = '100%';
+    wrapper.style.height = 'auto';
+    wrapper.style.maxHeight = '70vh';
+  }
+}
+
+function calcBodyScale(kp, previous = 1) {
+  const l = kp?.[11], r = kp?.[12];
+  if (!l || !r || (l.visibility ?? 0) < .4 || (r.visibility ?? 0) < .4) return previous;
+  const d = Math.hypot(r.x-l.x, r.y-l.y, (r.z??0)-(l.z??0));
+  if (d < .07) return previous;
+  return Math.min(2, Math.max(.3, d / .20));
+}
+
+async function initializeLandmarker() {
+  if (landmarker?.close) {
+    await landmarker.close();
+    landmarker = null;
+  }
+
+  if (!globalThis.FilesetResolver || !globalThis.PoseLandmarker || !globalThis.DrawingUtils) {
+    throw new Error('MediaPipe Tasks Vision não foi carregado.');
+  }
+
+  const vision = await FilesetResolver.forVisionTasks(
+    'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.17/wasm'
+  );
+
+  landmarker = await PoseLandmarker.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetPath:
+        'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'
+    },
+    runningMode: 'VIDEO',
+    numPoses: 1
+  });
+
+  drawingUtils = new DrawingUtils(canvas.getContext('2d'));
+}
+
+function drawFrame(kp) {
+  if (!kp || !canvas || !drawingUtils) return;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawingUtils.drawConnectors(kp, PoseLandmarker.POSE_CONNECTIONS, {
+    color: '#6f42c1',
+    lineWidth: 3
+  });
+  drawingUtils.drawLandmarks(kp, {
+    color: '#FA33A1',
+    lineWidth: 1,
+    radius: 2.5
+  });
+}
+
+// ================= SELEÇÃO DO INTERVALO =================
+// Espelha a mecânica usada pelo Performer Analyzer:
+// • marcador inicial/final;
+// • mouse + touch;
+// • indicador flutuante;
+// • limite mínimo de um frame;
+// • atualização dos tempos e faixa selecionada.
+function setupTimelineMarkers({ reset = true } = {}) {
+  if (!video?.duration || !timelineStartMarker || !timelineEndMarker || !timelineRangeTrack) return;
+
+  if (reset || selectedEndTime === null) {
+    selectedStartTime = 0;
+    selectedEndTime = video.duration;
+  } else {
+    selectedStartTime = Math.max(0, Math.min(selectedStartTime, video.duration));
+    selectedEndTime = Math.max(selectedStartTime + frameDuration, Math.min(selectedEndTime, video.duration));
+  }
+
+  if (!startTimeIndicator) {
+    startTimeIndicator = document.createElement('div');
+    startTimeIndicator.className = 'time-indicator start-indicator';
+    timelineRangeTrack.appendChild(startTimeIndicator);
+  }
+  if (!endTimeIndicator) {
+    endTimeIndicator = document.createElement('div');
+    endTimeIndicator.className = 'time-indicator end-indicator';
+    timelineRangeTrack.appendChild(endTimeIndicator);
+  }
+
+  updateTimelineMarkers();
+
+  // Bind somente uma vez: evita listeners duplicados quando novo vídeo é carregado.
+  if (rangeEventsBound) return;
+  rangeEventsBound = true;
+
+  let isDragging = null;
+
+  const dragClientX = e => {
+    if (e.touches?.length) return e.touches[0].clientX;
+    if (e.changedTouches?.length) return e.changedTouches[0].clientX;
+    return e.clientX;
+  };
+
+  const handleDragMove = e => {
+    if (!isDragging) return;
+    if (e.cancelable) e.preventDefault();
+
+    const rect = timelineRangeTrack.getBoundingClientRect();
+    if (!rect.width) return;
+
+    const clientX = dragClientX(e);
+    const percent = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const time = percent * video.duration;
+    const minGap = Math.max(frameDuration, 1 / 120);
+
+    if (isDragging === 'start') {
+      selectedStartTime = Math.max(0, Math.min(time, selectedEndTime - minGap));
+      startTimeIndicator?.classList.add('dragging');
+    } else {
+      selectedEndTime = Math.min(video.duration, Math.max(time, selectedStartTime + minGap));
+      endTimeIndicator?.classList.add('dragging');
+    }
+
+    updateTimelineMarkers();
+    previewRangeBoundary(isDragging);
+  };
+
+  const stopDrag = () => {
+    isDragging = null;
+    startTimeIndicator?.classList.remove('dragging');
+    endTimeIndicator?.classList.remove('dragging');
+    document.removeEventListener('mousemove', handleDragMove);
+    document.removeEventListener('mouseup', stopDrag);
+    document.removeEventListener('touchmove', handleDragMove);
+    document.removeEventListener('touchend', stopDrag);
+    document.removeEventListener('touchcancel', stopDrag);
+  };
+
+  const startDrag = (which, e) => {
+    isDragging = which;
+    if (e.cancelable) e.preventDefault();
+    document.addEventListener('mousemove', handleDragMove);
+    document.addEventListener('mouseup', stopDrag);
+    document.addEventListener('touchmove', handleDragMove, { passive: false });
+    document.addEventListener('touchend', stopDrag);
+    document.addEventListener('touchcancel', stopDrag);
+  };
+
+  timelineStartMarker.addEventListener('mousedown', e => startDrag('start', e));
+  timelineEndMarker.addEventListener('mousedown', e => startDrag('end', e));
+  timelineStartMarker.addEventListener('touchstart', e => startDrag('start', e), { passive: false });
+  timelineEndMarker.addEventListener('touchstart', e => startDrag('end', e), { passive: false });
+
+  // Teclado: acessibilidade e ajuste fino de um frame.
+  const keyboardMove = (which, e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+
+    const step = Math.max(frameDuration, 1 / 120);
+    const dir = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+
+    if (which === 'start') {
+      if (e.key === 'Home') selectedStartTime = 0;
+      else if (e.key === 'End') selectedStartTime = Math.max(0, selectedEndTime - step);
+      else selectedStartTime = Math.max(0, Math.min(selectedStartTime + dir * step, selectedEndTime - step));
+    } else {
+      if (e.key === 'End') selectedEndTime = video.duration;
+      else if (e.key === 'Home') selectedEndTime = Math.min(video.duration, selectedStartTime + step);
+      else selectedEndTime = Math.min(video.duration, Math.max(selectedEndTime + dir * step, selectedStartTime + step));
+    }
+
+    updateTimelineMarkers();
+    previewRangeBoundary(which);
+  };
+
+  timelineStartMarker.addEventListener('keydown', e => keyboardMove('start', e));
+  timelineEndMarker.addEventListener('keydown', e => keyboardMove('end', e));
+}
+
+function updateTimelineMarkers() {
+  if (!video?.duration) return;
+
+  const duration = video.duration || 1;
+  const startPercent = (selectedStartTime / duration) * 100;
+  const endPercent = ((selectedEndTime ?? duration) / duration) * 100;
+
+  timelineStartMarker.style.left = `${startPercent}%`;
+  timelineEndMarker.style.left = `${endPercent}%`;
+
+  if (timelineRangeSelection) {
+    timelineRangeSelection.style.left = `${startPercent}%`;
+    timelineRangeSelection.style.width = `${Math.max(0, endPercent - startPercent)}%`;
+  }
+
+  if (timelineStartTime) timelineStartTime.textContent = `${selectedStartTime.toFixed(2)}s`;
+  if (timelineEndTime) timelineEndTime.textContent = `${(selectedEndTime ?? duration).toFixed(2)}s`;
+  if (timelineTotal) timelineTotal.textContent = `${duration.toFixed(2)}s`;
+
+  if (startTimeIndicator) {
+    startTimeIndicator.textContent = `${selectedStartTime.toFixed(2)}s`;
+    startTimeIndicator.style.left = `${startPercent}%`;
+  }
+  if (endTimeIndicator) {
+    endTimeIndicator.textContent = `${(selectedEndTime ?? duration).toFixed(2)}s`;
+    endTimeIndicator.style.left = `${endPercent}%`;
+  }
+
+  const rangeDuration = Math.max(0, (selectedEndTime ?? duration) - selectedStartTime);
+  if (timelineRangeLabel) {
+    const full = selectedStartTime <= frameDuration && Math.abs((selectedEndTime ?? duration) - duration) <= frameDuration;
+    timelineRangeLabel.textContent = full
+      ? `Vídeo completo · ${rangeDuration.toFixed(2)}s`
+      : `Trecho · ${rangeDuration.toFixed(2)}s`;
+  }
+
+  timelineStartMarker.setAttribute('aria-valuemin', '0');
+  timelineStartMarker.setAttribute('aria-valuemax', String(selectedEndTime ?? duration));
+  timelineStartMarker.setAttribute('aria-valuenow', selectedStartTime.toFixed(3));
+  timelineStartMarker.setAttribute('aria-valuetext', `${selectedStartTime.toFixed(2)} segundos`);
+
+  timelineEndMarker.setAttribute('aria-valuemin', String(selectedStartTime));
+  timelineEndMarker.setAttribute('aria-valuemax', String(duration));
+  timelineEndMarker.setAttribute('aria-valuenow', (selectedEndTime ?? duration).toFixed(3));
+  timelineEndMarker.setAttribute('aria-valuetext', `${(selectedEndTime ?? duration).toFixed(2)} segundos`);
+}
+
+function previewRangeBoundary(which) {
+  if (!video?.duration) return;
+  const target = which === 'start' ? selectedStartTime : (selectedEndTime ?? video.duration);
+  const safe = Math.max(0, Math.min(video.duration - 0.001, target));
+  if (Math.abs(video.currentTime - safe) > Math.max(frameDuration, .02)) {
+    video.currentTime = safe;
+  }
+  updatePlayhead(video.currentTime);
+}
+
+function updatePlayhead(time) {
+  if (!video?.duration || !timelinePlayhead) return;
+  const percent = Math.max(0, Math.min(100, (time / video.duration) * 100));
+  timelinePlayhead.style.left = `${percent}%`;
+  if (timelineCurrent) timelineCurrent.textContent = `${time.toFixed(2)}s`;
+}
+
+function renderKeyframesTimeline() {
+  if (!timelineKeyframes || !video?.duration) return;
+  timelineKeyframes.innerHTML = '';
+  processedFrames.forEach(f => {
+    const el = document.createElement('span');
+    el.className = 'timeline-keyframe';
+    el.style.left = `${Math.max(0, Math.min(100, (f.time / video.duration) * 100))}%`;
+    timelineKeyframes.appendChild(el);
+  });
+}
+
+video?.addEventListener('timeupdate', () => updatePlayhead(video.currentTime));
+video?.addEventListener('seeked', () => updatePlayhead(video.currentTime));
+
+// Detecta timebase antes do processamento. Usa requestVideoFrameCallback quando
+// disponível; fallback conservador = 30 FPS.
+async function detectTimebase() {
+  if (!video || typeof video.requestVideoFrameCallback !== 'function') {
+    fps = 30;
+    frameDuration = 1 / fps;
+    return { fps, frameDuration, isVFR: false };
+  }
+
+  const oldMuted = video.muted;
+  const oldTime = video.currentTime;
+  const oldRate = video.playbackRate;
+  video.muted = true;
+  video.playbackRate = 1;
+
+  const samples = [];
+  let lastMediaTime = null;
+  let resolveDone;
+
+  const done = new Promise(resolve => { resolveDone = resolve; });
+
+  const onFrame = (_, meta) => {
+    const mt = Number(meta?.mediaTime);
+    if (Number.isFinite(mt)) {
+      if (lastMediaTime !== null) {
+        const dt = mt - lastMediaTime;
+        if (dt > .005 && dt < .2) samples.push(dt);
+      }
+      lastMediaTime = mt;
+    }
+    if (samples.length >= 28 || video.currentTime >= Math.min(video.duration, oldTime + 1.5)) {
+      resolveDone();
+      return;
+    }
+    video.requestVideoFrameCallback(onFrame);
+  };
+
+  video.currentTime = Math.min(Math.max(0, oldTime), Math.max(0, video.duration - .25));
+  try {
+    await video.play();
+    video.requestVideoFrameCallback(onFrame);
+    await Promise.race([
+      done,
+      new Promise(resolve => setTimeout(resolve, 1800))
+    ]);
+  } catch (_) {
+    // autoplay/codec: cai no fallback abaixo
+  }
+  video.pause();
+
+  if (samples.length >= 5) {
+    const sorted = samples.slice().sort((a, b) => a - b);
+    const med = sorted[Math.floor(sorted.length / 2)];
+    fps = Math.max(12, Math.min(120, 1 / med));
+    frameDuration = 1 / fps;
+
+    const avg = samples.reduce((a,b)=>a+b,0) / samples.length;
+    const variance = samples.reduce((s,v)=>s+(v-avg)**2,0) / samples.length;
+    const cv = Math.sqrt(variance) / Math.max(avg, 1e-6);
+    detectedConfig.isVFR = cv > .08;
+  } else {
+    fps = 30;
+    frameDuration = 1 / fps;
+    detectedConfig.isVFR = false;
+  }
+
+  video.currentTime = oldTime;
+  video.muted = oldMuted;
+  video.playbackRate = oldRate;
+
+  detectedConfig = {
+    ...detectedConfig,
+    fps,
+    frameDuration,
+    motionThreshold: 0.0008 * (30 / fps),
+    speedThreshold: 0.0005,
+    stationaryThreshold: 0.0005,
+    verySlowThreshold: 0.05,
+    measNoise: 0.008,
+    procNoise: (() => {
+      if (fps <= 24) return 0.003;
+      if (fps >= 60) return 0.002;
+      return 0.003 + (fps - 24) * (0.002 - 0.003) / (60 - 24);
+    })(),
+    zNoiseFactor: (() => {
+      const a = 6, b = 7.5;
+      if (fps <= 24) return a;
+      if (fps >= 60) return b;
+      return a + (fps - 24) * (b - a) / (60 - 24);
+    })(),
+    pauseTimeLimit: 2.0,
+    pauseMicroLimit: fps <= 24 ? .25 : fps >= 60 ? .40 :
+      fps <= 30 ? .25 + (fps - 24) * (.35 - .25) / 6 :
+                  .35 + (fps - 30) * (.40 - .35) / 30,
+    pauseDramaticLimit: fps <= 24 ? .25 : fps >= 60 ? .40 :
+      fps <= 30 ? .25 + (fps - 24) * (.35 - .25) / 6 :
+                  .35 + (fps - 30) * (.40 - .35) / 30
+  };
+
+  return { fps, frameDuration, isVFR: detectedConfig.isVFR };
+}
+
+async function seekTo(t) {
+  return new Promise(resolve => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      video.removeEventListener('seeked', finish);
+      resolve();
+    };
+    video.addEventListener('seeked', finish, { once: true });
+    video.currentTime = t;
+    setTimeout(finish, 350);
+  });
+}
+
+async function processVideo() {
+  if (!video?.src || !Number.isFinite(video.duration)) {
+    setStatus('Selecione um vídeo antes de iniciar.');
+    return;
+  }
+
+  processBtn.disabled = true;
+  destroyCompositionCharts();
+  results.hidden = true;
+  feedbackSection.hidden = true;
+  setProgress(0);
+
+  try {
+    setStatus('Detectando a taxa temporal do vídeo…');
+    await detectTimebase();
+
+    setStatus(`Preparando análise em ${fps.toFixed(3)} FPS…`);
+    await initializeLandmarker();
+    syncCanvasToVideo();
+
+    processedFrames = [];
+    lastRawAnalysis = null;
+    lastCompositionPayload = null;
+
+    const duration = video.duration;
+
+    // Mesma semântica do Performer Analyzer: valida o intervalo e faz snap
+    // dos marcadores à grade temporal nativa estimada.
+    const rawStartTime = selectedStartTime;
+    const rawEndTime = selectedEndTime ?? duration;
+
+    if (rawStartTime >= rawEndTime || rawStartTime < 0 || rawEndTime > duration) {
+      setStatus('Intervalo inválido. Restaurando o vídeo completo.');
+      selectedStartTime = 0;
+      selectedEndTime = duration;
+      updateTimelineMarkers();
+    }
+
+    const startTime = Math.max(
+      0,
+      Math.round(selectedStartTime / frameDuration) * frameDuration
+    );
+    const endTime = Math.min(
+      duration,
+      Math.round((selectedEndTime ?? duration) / frameDuration) * frameDuration
+    );
+
+    // Atualiza os controles visuais com os limites realmente usados.
+    selectedStartTime = startTime;
+    selectedEndTime = endTime;
+    updateTimelineMarkers();
+
+    const totalFrames = Math.max(
+      1,
+      Math.round((endTime - startTime) / frameDuration) + 1
+    );
+    let bodyScaleEMA = 1.0;
+
+    if (detectedConfig.isVFR) {
+      console.warn(
+        `[composition-range] VFR: amostragem uniforme pelo FPS médio ${fps.toFixed(3)} ` +
+        `no trecho ${startTime.toFixed(2)}s–${endTime.toFixed(2)}s.`
+      );
+    }
+
+    // Mesmo contrato temporal do Performer: timestamps crescentes e frame.time real.
+    const MEDIAPIPE_TIMESTAMP_OFFSET = 32;
+
+    for (let i = 0; i < totalFrames; i++) {
+      const t = Math.min(endTime, startTime + i * frameDuration);
+      await seekTo(t);
+
+      const effectiveTime = detectedConfig.isVFR ? video.currentTime : t;
+      const ts = Math.round(t * 1000) + MEDIAPIPE_TIMESTAMP_OFFSET;
+      const res = landmarker.detectForVideo(video, ts);
+      const kp = res.landmarks?.[0];
+      if (!kp) {
+        if (i % 3 === 0) setProgress((i + 1) / totalFrames * 100);
+        continue;
+      }
+
+      const rawScale = calcBodyScale(kp, bodyScaleEMA);
+      bodyScaleEMA = .15 * rawScale + .85 * bodyScaleEMA;
+
+      processedFrames.push({
+        time: effectiveTime,
+        stabilized: kp,
+        bodyScale: bodyScaleEMA
+      });
+
+      if (i % Math.max(1, Math.round(totalFrames / 160)) === 0) {
+        drawFrame(kp);
+        setProgress((i + 1) / totalFrames * 100);
+      }
+    }
+
+    if (processedFrames.length < 10) {
+      throw new Error('Poucos frames válidos para análise. Verifique enquadramento e iluminação.');
+    }
+
+    setStatus('Construindo a leitura coreográfica…');
+
+    // MOTOR COMPARTILHADO — uma única execução.
+    // explosionCalculator.js permanece intacto.
+    const rawAnalysis = calculateExplosionPicos(
+      processedFrames,
+      frameDuration,
+      {
+        ...detectedConfig,
+        analysisOffsetTime: startTime,
+        analysisRangeEndTime: endTime
+      }
+    );
+
+    if (!rawAnalysis) throw new Error('O motor não retornou uma análise válida.');
+    lastRawAnalysis = rawAnalysis;
+
+    // FAN-OUT exclusivo da Composição: não envia o payload aos charts do Performer.
+    const composition = buildCompositionPayload(rawAnalysis, processedFrames, {
+      fps,
+      frameDuration,
+      analysisOffsetTime: startTime,
+      analysisRangeEndTime: endTime
+    });
+
+    const isolationErrors = assertCompositionIsolation(composition);
+    if (isolationErrors.length) {
+      throw new Error(`Payload de composição inválido: ${isolationErrors.join('; ')}`);
+    }
+
+    lastCompositionPayload = composition;
+
+    renderKeyframesTimeline();
+    if (timelineDetection) {
+      timelineDetection.style.left = `${(startTime / duration) * 100}%`;
+    }
+    updatePlayhead(startTime);
+
+    renderCompositionProfile(composition);
+    renderCompositionTimeline(composition);
+    renderHeightCards(composition);
+    renderPhraseCards(composition);
+    renderSummary(composition);
+    renderFeedback(composition, feedbackMode);
+
+    sampleInfo.textContent = `${composition.evidence.sampleCount} amostras válidas`;
+    results.hidden = false;
+    feedbackSection.hidden = false;
+    setProgress(100);
+    setStatus(
+      `Análise concluída · trecho ${startTime.toFixed(2)}s–${endTime.toFixed(2)}s ` +
+      `(${(endTime - startTime).toFixed(2)}s).`
+    );
+    results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    console.debug('[composition] integração concluída', {
+      sharedCalculator: true,
+      rawPreserved: !!lastRawAnalysis,
+      payload: composition.__udxPayload
+    });
+  } catch (err) {
+    console.error('[composition]', err);
+    setStatus(`Não foi possível concluir: ${err?.message ?? err}`);
+  } finally {
+    processBtn.disabled = false;
+  }
+}
+
+function renderHeightCards(payload) {
+  const el = $('heightCards');
+  if (!el) return;
+  const items = [
+    ['Baixo', payload.levels.baixo],
+    ['Médio', payload.levels.medio],
+    ['Alto', payload.levels.alto]
+  ];
+  el.innerHTML = items.map(([label, value]) => `
+    <div class="composition-height-card">
+      <b>${value.toFixed(0)}%</b>
+      <span>${label}</span>
+    </div>
+  `).join('');
+}
+
+function renderPhraseCards(payload) {
+  const el = $('phraseCards');
+  if (!el) return;
+  el.innerHTML = payload.phrases.slice(0, 12).map(p => `
+    <div class="composition-phrase-card">
+      <b>Frase ${String(p.index).padStart(2, '0')}</b>
+      <small>${p.start.toFixed(1)}s – ${p.end.toFixed(1)}s · ${p.duration.toFixed(1)}s</small>
+    </div>
+  `).join('');
+}
+
+function renderSummary(payload) {
+  const M = payload.metrics;
+  const map = [
+    ['Diversidade de movimentos', M.diversidade],
+    ['Variação de níveis', M.niveis],
+    ['Variação espacial', M.espaco],
+    ['Articulação de frases', M.frases],
+    ['Densidade coreográfica', M.densidade],
+    ['Contraste', M.contraste]
+  ];
+  const sorted = map.slice().sort((a,b)=>a[1]-b[1]);
+  const weak = sorted[0], strong = sorted.at(-1);
+
+  const label = $('profileLabel');
+  if (label) {
+    label.textContent = M.complexidade >= 70
+      ? 'Composição de alta variedade'
+      : M.complexidade >= 45
+        ? 'Composição moderadamente variada'
+        : 'Composição concentrada';
+  }
+
+  const summary = $('profileSummary');
+  if (summary) {
+    const r = payload.range;
+    summary.innerHTML = `
+      <div class="composition-summary-line"><strong>Trecho analisado:</strong> ${r.start.toFixed(2)}s–${r.end.toFixed(2)}s (${r.duration.toFixed(2)}s).</div>
+      <div class="composition-summary-line"><strong>Recurso mais presente:</strong> ${strong[0]}.</div>
+      <div class="composition-summary-line"><strong>Maior oportunidade de criação:</strong> ${weak[0]}.</div>
+      <div class="composition-summary-line"><strong>Complexidade do trecho:</strong> ${M.complexidade.toFixed(0)} / 100.</div>
+    `;
+  }
+}
+
+function levelWord(v) {
+  return v >= 70 ? 'forte' : v >= 45 ? 'moderada' : 'contida';
+}
+
+function evaluationMarkup(payload) {
+  const E = payload?.evaluation;
+  if (!E) return '';
+
+  const scale = E.escala.map(b => `
+    <span class="composition-score-scale__item ${E.score >= b.min && E.score <= b.max ? 'is-current' : ''}">
+      <b>${b.min.toFixed(0)}–${Math.floor(b.max)}</b><small>${b.rotulo}</small>
+    </span>`).join('');
+
+  const criteria = E.criteria.map(c => `
+    <div class="composition-score-row">
+      <div class="composition-score-row__label"><strong>${c.nome}</strong><small>Peso ${c.peso}% · ${c.faixa}</small></div>
+      <div class="composition-score-row__bar"><span style="width:${Math.max(0,Math.min(100,c.score)).toFixed(1)}%"></span></div>
+      <b>${c.score.toFixed(0)}</b>
+    </div>`).join('');
+
+  const strengths = (E.pontosFortes ?? []).map((s,i)=>`
+    <article class="composition-strength-card">
+      <div class="composition-strength-card__top">
+        <span>${String(i+1).padStart(2,'0')}</span>
+        <div><small>${s.destaque}</small><strong>${s.nome}</strong></div>
+        <b>${s.score.toFixed(0)}</b>
+      </div>
+      <p>${s.descricao}</p>
+      <div class="composition-strength-card__preserve"><b>Como preservar:</b> ${s.preservar}</div>
+    </article>`).join('');
+
+  return `
+    <section class="composition-classification-card">
+      <span class="composition-eyebrow">Classificação da composição</span>
+      <h3>${E.classificacao?.titulo ?? 'Composição Coreográfica'}</h3>
+      <strong>${E.classificacao?.subtitulo ?? ''}</strong>
+      <p>${E.classificacao?.descricao ?? ''}</p>
+    </section>
+
+    <section class="composition-score-card" aria-label="Avaliação da composição">
+      <div class="composition-score-card__hero">
+        <div><span class="composition-eyebrow">Avaliação do trecho</span><h4>${E.faixa}</h4><p>${E.resumo}</p></div>
+        <div class="composition-score-card__score"><strong>${E.score.toFixed(0)}</strong><span>/100</span></div>
+      </div>
+      <div class="composition-score-scale">${scale}</div>
+      <div class="composition-score-breakdown">${criteria}</div>
+      <p class="composition-score-note">
+        A pontuação é pedagógica e considera apenas o trecho selecionado. Valor menor não significa coreografia ruim:
+        repetição, groove, pausa, sustain e economia de movimento podem ser escolhas estéticas válidas.
+      </p>
+    </section>
+
+    <section class="composition-strengths">
+      <div class="composition-strengths__head">
+        <span class="composition-eyebrow">Pontos fortes</span>
+        <h4>O que já funciona bem neste trecho</h4>
+        <p>Estes recursos podem servir como base para novas versões da coreografia.</p>
+      </div>
+      <div class="composition-strengths__grid">${strengths}</div>
+    </section>
+  `;
+}
+
+function renderFeedback(payload, mode = 'simplificado') {
+  const el = $('compositionFeedback');
+  if (!el) return;
+
+  const M = payload.metrics;
+  const T = payload.topics ?? {};
+  const r = payload.range;
+
+  const entries = [
+    ['diversidade', M.diversidade],
+    ['niveis', M.niveis],
+    ['espaco', M.espaco],
+    ['frases', M.frases],
+    ['densidade', M.densidade],
+    ['contraste', M.contraste]
+  ].sort((a,b)=>a[1]-b[1]);
+
+  const weakest = entries[0];
+  const strongest = entries.at(-1);
+  const evalCard = evaluationMarkup(payload);
+  const name = k => T[k]?.nome ?? k;
+  const meaning = k => T[k]?.significado ?? '';
+  const train = k => T[k]?.treino ?? '';
+
+  if (mode === 'especialista') {
+    el.innerHTML = `
+      ${evalCard}
+      <div class="composition-feedback-block">
+        <h4>Trecho avaliado</h4>
+        <p>Esta leitura considera somente <strong>${r.start.toFixed(2)}s–${r.end.toFixed(2)}s</strong>, com ${r.duration.toFixed(2)}s. Se você selecionou um recorte, os valores não representam o vídeo inteiro.</p>
+      </div>
+      <div class="composition-feedback-block">
+        <h4>Pontos fortes observados</h4>
+        <ul>
+          ${(payload.evaluation?.pontosFortes ?? []).map(s => `<li><strong>${s.nome} (${s.score.toFixed(0)}/100):</strong> ${s.descricao}</li>`).join('')}
+        </ul>
+      </div>
+
+      <div class="composition-feedback-block">
+        <h4>Leitura por tópico</h4>
+        <div class="composition-topic-grid">
+          ${entries.map(([k,v])=>`
+            <article class="composition-topic-card">
+              <div class="composition-topic-card__head"><strong>${name(k)}</strong><span>${v.toFixed(1)}/100</span></div>
+              <p>${meaning(k)}</p>
+              <small><b>Atividade-base:</b> ${train(k)}</small>
+            </article>`).join('')}
+        </div>
+      </div>
+      <div class="composition-feedback-block">
+        <h4>Como interpretar</h4>
+        <p>Valor alto significa que o recurso aparece com força no trecho — não que ele seja automaticamente melhor. Em danças urbanas, repetição, groove, pausa, bounce, rock, sustain e economia de movimento podem ser escolhas estéticas importantes. Use os índices para enxergar decisões de composição, não como nota de certo ou errado.</p>
+      </div>`;
+    return;
+  }
+
+  if (mode === 'dicas') {
+    const tips = [];
+    if (M.diversidade < 55) tips.push(['Vocabulário','ampliar possibilidades sem perder identidade','Escolha uma frase de 8 tempos e crie 3 versões: mude direção, amplitude e família de movimento. Preserve o groove para manter sua assinatura.']);
+    if (M.niveis < 55) tips.push(['Níveis','explorar baixo, médio e alto','Dance a mesma ideia em três alturas e monte uma versão final alternando pelo menos duas delas.']);
+    if (M.espaco < 55) tips.push(['Deslocamento','ampliar ocupação espacial','Repita uma sequência em linha reta, diagonal e curva. Depois escolha a trajetória que melhor conversa com o estilo e a música.']);
+    if (M.frases < 55) tips.push(['Fraseado','deixar blocos e transições mais claros','Organize duas frases de 8 tempos. Termine uma com freeze, pose ou sustain e inicie a outra com direção ou dinâmica diferente.']);
+    if (M.contraste < 55) tips.push(['Contraste','criar momentos memoráveis','Construa dois blocos opostos: rápido × sustentado, grande × pequeno, pesado × leve ou cheio × vazio.']);
+    if (M.densidade > 78) tips.push(['Respiro','evitar pressão constante','Insira 2 ou 4 tempos com pausa, groove, sustain ou deslocamento simples antes de voltar ao bloco mais carregado.']);
+    else if (M.densidade < 32) tips.push(['Densidade','adicionar informação sem poluir','Acrescente uma camada secundária — braços, direção, nível ou detalhe de torso — mantendo a base principal.']);
+    if (!tips.length) tips.push(['Refinamento','preservar equilíbrio e ampliar intenção','Crie uma versão B do trecho mantendo a estrutura e alterando só uma variável: direção, nível, tamanho ou dinâmica.']);
+
+    el.innerHTML = `
+      ${evalCard}
+      <div class="composition-feedback-block">
+        <h4>Prioridade do treino</h4>
+        <p>O recurso menos presente neste trecho é <strong>${name(weakest[0])}</strong>. Use isso como ponto de partida, não como obrigação. Em Hip Hop, House, Popping, Locking e Breaking, a escolha precisa continuar coerente com groove, musicalidade e intenção.</p>
+      </div>
+      <div class="composition-feedback-block">
+        <h4>Plano prático</h4>
+        <div class="composition-training-grid">
+          ${tips.map((t,i)=>`
+            <article class="composition-training-card">
+              <span class="composition-training-card__num">${String(i+1).padStart(2,'0')}</span>
+              <div><strong>${t[0]}</strong><p><b>Objetivo:</b> ${t[1]}.</p><p><b>Atividade:</b> ${t[2]}</p></div>
+            </article>`).join('')}
+        </div>
+      </div>
+      <div class="composition-feedback-block">
+        <h4>O que preservar durante os testes</h4>
+        <ul>
+          ${(payload.evaluation?.pontosFortes ?? []).map(s => `<li><strong>${s.nome}:</strong> ${s.descricao}</li>`).join('')}
+        </ul>
+        <p>Ao aplicar as atividades sugeridas, tente ampliar a composição sem apagar os recursos que já estão funcionando.</p>
+      </div>
+
+      <div class="composition-feedback-block">
+        <h4>Como comparar evolução</h4>
+        <p>Trabalhe 1 ou 2 tópicos por sessão. Grave novamente o mesmo trecho, mantenha o mesmo range e compare os gráficos. Isso ajuda a perceber se a mudança veio realmente da decisão coreográfica treinada.</p>
+      </div>`;
+    return;
+  }
+
+  el.innerHTML = `
+    ${evalCard}
+    <div class="composition-feedback-block">
+      <h4>O que este resultado mostra</h4>
+      <p>A análise considera somente <strong>${r.start.toFixed(2)}s–${r.end.toFixed(2)}s</strong>. Neste recorte, o perfil foi classificado como <strong>${payload.evaluation?.classificacao?.titulo ?? 'Composição Coreográfica'}</strong>, com variedade estrutural <strong>${levelWord(M.complexidade)}</strong>.</p>
+    </div>
+    <div class="composition-feedback-block">
+      <h4>Ponto forte do trecho</h4>
+      <p><strong>${name(strongest[0])}</strong> aparece com mais força. ${meaning(strongest[0])}</p>
+    </div>
+    <div class="composition-feedback-block">
+      <h4>O que pode ser explorado</h4>
+      <p><strong>${name(weakest[0])}</strong> aparece menos neste recorte. ${meaning(weakest[0])}</p>
+      <p><b>Exercício simples:</b> ${train(weakest[0])}</p>
+    </div>
+    <div class="composition-feedback-block">
+      <h4>Níveis do corpo</h4>
+      <p>Baixo ${payload.levels.baixo.toFixed(0)}%, médio ${payload.levels.medio.toFixed(0)}% e alto ${payload.levels.alto.toFixed(0)}%. Use a timeline para localizar exatamente onde as alturas mudam dentro do trecho escolhido.</p>
+    </div>`;
+}
+
+function resetAll() {
+  destroyCompositionCharts();
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl = null;
+
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+
+  if (canvas) canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
+  if (videoInput) videoInput.value = '';
+  if (fileName) fileName.textContent = 'Escolher vídeo';
+  if (sampleInfo) sampleInfo.textContent = 'Sem análise';
+
+  processedFrames = [];
+  lastRawAnalysis = null;
+  lastCompositionPayload = null;
+  selectedStartTime = 0;
+  selectedEndTime = null;
+  if (timelineKeyframes) timelineKeyframes.innerHTML = '';
+  if (timelineDetection) timelineDetection.style.left = '0%';
+  if (timelinePlayhead) timelinePlayhead.style.left = '0%';
+  if (timelineRangeSelection) {
+    timelineRangeSelection.style.left = '0%';
+    timelineRangeSelection.style.width = '100%';
+  }
+  if (timelineStartTime) timelineStartTime.textContent = '0.00s';
+  if (timelineEndTime) timelineEndTime.textContent = '0.00s';
+  if (timelineTotal) timelineTotal.textContent = '0.00s';
+  if (timelineCurrent) timelineCurrent.textContent = '0.00s';
+  if (timelineRangeLabel) timelineRangeLabel.textContent = 'Vídeo completo';
+  results.hidden = true;
+  feedbackSection.hidden = true;
+  processBtn.disabled = true;
+  setProgress(0);
+  setStatus('Aguardando um vídeo.');
+}
+
+videoInput?.addEventListener('change', () => {
+  const f = videoInput.files?.[0];
+  if (!f) return;
+
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl = URL.createObjectURL(f);
+  video.src = objectUrl;
+  fileName.textContent = f.name;
+  setStatus('Carregando vídeo…');
+
+  video.onloadedmetadata = () => {
+    syncCanvasToVideo();
+    selectedStartTime = 0;
+    selectedEndTime = video.duration;
+    setupTimelineMarkers({ reset: true });
+    updatePlayhead(0);
+    processBtn.disabled = false;
+    setStatus(`Vídeo pronto · ${video.duration.toFixed(1)}s. Ajuste o trecho ou analise o vídeo completo.`);
+  };
+});
+
+processBtn?.addEventListener('click', processVideo);
+resetBtn?.addEventListener('click', resetAll);
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-composition-mode]');
+  if (!b) return;
+
+  feedbackMode = b.dataset.compositionMode;
+  document.querySelectorAll('[data-composition-mode]').forEach(x => {
+    const active = x === b;
+    x.classList.toggle('is-active', active);
+    x.setAttribute('aria-pressed', String(active));
+  });
+
+  if (lastCompositionPayload) renderFeedback(lastCompositionPayload, feedbackMode);
+});

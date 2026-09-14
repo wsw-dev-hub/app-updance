@@ -94,20 +94,6 @@ export default defineConfig(({ command }) => ({
     rollupOptions: {
       input:{
         main: resolve(__dirname, 'index.html'),
-        /*'posts/9-licoes': resolve(__dirname, 'src/posts/9-licoes.html'),
-        'posts/warm-up': resolve(__dirname, 'src/posts/warm-up-aquecer-antes-de-dancar-um-habito-simples-que-faz-toda-diferenca.html'),
-        'posts/timidez-na-danca': resolve(__dirname, 'src/posts/timidez-nao-e-um-problema-como-usa-la-em-seu-favor-na-danca.html'),
-        'posts/ser-artista':resolve(__dirname,'src/posts/o-que-e-ser-artista-hoje-um-olhar-entre-a-visibilidade-e-a-essencia.html'),
-        'posts/repeticao-automatica':resolve(__dirname,'src/posts/quando-a-repeticao-deixa-de-ser-uma-aliada-para-o-desempenho.html'),
-        'posts/6-fundamentos-para-os-treinos':resolve(__dirname,'src/posts/os-6-fundamentos-que-nao-podem-faltar-nos-seus-treinos.html'),
-
-        'articles/artigos': resolve(__dirname, 'src/articles/artigos.html'),
-
-        'tracks/trilhas': resolve(__dirname, 'src/tracks/trilhas.html'),
-        'tracks/trilha-tecnica': resolve(__dirname, 'src/tracks/trilha-tecnica.html'),
-
-        'clube/clube': resolve(__dirname, 'src/clube/clube.html'),*/
-
         'apps/apps': resolve(__dirname, 'src/performer-analyzer/index.html'),
         'apps/composicao': resolve(__dirname, 'src/composicao/index.html'),
         'apps/explosion': resolve(__dirname, 'src/explosion/index.html'),
@@ -115,17 +101,7 @@ export default defineConfig(({ command }) => ({
         'apps/fundamentos': resolve(__dirname, 'src/fundamentos/index.html'),
         'apps/percepcao': resolve(__dirname, 'src/percepcao/index.html'),
         'apps/ritmo': resolve(__dirname, 'src/ritmo/index.html'),
-        /*'posts/post-2': resolve(__dirname, 'src/posts/post-2.html'),
-        'estagio/talentos': resolve(__dirname, 'public/membros/estagio/arvore-de-talentos/index.html'),
-        
-        //'membros/temporada-free': resolve(__dirname, 'public/membros/temporada-free/index.html'),
-
-        'membros/capacitacao': resolve(__dirname, 'public/membros/capacitacao/estagiario.html'),
-        'membros/free': resolve(__dirname, 'public/membros/nivel-free/index.html'),
-        'membros/iniciante': resolve(__dirname, 'public/membros/nivel-iniciante/index.html'),
-        'membros/intermediario': resolve(__dirname, 'public/membros/nivel-intermediario/index.html'),
-        'membros/hab-intermediario': resolve(__dirname, 'public/membros/nivel-intermediario/arvore-de-habilidades/index.html'),*/
-        
+                
       },
       external: ['ton-connect', 'ton-core'],
       output: {

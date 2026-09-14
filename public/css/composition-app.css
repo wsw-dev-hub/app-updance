@@ -56,7 +56,7 @@
 .composition-file-control__copy small{color:var(--cp-muted)}
 .composition-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .composition-actions .btn{min-height:44px;border-radius:10px}
-.composition-progress{height:9px;border-radius:999px;background:rgba(223,224,242,.08)}
+.composition-progress{/*height:9px;*/border-radius:999px;background:rgba(223,224,242,.08)}
 .composition-progress .progress-bar{background:var(--cp-grad)}
 .composition-status{font-size:.78rem;color:var(--cp-muted)}
 

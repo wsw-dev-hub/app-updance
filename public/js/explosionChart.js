@@ -4,7 +4,7 @@
 // Tokens centralizados, espelhando blog.css / mediaQuery.css.
 // Toda cor usada nos gráficos abaixo referencia este objeto.
 // ============================================================================
-import { isRelevantOverlap } from './overlapBands.js';
+//import { isRelevantOverlap } from './overlapBands.js';
 import { buildOverlapSeries } from './overlapSeries.js';
 //import { } from '.fundamentalsDetector.js';
 
