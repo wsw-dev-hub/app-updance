@@ -287,28 +287,44 @@
             </label>
           </div>
 
-          <div class="performance-processing-panel" aria-label="Controles do processamento">
-            <div class="performance-actions performance-actions--inline">
+          <div class="performance-processing-panel performance-processing-panel--composition" aria-label="Controles do processamento">
+            <div class="performance-actions performance-actions--composition">
               <button id="processBtn" class="btn btn-udx-primary" disabled>
                 <i class="mdi mdi-play-circle-outline me-1"></i> Processar vídeo
               </button>
+
               <button id="pauseBtn" class="btn btn-udx-warning" style="display:none;">
                 <i class="mdi mdi-pause-circle-outline me-1"></i> Pausar
               </button>
+
               <label class="btn btn-outline-light performance-change-video" for="videoInput">
                 <i class="mdi mdi-video-sync-outline me-1"></i> Trocar vídeo
               </label>
             </div>
 
-            <div class="performance-processing-info">
-              <div class="progress performance-progress">
+            <div class="performance-processing-info performance-processing-info--composition">
+              <div class="progress performance-progress performance-progress--compact">
                 <div id="progressBar" class="progress-bar" role="progressbar" style="width:0%">0%</div>
               </div>
-              <div class="performance-status-list mt-2">
-                <p id="fpsDisplay" class="mb-1"></p>
-                <p id="preprocessStatus" class="small mb-1"></p>
-                <p id="processStatus" class="small mb-1"></p>
-                <p id="status" class="small mb-0" role="status"></p>
+
+              <div class="performance-processing-meta">
+                <div id="performanceStatusSummary" class="performance-status-summary" aria-live="polite">
+                  Aguardando um vídeo.
+                </div>
+
+                <span id="performanceFpsBadge" class="performance-status-pill performance-fps-badge" hidden>
+                  <span class="mdi mdi-speedometer" aria-hidden="true"></span>
+                  <span id="performanceFpsBadgeValue">—</span>
+                </span>
+              </div>
+
+              <!-- Fontes de estado preservadas para fpsCalculate.js.
+                   O layout espelha estes valores na linha resumida acima. -->
+              <div class="performance-status-sources" aria-hidden="true">
+                <p id="fpsDisplay"></p>
+                <p id="preprocessStatus"></p>
+                <p id="processStatus"></p>
+                <p id="status" role="status"></p>
               </div>
             </div>
           </div>
