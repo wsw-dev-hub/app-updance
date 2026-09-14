@@ -41,7 +41,7 @@
     gap: 6px;
     transition: background-color 280ms ease, border-color 280ms ease, color 280ms ease;}
 
-.members-topbar .btn-sair{ margin-bottom:0px; }
+.members-topbar .btn-sair, .members-topbar .btn-voltar{ margin-bottom:12px; }
 .members-topbar .btn-voltar .mdi {
     font-size: 16px;
 }
