@@ -1419,11 +1419,11 @@ div {
             transition: opacity 200ms ease, transform 200ms ease;
         }
         .time-indicator.start-indicator {
-            background: var(--udx-cyan);
-            color: var(--udx-bg);
+            background: var(--udx-cyan)!important;
+            color: var(--udx-bg)!important;
         }
         .time-indicator.end-indicator {
-            background: var(--udx-blood-red);
+            background: var(--udx-blood-red)!important;
         }
         .time-indicator.dragging {
             opacity: 1;
