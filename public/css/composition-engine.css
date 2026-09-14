@@ -218,7 +218,6 @@
   position:absolute;
   z-index:10;
   top:-32px;
-  height:20px;
   transform:translateX(-50%);
   min-width:52px;
   padding:4px 6px;
@@ -659,3 +658,861 @@
 @media(max-width:767.98px){.composition-processing-panel{grid-template-columns:1fr}.composition-actions--inline{width:100%}.composition-actions--inline .btn{flex:1 1 0;min-width:0}}
 @media(max-width:575.98px){.composition-preview-card--unified .card-body{padding:14px}.composition-video-wrap--uploader{min-height:260px}.composition-video-uploader{padding:20px 16px}.composition-video-uploader::before{inset:12px}.composition-video-uploader__icon{width:56px;height:56px;border-radius:16px;font-size:1.7rem}.composition-processing-panel{padding:11px;gap:11px}.composition-actions--inline{display:grid;grid-template-columns:1fr 1fr}}
 @media(max-width:419.98px){.composition-actions--inline{grid-template-columns:1fr}.composition-video-wrap--uploader{min-height:235px}.composition-video-uploader__copy strong{font-size:.9rem}}
+
+
+/* =====================================================================
+   V2.9 — RESPONSIVIDADE COMPLETA
+   Tiers alinhados ao padrão UDX / Performer Analyzer
+   ===================================================================== */
+
+/* ---------- Base fluida / proteção contra overflow ---------- */
+.composition-page,
+.composition-page *{
+  box-sizing:border-box;
+}
+
+.composition-main,
+.composition-workspace,
+.composition-workspace__main,
+.composition-workspace__side,
+.composition-analysis-grid,
+.composition-analysis-card,
+.composition-preview-card--unified,
+.composition-feedback-section{
+  min-width:0;
+}
+
+.composition-page img,
+.composition-page video,
+.composition-page canvas{
+  max-width:100%;
+}
+
+.composition-page .card,
+.composition-page .card-body{
+  min-width:0;
+}
+
+.composition-section-head{
+  min-width:0;
+}
+
+.composition-section-head > div:first-child{
+  min-width:0;
+}
+
+.composition-section-head h3,
+.composition-section-head h4,
+.composition-card-copy,
+.composition-feedback,
+.composition-friendly-summary,
+.composition-guide-list p{
+  overflow-wrap:anywhere;
+}
+
+/* vídeo sempre preserva proporção e não estoura a viewport */
+.composition-video-wrap{
+  width:100%;
+  max-width:100%;
+  overflow:hidden;
+}
+
+.composition-video-wrap video,
+.composition-video-wrap canvas{
+  width:100% !important;
+  height:100% !important;
+  max-width:100%;
+  object-fit:contain;
+}
+
+/* botões e status suportam textos grandes sem gerar overflow */
+.composition-actions--inline .btn,
+.composition-status-pill,
+.composition-fps-badge{
+  max-width:100%;
+}
+
+.composition-processing-meta{
+  min-width:0;
+}
+
+.composition-status{
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+
+/* chart wrappers fluídos */
+.composition-profile-chart,
+.composition-timeline-chart{
+  width:100%;
+  min-width:0;
+}
+
+/* =====================================================================
+   ≥ 1440px — DESKTOP AMPLO
+   ===================================================================== */
+@media (min-width:1440px){
+  .composition-main{
+    max-width:1380px;
+  }
+
+  .composition-workspace{
+    grid-template-columns:minmax(0,1fr) 300px;
+    gap:24px;
+  }
+
+  .composition-preview-card--unified .card-body{
+    padding:24px;
+  }
+
+  .composition-video-wrap--uploader{
+    min-height:500px;
+    max-height:72vh;
+  }
+
+  .composition-processing-panel{
+    grid-template-columns:auto minmax(320px,1fr);
+    gap:20px;
+    padding:15px 16px;
+  }
+
+  .composition-analysis-grid{
+    gap:20px;
+  }
+
+  .composition-page .composition-profile-chart{
+    min-height:390px;
+  }
+
+  .composition-page .composition-timeline-chart{
+    height:460px;
+  }
+}
+
+/* =====================================================================
+   1200–1439px — DESKTOP
+   ===================================================================== */
+@media (min-width:1200px) and (max-width:1439.98px){
+  .composition-main{
+    max-width:1180px;
+  }
+
+  .composition-workspace{
+    grid-template-columns:minmax(0,1fr) 270px;
+    gap:20px;
+  }
+
+  .composition-video-wrap--uploader{
+    min-height:430px;
+    max-height:68vh;
+  }
+
+  .composition-processing-panel{
+    grid-template-columns:auto minmax(260px,1fr);
+  }
+
+  .composition-page .composition-timeline-chart{
+    height:430px;
+  }
+}
+
+/* =====================================================================
+   ≤ 1199.98px — NOTEBOOK / TABLET HORIZONTAL
+   ===================================================================== */
+@media (max-width:1199.98px){
+  .composition-main{
+    width:min(100% - 32px,1080px);
+    max-width:none;
+  }
+
+  .composition-workspace{
+    gap:16px;
+  }
+
+  .composition-preview-card--unified .card-body{
+    padding:18px;
+  }
+
+  .composition-video-wrap--uploader{
+    min-height:390px;
+    max-height:66vh;
+  }
+
+  .composition-processing-panel{
+    grid-template-columns:1fr;
+    align-items:stretch;
+  }
+
+  .composition-actions--inline{
+    width:100%;
+  }
+
+  .composition-actions--inline .btn{
+    flex:1 1 0;
+    min-width:0;
+  }
+
+  .composition-processing-meta{
+    align-items:center;
+  }
+
+  .composition-page .composition-profile-chart{
+    height:360px;
+  }
+
+  .composition-page .composition-timeline-chart{
+    height:410px;
+  }
+}
+
+/* =====================================================================
+   ≤ 991.98px — TABLET / NOTEBOOK PEQUENO
+   ===================================================================== */
+@media (max-width:991.98px){
+  .composition-main{
+    width:min(100% - 28px,900px);
+  }
+
+  .composition-page-heading{
+    margin-bottom:18px;
+  }
+
+  .composition-workspace{
+    display:grid;
+    grid-template-columns:1fr;
+    gap:14px;
+  }
+
+  .composition-workspace__side{
+    position:static !important;
+    width:100%;
+  }
+
+  .composition-guide-card{
+    position:static !important;
+  }
+
+  .composition-guide-list{
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:9px;
+  }
+
+  .composition-guide-list > div{
+    min-width:0;
+  }
+
+  .composition-video-wrap--uploader{
+    min-height:350px;
+    max-height:62vh;
+  }
+
+  .composition-video-uploader{
+    padding:22px;
+  }
+
+  .composition-section-head{
+    gap:10px;
+  }
+
+  .composition-analysis-grid{
+    grid-template-columns:1fr !important;
+  }
+
+  .composition-analysis-card,
+  .composition-analysis-card--timeline{
+    grid-column:auto !important;
+  }
+
+  .composition-height-cards{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+
+  .composition-phrase-cards{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+
+  .composition-strengths__grid{
+    grid-template-columns:1fr;
+  }
+
+  .composition-topic-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+
+  .composition-page .composition-timeline-chart{
+    height:390px;
+  }
+}
+
+/* =====================================================================
+   ≤ 767.98px — TABLET VERTICAL
+   ===================================================================== */
+@media (max-width:767.98px){
+  .composition-main{
+    width:min(100% - 22px,720px);
+    padding-left:0;
+    padding-right:0;
+  }
+
+  .composition-page-heading h2{
+    font-size:clamp(1.45rem,5vw,2rem);
+  }
+
+  .composition-page-heading p{
+    font-size:.82rem;
+  }
+
+  .composition-control-grid{
+    margin-bottom:14px;
+  }
+
+  .composition-help-card .card-body,
+  .composition-guide-card .card-body{
+    padding:15px;
+  }
+
+  .composition-flow-list{
+    padding-left:1.2rem;
+  }
+
+  .composition-flow-list li{
+    font-size:.74rem;
+    line-height:1.48;
+  }
+
+  .composition-guide-list{
+    grid-template-columns:1fr;
+  }
+
+  .composition-preview-card--unified .card-body{
+    padding:15px;
+  }
+
+  .composition-section-head{
+    flex-direction:column;
+    align-items:flex-start;
+  }
+
+  .composition-section-head .composition-status-pill{
+    align-self:flex-start;
+  }
+
+  .composition-video-wrap--uploader{
+    min-height:310px;
+    max-height:none;
+  }
+
+  .composition-video-uploader{
+    padding:20px 18px;
+  }
+
+  .composition-video-uploader__copy{
+    max-width:440px;
+  }
+
+  .composition-processing-panel{
+    padding:12px;
+    gap:11px;
+  }
+
+  .composition-actions--inline{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px;
+  }
+
+  .composition-actions--inline .btn{
+    width:100%;
+    min-width:0;
+    min-height:44px;
+    padding-inline:10px;
+    font-size:.76rem;
+  }
+
+  .composition-processing-meta{
+    flex-direction:column;
+    align-items:flex-start;
+    gap:6px;
+  }
+
+  .composition-fps-badge{
+    align-self:flex-start;
+  }
+
+  .composition-range-panel{
+    padding:12px;
+  }
+
+  .composition-range-panel__head{
+    flex-direction:column;
+    gap:7px;
+  }
+
+  .timeline-range-track{
+    margin-left:12px;
+    margin-right:12px;
+  }
+
+  .timeline-range-times{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+
+  .composition-mode-switch{
+    width:100%;
+    display:grid !important;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+
+  .composition-mode-switch .udx-mode-switch__btn{
+    min-width:0;
+    padding-inline:8px;
+    white-space:normal;
+    line-height:1.25;
+  }
+
+  .composition-topic-grid{
+    grid-template-columns:1fr;
+  }
+
+  .composition-score-card__hero{
+    gap:12px;
+  }
+
+  .composition-score-row{
+    grid-template-columns:minmax(115px,.85fr) minmax(90px,1.15fr) 30px;
+  }
+
+  .composition-page .composition-profile-chart{
+    height:340px;
+  }
+
+  .composition-page .composition-timeline-chart{
+    height:370px;
+  }
+
+  .udx-chart-tooltip{
+    max-width:min(340px,calc(100vw - 14px));
+  }
+}
+
+/* =====================================================================
+   ≤ 575.98px — MOBILE GRANDE
+   ===================================================================== */
+@media (max-width:575.98px){
+  .composition-main{
+    width:calc(100% - 16px);
+  }
+
+  .composition-page-heading{
+    padding-inline:4px;
+  }
+
+  .composition-page-heading h2{
+    font-size:1.48rem;
+    line-height:1.17;
+  }
+
+  .composition-preview-card--unified .card-body{
+    padding:11px;
+  }
+
+  .composition-section-head h3{
+    font-size:1rem;
+    line-height:1.28;
+  }
+
+  .composition-section-head .composition-eyebrow{
+    font-size:.62rem;
+  }
+
+  .composition-video-wrap--uploader{
+    min-height:260px;
+    border-radius:10px;
+  }
+
+  .composition-video-uploader{
+    gap:8px;
+    padding:18px 12px;
+  }
+
+  .composition-video-uploader::before{
+    inset:9px;
+    border-radius:11px;
+  }
+
+  .composition-video-uploader__icon{
+    width:52px;
+    height:52px;
+    border-radius:15px;
+    font-size:1.6rem;
+  }
+
+  .composition-video-uploader__copy strong{
+    font-size:.88rem;
+    line-height:1.35;
+  }
+
+  .composition-video-uploader__copy small{
+    font-size:.67rem;
+  }
+
+  .composition-video-uploader__action{
+    min-height:38px;
+    padding:7px 13px;
+    font-size:.69rem;
+  }
+
+  .composition-processing-panel{
+    margin-top:10px;
+    margin-bottom:10px;
+    padding:10px;
+  }
+
+  .composition-actions--inline{
+    grid-template-columns:1fr 1fr;
+  }
+
+  .composition-actions--inline .btn{
+    min-height:42px;
+    font-size:.70rem;
+    gap:4px;
+  }
+
+  .composition-progress{
+    height:16px;
+  }
+
+  .composition-progress .progress-bar{
+    font-size:.61rem;
+  }
+
+  .composition-status{
+    font-size:.67rem;
+    line-height:1.4;
+  }
+
+  .composition-status-pill{
+    font-size:.61rem;
+  }
+
+  .composition-range-panel{
+    padding:10px 9px;
+  }
+
+  .composition-range-panel__head p{
+    font-size:.67rem;
+  }
+
+  .timeline-range-track{
+    height:34px;
+    margin-top:23px;
+    margin-inline:14px;
+  }
+
+  .timeline-marker{
+    width:30px;
+    height:44px;
+  }
+
+  .time-indicator{
+    top:-31px;
+    min-width:48px;
+    font-size:.58rem;
+  }
+
+  .timeline-range-times{
+    gap:5px;
+  }
+
+  .timeline-range-times span{
+    padding:6px 4px;
+    font-size:.60rem;
+  }
+
+  .timeline-range-times b{
+    font-size:.66rem;
+  }
+
+  .composition-height-cards{
+    grid-template-columns:1fr;
+  }
+
+  .composition-phrase-cards{
+    grid-template-columns:1fr;
+  }
+
+  .composition-mode-switch{
+    grid-template-columns:1fr;
+    gap:5px;
+  }
+
+  .composition-mode-switch .udx-mode-switch__btn{
+    width:100%;
+    min-height:39px;
+  }
+
+  .composition-score-card,
+  .composition-strengths,
+  .composition-classification-card{
+    padding:11px;
+  }
+
+  .composition-score-card__hero{
+    flex-direction:column;
+    align-items:flex-start;
+  }
+
+  .composition-score-card__score{
+    min-width:84px;
+    align-self:flex-start;
+  }
+
+  .composition-score-scale{
+    grid-template-columns:1fr;
+  }
+
+  .composition-score-scale__item:last-child{
+    grid-column:auto;
+  }
+
+  .composition-score-row{
+    grid-template-columns:1fr 28px;
+    gap:5px 7px;
+  }
+
+  .composition-score-row__bar{
+    grid-column:1/-1;
+    grid-row:2;
+  }
+
+  .composition-strength-card__top{
+    grid-template-columns:27px minmax(0,1fr) 34px;
+  }
+
+  .composition-page .composition-profile-chart{
+    height:320px;
+  }
+
+  .composition-page .composition-timeline-chart{
+    height:350px;
+  }
+}
+
+/* =====================================================================
+   ≤ 479.98px — MOBILE
+   ===================================================================== */
+@media (max-width:479.98px){
+  .composition-main{
+    width:calc(100% - 12px);
+  }
+
+  .composition-preview-card--unified,
+  .composition-feedback-section,
+  .composition-analysis-card{
+    border-radius:11px;
+  }
+
+  .composition-preview-card--unified .card-body{
+    padding:9px;
+  }
+
+  .composition-video-wrap--uploader{
+    min-height:235px;
+  }
+
+  .composition-video-uploader{
+    padding:14px 10px;
+  }
+
+  .composition-video-uploader__icon{
+    width:48px;
+    height:48px;
+    font-size:1.45rem;
+  }
+
+  .composition-actions--inline{
+    grid-template-columns:1fr;
+  }
+
+  .composition-actions--inline .btn{
+    width:100%;
+  }
+
+  .composition-processing-panel{
+    padding:9px;
+  }
+
+  .timeline-range-times{
+    grid-template-columns:1fr 1fr;
+  }
+
+  .composition-card-copy{
+    font-size:.69rem;
+    line-height:1.45;
+  }
+
+  .composition-analysis-card{
+    padding-inline:0;
+  }
+
+  .composition-page .composition-profile-chart{
+    height:310px;
+  }
+
+  .composition-page .composition-timeline-chart{
+    height:335px;
+  }
+
+  .composition-feedback-block{
+    padding-left:0;
+    padding-right:0;
+  }
+
+  .udx-chart-tooltip{
+    max-width:calc(100vw - 10px);
+    max-height:52vh;
+    font-size:.69rem;
+    padding:8px 9px;
+  }
+}
+
+/* =====================================================================
+   ≤ 359.98px — MOBILE PEQUENO
+   ===================================================================== */
+@media (max-width:359.98px){
+  .composition-main{
+    width:calc(100% - 8px);
+  }
+
+  .composition-page-heading h2{
+    font-size:1.30rem;
+  }
+
+  .composition-preview-card--unified .card-body{
+    padding:7px;
+  }
+
+  .composition-video-wrap--uploader{
+    min-height:210px;
+  }
+
+  .composition-video-uploader__copy strong{
+    font-size:.82rem;
+  }
+
+  .composition-video-uploader__copy small{
+    font-size:.62rem;
+  }
+
+  .composition-video-uploader__action{
+    min-height:36px;
+    padding:6px 11px;
+  }
+
+  .timeline-range-track{
+    margin-inline:16px;
+  }
+
+  .timeline-marker{
+    width:32px;
+    height:46px;
+  }
+
+  .timeline-range-times span{
+    font-size:.56rem;
+  }
+
+  .timeline-range-times b{
+    font-size:.62rem;
+  }
+
+  .composition-page .composition-profile-chart{
+    height:295px;
+  }
+
+  .composition-page .composition-timeline-chart{
+    height:315px;
+  }
+
+  .composition-score-card__score strong{
+    font-size:1.55rem;
+  }
+}
+
+/* =====================================================================
+   TELAS BAIXAS EM LANDSCAPE
+   ===================================================================== */
+@media (orientation:landscape) and (max-height:620px){
+  .composition-video-wrap--uploader{
+    min-height:0;
+    height:min(58vh,430px);
+    max-height:58vh;
+  }
+
+  .composition-video-uploader{
+    padding:12px 18px;
+  }
+
+  .composition-video-uploader__icon{
+    width:46px;
+    height:46px;
+    font-size:1.4rem;
+  }
+
+  .composition-processing-panel{
+    margin-top:8px;
+    margin-bottom:8px;
+    padding-top:8px;
+    padding-bottom:8px;
+  }
+
+  .composition-page .composition-timeline-chart{
+    height:300px;
+  }
+}
+
+/* =====================================================================
+   TOUCH / COARSE POINTER
+   ===================================================================== */
+@media (pointer:coarse){
+  .composition-actions--inline .btn,
+  .composition-mode-switch .udx-mode-switch__btn{
+    min-height:44px;
+  }
+
+  .timeline-marker{
+    min-width:32px;
+    min-height:46px;
+  }
+
+  .composition-video-uploader__action{
+    min-height:42px;
+  }
+}
+
+/* =====================================================================
+   REDUÇÃO DE MOVIMENTO
+   ===================================================================== */
+@media (prefers-reduced-motion:reduce){
+  .composition-video-uploader,
+  .composition-video-uploader *,
+  .composition-page .btn,
+  .udx-chart-tooltip{
+    transition:none !important;
+    animation:none !important;
+    scroll-behavior:auto !important;
+  }
+}
+
+/* =====================================================================
+   SAFE AREA / MOBILE COM NOTCH
+   ===================================================================== */
+@supports (padding:max(0px)){
+  @media (max-width:767.98px){
+    .composition-main{
+      padding-left:max(0px,env(safe-area-inset-left));
+      padding-right:max(0px,env(safe-area-inset-right));
+    }
+  }
+}
