@@ -17,6 +17,7 @@ import {
   destroyCompositionCharts
 } from './compositionCharts.js';
 
+
 const $ = id => document.getElementById(id);
 
 const videoInput = $('videoInput');

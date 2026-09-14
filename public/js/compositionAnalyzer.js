@@ -2,6 +2,7 @@
 // UDX — análise pedagógica de composição coreográfica.
 // Uma pessoa por vídeo; sem correlação com o Performer Analyzer.
 
+
 const $ = id => document.getElementById(id);
 const videoInput = $('videoInput');
 const video = $('video');
