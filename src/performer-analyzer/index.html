@@ -27,6 +27,7 @@
     <link rel="stylesheet" href="/style.css">
     <link rel="stylesheet" href="/css/mediaQuery.css">
     <link rel="stylesheet" href="/css/performance-app.css">
+    <link rel="stylesheet" href="/css/performance-unified-layout.css">
     <!--<link rel="stylesheet" href="/css/feedback-modes.css">-->
 
 
@@ -218,51 +219,8 @@
   </div>
 
   <!-- BLOCO 1 — entrada + configuração -->
-  <section class="performance-control-grid">
-    <article class="card udx-card performance-upload-card">
-      <div class="card-body">
-        <div class="performance-card-title">
-          <span class="performance-card-icon"><i class="mdi mdi-upload-outline"></i></span>
-          <div>
-            <span class="performance-eyebrow">Entrada</span>
-            <h5 class="card-title mb-0">Selecionar vídeo</h5>
-          </div>
-        </div>
-
-        <p class="text-muted small mt-3 mb-3">Máx. 3 min / 500 MB · formatos MP4 ou WebM</p>
-
-        <label class="performance-file-control" for="videoInput">
-          <input type="file" id="videoInput" accept="video/mp4,video/webm" aria-label="Selecionar vídeo">
-          <span class="mdi mdi-video-plus-outline"></span>
-          <span class="performance-file-control__copy">
-            <strong>Escolher arquivo de vídeo</strong>
-            <small>MP4 ou WebM</small>
-          </span>
-        </label>
-
-        <div class="performance-status-list mt-3">
-          <p id="fpsDisplay" class="mb-1"></p>
-          <p id="preprocessStatus" class="small mb-1"></p>
-          <p id="processStatus" class="small mb-1"></p>
-          <p id="status" class="small mb-0" role="status"></p>
-        </div>
-
-        <div class="performance-actions mt-3">
-          <button id="processBtn" class="btn btn-udx-primary" disabled>
-            <i class="mdi mdi-play-circle-outline me-1"></i> Processar vídeo
-          </button>
-          <button id="pauseBtn" class="btn btn-udx-warning" style="display:none;">
-            <i class="mdi mdi-pause-circle-outline me-1"></i> Pausar
-          </button>
-        </div>
-
-        <div class="progress performance-progress mt-3">
-          <div id="progressBar" class="progress-bar" role="progressbar" style="width:0%">0%</div>
-        </div>
-      </div>
-    </article>
-
-    <article class="card udx-card performance-settings-card">
+  <section class="performance-control-grid performance-control-grid--single">
+<article class="card udx-card performance-settings-card">
       <div class="card-body">
         <div class="performance-card-title">
           <span class="performance-card-icon performance-card-icon--alt"><i class="mdi mdi-tune-variant"></i></span>
@@ -309,17 +267,59 @@
           <div class="performance-section-head">
             <div>
               <span class="performance-section-index">02</span>
-              <h3>Leitura do Movimento</h3>
+              <h3>Vídeo, processamento e leitura do movimento</h3>
             </div>
             <span class="performance-status-pill">Vídeo + Skeleton</span>
           </div>
 
-          <div id="videoCanvasWrapper" class="video-canvas-wrapper performance-video-wrap">
+          <div id="videoCanvasWrapper" class="video-canvas-wrapper performance-video-wrap performance-video-wrap--uploader">
             <video id="video" controls autoplay muted></video>
             <canvas id="canvas"></canvas>
+
+            <label class="performance-video-uploader" id="videoUploader" for="videoInput">
+              <input type="file" id="videoInput" accept="video/mp4,video/webm" aria-label="Selecionar vídeo">
+              <span class="performance-video-uploader__icon mdi mdi-video-plus-outline" aria-hidden="true"></span>
+              <span class="performance-video-uploader__copy">
+                <strong id="videoUploaderTitle">Selecionar vídeo da performance</strong>
+                <small>MP4 ou WebM · máx. 3 min / 500 MB · mantenha o corpo inteiro visível</small>
+              </span>
+              <span class="performance-video-uploader__action">Escolher vídeo</span>
+            </label>
           </div>
 
-          <div class="timeline-container performance-timeline mt-3">
+          <div class="performance-processing-panel" aria-label="Controles do processamento">
+            <div class="performance-actions performance-actions--inline">
+              <button id="processBtn" class="btn btn-udx-primary" disabled>
+                <i class="mdi mdi-play-circle-outline me-1"></i> Processar vídeo
+              </button>
+              <button id="pauseBtn" class="btn btn-udx-warning" style="display:none;">
+                <i class="mdi mdi-pause-circle-outline me-1"></i> Pausar
+              </button>
+              <label class="btn btn-outline-light performance-change-video" for="videoInput">
+                <i class="mdi mdi-video-sync-outline me-1"></i> Trocar vídeo
+              </label>
+            </div>
+
+            <div class="performance-processing-info">
+              <div class="progress performance-progress">
+                <div id="progressBar" class="progress-bar" role="progressbar" style="width:0%">0%</div>
+              </div>
+              <div class="performance-status-list mt-2">
+                <p id="fpsDisplay" class="mb-1"></p>
+                <p id="preprocessStatus" class="small mb-1"></p>
+                <p id="processStatus" class="small mb-1"></p>
+                <p id="status" class="small mb-0" role="status"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="timeline-container performance-timeline performance-timeline--unified mt-0">
+            <div class="performance-timeline__head">
+              <div>
+                <span class="performance-eyebrow">Trecho da análise</span>
+                <p>Arraste os marcadores para escolher onde o processamento começa e termina.</p>
+              </div>
+            </div>
             <div class="timeline">
               <div id="timelineDetection" class="timeline-marker detection"></div>
               <div id="timelinePlayhead" class="timeline-playhead"></div>
@@ -328,14 +328,11 @@
               <div id="timelineKeyframes" class="timeline-keyframes"></div>
             </div>
             <div class="timeline-labels mt-2">
-              <div class="d-flex justify-content-between small">
-                <span id="timelineStartTime">0.00s</span>
-                <span id="timelineCurrent">0.00s</span>
-                <span id="timelineEndTime">0.00s</span>
-                <span id="timelineTotal">0.00s</span>
-              </div>
-              <div class="text-center small text-muted mt-1">
-                Arraste os marcadores ciano e vermelho para selecionar o trecho.
+              <div class="performance-timeline-times">
+                <span>Início <b id="timelineStartTime">0.00s</b></span>
+                <span>Atual <b id="timelineCurrent">0.00s</b></span>
+                <span>Fim <b id="timelineEndTime">0.00s</b></span>
+                <span>Total <b id="timelineTotal">0.00s</b></span>
               </div>
             </div>
           </div>
@@ -693,6 +690,7 @@
          é feito inteiramente por fpsCalculate.js (initTheme + setTheme).
          O CSS reage a [data-bs-theme="light"] no <html>. -->
     <script type="module" src="/js/fpsCalculate.js"></script>
+    <script type="module" src="/js/performanceUnifiedLayout.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
