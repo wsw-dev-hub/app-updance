@@ -554,13 +554,13 @@
 }());
 
   /* ─────────────────────────────────────────────────────────────
-   Guard de sessão + identificação de membro (composição coreográfica)
+   Guard de sessão + identificação de membro (performer-analyzer)
    Espelha o padrão de /membros/nivel-intermediario/, adaptado
    para .page-apps (paridade visual com /apps/index.html):
      • GET /api/me     → sem email → location.href = '/entrar/'
      • Multi-tipo      → types.join(' · ') no #typeBadge
      • POST /api/member/logout → location.href = '/'
-   A página deve permanecer em rota protegida da camada Apps (ex.: /apps/composicao/)
+   A página é servida pelo worker do blog em /src/performer-analyzer/
    (protegida server-side, ver index.js L274-283). O guard client-side
    é defesa em profundidade — preenche identidade e trata logout.
    Tipos canônicos (MEMBER_TYPES do worker):
@@ -579,11 +579,7 @@
     fetch('/api/me', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (u) {
-            if (!u || !u.email) {
-                location.href = 'https://blog.updance.workers.dev/api/session/bridge?next='
-                    + encodeURIComponent(location.href);
-                return;
-            }
+            if (!u || !u.email) { location.href = 'https://blog.updance.workers.dev/entrar/'; return; }
 
             var types = (Array.isArray(u.types) && u.types.length)
                 ? u.types
