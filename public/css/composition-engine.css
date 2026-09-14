@@ -3,7 +3,6 @@
    Não substitui composition-app.css.
 */
 
-
 .composition-page .composition-profile-chart,
 .composition-page .composition-timeline-chart{
   position:relative;
@@ -155,7 +154,7 @@
 .timeline-playhead{
   position:absolute;
   z-index:5;
-  /*top:-5px;*/
+  top:-5px;
   bottom:-5px;
   left:0;
   width:2px;
@@ -219,7 +218,6 @@
   position:absolute;
   z-index:10;
   top:-32px;
-  height:20px;
   transform:translateX(-50%);
   min-width:52px;
   padding:4px 6px;
@@ -589,3 +587,42 @@
 .composition-strength-card__preserve b{color:var(--cp-text,#DFE0F2)}
 @media(max-width:991.98px){.composition-strengths__grid{grid-template-columns:1fr}}
 @media(max-width:575.98px){.composition-classification-card,.composition-strengths{padding:12px}.composition-classification-card h3{font-size:1.05rem}}
+
+
+/* ==========================================================
+   BASE TEMPORAL / FPS — mesma lógica do Performer Analyzer
+========================================================== */
+.composition-processing-meta{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+}
+
+.composition-processing-meta .composition-status{
+  flex:1 1 auto;
+  min-width:0;
+}
+
+.composition-fps-badge{
+  flex:0 0 auto;
+  gap:5px;
+  white-space:nowrap;
+}
+
+@media(max-width:575.98px){
+  .composition-processing-meta{
+    flex-direction:column;
+    align-items:stretch;
+  }
+  .composition-fps-badge{
+    align-self:flex-start;
+  }
+}
+
+
+/* Sincronização do skeleton com o frame do vídeo */
+.composition-video-wrap canvas{
+  pointer-events:none;
+  image-rendering:auto;
+}
