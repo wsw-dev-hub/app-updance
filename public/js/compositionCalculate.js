@@ -55,6 +55,15 @@ let rangeEventsBound = false;
 let landmarker = null;
 let drawingUtils = null;
 let processedFrames = [];
+let previousKeypoints = null;
+
+// Playback do esqueleto — mesma arquitetura do Performer Analyzer.
+let detectionStartTime = null;
+let playbackStarted = false;
+let playbackCallbackActive = false;
+let playbackGeneration = 0;
+let lastDrawnFrameIndex = -1;
+
 let lastRawAnalysis = null;
 let lastCompositionPayload = null;
 let feedbackMode = 'simplificado';
@@ -125,20 +134,163 @@ async function initializeLandmarker() {
   drawingUtils = new DrawingUtils(canvas.getContext('2d'));
 }
 
-function drawFrame(kp) {
-  if (!kp || !canvas || !drawingUtils) return;
+function clearSkeleton() {
+  if (!canvas) return;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  drawingUtils.drawConnectors(kp, PoseLandmarker.POSE_CONNECTIONS, {
-    color: '#6f42c1',
-    lineWidth: 3
-  });
-  drawingUtils.drawLandmarks(kp, {
-    color: '#FA33A1',
-    lineWidth: 1,
-    radius: 2.5
-  });
 }
+
+function drawFrame(frame) {
+  const landmarks = frame?.stabilized;
+  if (!landmarks || !canvas || !drawingUtils) {
+    clearSkeleton();
+    return;
+  }
+
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Mesmo cálculo proporcional utilizado no Performer Analyzer.
+  const referenceSize = Math.min(canvas.width, canvas.height);
+  const scaleFactor = referenceSize / 640;
+  const pointRadius = Math.max(3, 5 * scaleFactor);
+  const lineThickness = Math.max(2, 4 * scaleFactor);
+
+  drawingUtils.drawConnectors(
+    landmarks,
+    PoseLandmarker.POSE_CONNECTIONS,
+    {
+      color: '#6f42c1',
+      lineWidth: lineThickness
+    }
+  );
+
+  drawingUtils.drawLandmarks(
+    landmarks,
+    {
+      color: '#FA33A1',
+      fillColor: '#FA33A180',
+      radius: pointRadius
+    }
+  );
+}
+
+// Busca por TEMPO REAL, não por índice.
+// O Performer usa correctedTime/frameDuration; aqui preservamos a mesma base
+// temporal, mas usamos os timestamps reais dos processedFrames para evitar
+// drift quando há VFR, seeks ou frames sem pose.
+function findNearestProcessedFrameIndex(mediaTime) {
+  const n = processedFrames.length;
+  if (!n) return -1;
+
+  if (mediaTime < processedFrames[0].time - frameDuration * 0.75) return -1;
+  if (mediaTime > processedFrames[n - 1].time + frameDuration * 0.75) return -1;
+
+  let lo = 0, hi = n - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const t = Number(processedFrames[mid]?.time) || 0;
+    if (t < mediaTime) lo = mid + 1;
+    else if (t > mediaTime) hi = mid - 1;
+    else return mid;
+  }
+
+  const a = Math.max(0, Math.min(n - 1, hi));
+  const b = Math.max(0, Math.min(n - 1, lo));
+  return Math.abs(processedFrames[a].time - mediaTime) <=
+         Math.abs(processedFrames[b].time - mediaTime) ? a : b;
+}
+
+function drawSkeletonAtMediaTime(mediaTime, { force = false } = {}) {
+  if (!processedFrames.length) {
+    clearSkeleton();
+    return;
+  }
+
+  const start = processedFrames[0].time;
+  const end = processedFrames[processedFrames.length - 1].time;
+
+  if (mediaTime < start - frameDuration || mediaTime > end + frameDuration) {
+    lastDrawnFrameIndex = -1;
+    clearSkeleton();
+    return;
+  }
+
+  const idx = findNearestProcessedFrameIndex(mediaTime);
+  if (idx < 0) {
+    lastDrawnFrameIndex = -1;
+    clearSkeleton();
+    return;
+  }
+
+  if (!force && idx === lastDrawnFrameIndex) return;
+
+  lastDrawnFrameIndex = idx;
+  drawFrame(processedFrames[idx]);
+}
+
+function stopPlaybackSync() {
+  playbackCallbackActive = false;
+  playbackStarted = false;
+  playbackGeneration++;
+}
+
+function videoFrameCallback(now, meta, generation) {
+  if (!playbackCallbackActive || generation !== playbackGeneration) return;
+  if (!playbackStarted || !processedFrames.length) return;
+
+  // Base temporal idêntica ao frame realmente apresentado pelo player.
+  // Isso evita sincronizar o esqueleto com `currentTime` atrasado entre paints.
+  const mediaTime = Number(meta?.mediaTime);
+  const t = Number.isFinite(mediaTime) ? mediaTime : video.currentTime;
+
+  drawSkeletonAtMediaTime(t);
+  updatePlayhead(t);
+
+  if (playbackCallbackActive && !video.paused && !video.ended) {
+    video.requestVideoFrameCallback((n, m) => videoFrameCallback(n, m, generation));
+  }
+}
+
+function preparePlayback({ seekToRangeStart = true, autoplay = false } = {}) {
+  stopPlaybackSync();
+
+  if (!processedFrames.length || typeof video.requestVideoFrameCallback !== 'function') {
+    if (processedFrames.length) drawSkeletonAtMediaTime(video.currentTime, { force: true });
+    return;
+  }
+
+  detectionStartTime = processedFrames[0].time;
+  playbackStarted = true;
+  playbackCallbackActive = true;
+  playbackGeneration++;
+  const generation = playbackGeneration;
+
+  if (seekToRangeStart) {
+    video.currentTime = Math.max(0, detectionStartTime);
+  }
+
+  drawSkeletonAtMediaTime(video.currentTime, { force: true });
+
+  if (autoplay) {
+    video.play().catch(() => {});
+  }
+
+  if (!video.paused) {
+    video.requestVideoFrameCallback((n, m) => videoFrameCallback(n, m, generation));
+  }
+}
+
+function ensurePlaybackCallback() {
+  if (!processedFrames.length || typeof video.requestVideoFrameCallback !== 'function') return;
+
+  playbackStarted = true;
+  playbackCallbackActive = true;
+  playbackGeneration++;
+  const generation = playbackGeneration;
+  video.requestVideoFrameCallback((n, m) => videoFrameCallback(n, m, generation));
+}
+
 
 // ================= SELEÇÃO DO INTERVALO =================
 // Espelha a mecânica usada pelo Performer Analyzer:
@@ -335,7 +487,28 @@ function renderKeyframesTimeline() {
 }
 
 video?.addEventListener('timeupdate', () => updatePlayhead(video.currentTime));
-video?.addEventListener('seeked', () => updatePlayhead(video.currentTime));
+
+video?.addEventListener('seeked', () => {
+  updatePlayhead(video.currentTime);
+  // Quando pausado/arrastando a barra do player, o skeleton precisa mudar
+  // imediatamente para o frame analisado correspondente.
+  drawSkeletonAtMediaTime(video.currentTime, { force: true });
+});
+
+video?.addEventListener('play', () => {
+  ensurePlaybackCallback();
+});
+
+video?.addEventListener('pause', () => {
+  playbackCallbackActive = false;
+  playbackGeneration++;
+  drawSkeletonAtMediaTime(video.currentTime, { force: true });
+});
+
+video?.addEventListener('ended', () => {
+  stopPlaybackSync();
+  drawSkeletonAtMediaTime(video.currentTime, { force: true });
+});
 
 // ================= PRÉ-PROCESSAMENTO TEMPORAL =================
 // Mesma lógica usada pelo Performer Analyzer para identificar FPS/timebase.
@@ -652,9 +825,14 @@ async function processVideo() {
     await initializeLandmarker();
     syncCanvasToVideo();
 
+    stopPlaybackSync();
     processedFrames = [];
+    previousKeypoints = null;
+    detectionStartTime = null;
+    lastDrawnFrameIndex = -1;
     lastRawAnalysis = null;
     lastCompositionPayload = null;
+    clearSkeleton();
 
     const duration = video.duration;
 
@@ -688,7 +866,40 @@ async function processVideo() {
       1,
       Math.round((endTime - startTime) / frameDuration) + 1
     );
+
+    // Mesmo bootstrap do Performer Analyzer:
+    // inicializa bodyScaleEMA pela mediana dos primeiros frames válidos,
+    // evitando ~400ms iniciais de convergência artificial.
     let bodyScaleEMA = 1.0;
+    const BOOTSTRAP_FRAMES = Math.min(10, totalFrames);
+    const bootstrapSamples = [];
+
+    for (let i = 0; i < BOOTSTRAP_FRAMES; i++) {
+      const t = Math.min(endTime, startTime + i * frameDuration);
+      await seekTo(t);
+
+      const bootstrapTs = i + 1;
+      const res = landmarker.detectForVideo(video, bootstrapTs);
+      const kp = res.landmarks?.[0];
+      if (!kp) continue;
+
+      const l = kp[11], r = kp[12];
+      if (!l || !r || (l.visibility ?? 0) < .4 || (r.visibility ?? 0) < .4) continue;
+
+      const dx = r.x - l.x;
+      const dy = r.y - l.y;
+      const dz = (r.z ?? 0) - (l.z ?? 0);
+      const d = Math.hypot(dx, dy, dz);
+      if (d < .07) continue;
+
+      const raw = d / .20;
+      bootstrapSamples.push(Math.min(Math.max(raw, .3), 2.0));
+    }
+
+    if (bootstrapSamples.length) {
+      const sorted = bootstrapSamples.slice().sort((a,b)=>a-b);
+      bodyScaleEMA = sorted[Math.floor(sorted.length / 2)];
+    }
 
     if (detectedConfig.isVFR) {
       console.warn(
@@ -697,8 +908,9 @@ async function processVideo() {
       );
     }
 
-    // Mesmo contrato temporal do Performer: timestamps crescentes e frame.time real.
-    const MEDIAPIPE_TIMESTAMP_OFFSET = 32;
+    // Mesmo contrato temporal do Performer: bootstrap usa 1..N e o loop
+    // principal começa acima dessa faixa, mantendo timestamps positivos e crescentes.
+    const MEDIAPIPE_TIMESTAMP_OFFSET = BOOTSTRAP_FRAMES + 1;
 
     for (let i = 0; i < totalFrames; i++) {
       const t = Math.min(endTime, startTime + i * frameDuration);
@@ -713,23 +925,37 @@ async function processVideo() {
         continue;
       }
 
+      if (detectionStartTime === null) detectionStartTime = effectiveTime;
+
       const rawScale = calcBodyScale(kp, bodyScaleEMA);
       bodyScaleEMA = .15 * rawScale + .85 * bodyScaleEMA;
 
-      processedFrames.push({
+      const frame = {
         time: effectiveTime,
         stabilized: kp,
         bodyScale: bodyScaleEMA
-      });
+      };
+      processedFrames.push(frame);
+      previousKeypoints = kp;
 
+      // Preview durante análise: o vídeo acabou de ser posicionado em `t`,
+      // portanto este desenho corresponde ao frame corporal que está na tela.
       if (i % Math.max(1, Math.round(totalFrames / 160)) === 0) {
-        drawFrame(kp);
+        drawFrame(frame);
         setProgress((i + 1) / totalFrames * 100);
       }
     }
 
     if (processedFrames.length < 10) {
       throw new Error('Poucos frames válidos para análise. Verifique enquadramento e iluminação.');
+    }
+
+    if (Math.abs(processedFrames.length - totalFrames) > totalFrames * .05) {
+      console.warn(
+        `[range-integrity] amostrados ${processedFrames.length}/${totalFrames} frames ` +
+        `(${((processedFrames.length / totalFrames) * 100).toFixed(1)}%). ` +
+        `Possível perda de pose no intervalo selecionado.`
+      );
     }
 
     setStatus('Construindo a leitura coreográfica…');
@@ -766,9 +992,13 @@ async function processVideo() {
 
     renderKeyframesTimeline();
     if (timelineDetection) {
-      timelineDetection.style.left = `${(startTime / duration) * 100}%`;
+      timelineDetection.style.left = `${(detectionStartTime / duration) * 100}%`;
     }
-    updatePlayhead(startTime);
+
+    // Reposiciona o player no início real do trecho e prepara a sincronização
+    // skeleton ↔ frame de vídeo. Não inicia autoplay.
+    preparePlayback({ seekToRangeStart: true, autoplay: false });
+    updatePlayhead(detectionStartTime);
 
     renderCompositionProfile(composition);
     renderCompositionTimeline(composition);
@@ -1044,6 +1274,7 @@ function renderFeedback(payload, mode = 'simplificado') {
 }
 
 function resetAll() {
+  stopPlaybackSync();
   destroyCompositionCharts();
   if (objectUrl) URL.revokeObjectURL(objectUrl);
   objectUrl = null;
@@ -1052,7 +1283,10 @@ function resetAll() {
   video.removeAttribute('src');
   video.load();
 
-  if (canvas) canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
+  clearSkeleton();
+  lastDrawnFrameIndex = -1;
+  detectionStartTime = null;
+  previousKeypoints = null;
   if (videoInput) videoInput.value = '';
   if (fileName) fileName.textContent = 'Escolher vídeo';
   if (sampleInfo) sampleInfo.textContent = 'Sem análise';
