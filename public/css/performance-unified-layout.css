@@ -132,7 +132,7 @@
 .performance-timeline-track .timeline-playhead{
   position:absolute;
   z-index:6;
-  top:-5px;
+  /*top:-5px;*/
   bottom:-5px;
   width:2px;
   height:auto;
