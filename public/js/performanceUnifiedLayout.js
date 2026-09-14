@@ -81,3 +81,83 @@ const rangeObserver = new MutationObserver(syncPerformanceRangeVisual);
 
 window.addEventListener('resize', syncPerformanceRangeVisual);
 requestAnimationFrame(syncPerformanceRangeVisual);
+
+
+// -----------------------------------------------------------------------------
+// V4 — Espelho compacto de status, sem alterar fpsCalculate.js.
+// -----------------------------------------------------------------------------
+const perfStatusSummary = document.getElementById('performanceStatusSummary');
+const perfFpsBadge = document.getElementById('performanceFpsBadge');
+const perfFpsBadgeValue = document.getElementById('performanceFpsBadgeValue');
+
+const fpsDisplaySource = document.getElementById('fpsDisplay');
+const preprocessStatusSource = document.getElementById('preprocessStatus');
+const processStatusSource = document.getElementById('processStatus');
+const statusSource = document.getElementById('status');
+
+function cleanStatusText(el) {
+  return String(el?.textContent || '').replace(/\s+/g,' ').trim();
+}
+
+function extractFpsBadgeText() {
+  const combined = [
+    cleanStatusText(fpsDisplaySource),
+    cleanStatusText(preprocessStatusSource),
+    cleanStatusText(processStatusSource),
+    cleanStatusText(statusSource)
+  ].filter(Boolean).join(' · ');
+
+  const fps = combined.match(/(\d+(?:[.,]\d+)?)\s*FPS/i);
+  if (!fps) return '';
+
+  const fpsText = fps[1].replace(',', '.');
+  let regime = '';
+
+  if (/\bVFR\b/i.test(combined)) regime = 'VFR';
+  else if (/CFR\s*(?:est[aá]vel)?/i.test(combined)) regime = 'CFR estável';
+  else if (/jitter/i.test(combined)) regime = 'CFR com jitter';
+
+  return regime ? `${fpsText} FPS · ${regime}` : `${fpsText} FPS`;
+}
+
+function pickStatusSummary() {
+  const candidates = [
+    cleanStatusText(statusSource),
+    cleanStatusText(processStatusSource),
+    cleanStatusText(preprocessStatusSource)
+  ].filter(Boolean);
+
+  if (!candidates.length) return 'Aguardando um vídeo.';
+
+  // Prioriza a mensagem de estado geral; remove repetições longas de timebase
+  // quando o mesmo dado já está disponível no badge.
+  return candidates[0];
+}
+
+function syncCompactProcessingStatus() {
+  if (perfStatusSummary) {
+    perfStatusSummary.textContent = pickStatusSummary();
+  }
+
+  const badgeText = extractFpsBadgeText();
+  if (perfFpsBadge && perfFpsBadgeValue) {
+    if (badgeText) {
+      perfFpsBadgeValue.textContent = badgeText;
+      perfFpsBadge.hidden = false;
+    } else {
+      perfFpsBadge.hidden = true;
+      perfFpsBadgeValue.textContent = '—';
+    }
+  }
+}
+
+const perfStatusObserver = new MutationObserver(syncCompactProcessingStatus);
+[fpsDisplaySource, preprocessStatusSource, processStatusSource, statusSource].forEach(el => {
+  if (el) perfStatusObserver.observe(el, {
+    childList:true,
+    characterData:true,
+    subtree:true
+  });
+});
+
+requestAnimationFrame(syncCompactProcessingStatus);
