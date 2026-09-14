@@ -40,3 +40,311 @@
 @media(orientation:landscape) and (max-height:620px){.performance-video-wrap--uploader{min-height:0;height:min(58vh,430px);max-height:58vh}}
 @media(pointer:coarse){.performance-actions--inline .btn,.performance-video-uploader__action{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.performance-video-uploader,.performance-video-uploader *,.performance-processing-panel .btn{transition:none!important;animation:none!important}}
+
+
+/* ==========================================================
+   V2 — SELETORES TEMPORAIS
+   Paridade visual com Composição Coreográfica, preservando
+   classes/IDs funcionais do fpsCalculate.js.
+========================================================== */
+
+.performance-timeline--unified{
+  margin-top:0 !important;
+  padding:14px;
+  overflow:visible;
+}
+
+.performance-timeline__head{
+  margin-bottom:14px;
+}
+
+.performance-range-badge{
+  flex:0 0 auto;
+  white-space:nowrap;
+}
+
+.performance-timeline-shell{
+  min-width:0;
+  padding-top:18px;
+}
+
+.performance-timeline-track{
+  position:relative;
+  height:32px !important;
+  min-height:32px;
+  margin:0 10px 11px;
+  overflow:visible !important;
+  border:1px solid rgba(223,224,242,.10);
+  border-radius:999px;
+  background:rgba(223,224,242,.075);
+  box-shadow:inset 0 1px 5px rgba(0,0,0,.25);
+  touch-action:none;
+  user-select:none;
+}
+
+.performance-timeline-selection{
+  position:absolute;
+  z-index:1;
+  top:4px;
+  bottom:4px;
+  left:0;
+  width:100%;
+  border-radius:999px;
+  pointer-events:none;
+  background:linear-gradient(
+    90deg,
+    rgba(191,4,73,.34),
+    rgba(111,66,193,.38)
+  );
+  box-shadow:0 0 16px rgba(111,66,193,.10);
+}
+
+/* Keyframes permanecem atrás dos handles. */
+.performance-timeline-track .timeline-keyframes{
+  position:absolute;
+  z-index:2;
+  inset:0;
+  pointer-events:none;
+  overflow:hidden;
+  border-radius:999px;
+}
+
+.performance-timeline-track .timeline-keyframes > *{
+  opacity:.56;
+}
+
+/* Marcador do ponto onde a pose começou a ser detectada. */
+.performance-timeline-track .timeline-marker.detection{
+  z-index:3;
+  top:4px !important;
+  bottom:4px;
+  width:2px !important;
+  height:auto !important;
+  border:0 !important;
+  border-radius:999px;
+  background:#66FFFF !important;
+  box-shadow:0 0 7px rgba(102,255,255,.52);
+  transform:none !important;
+  pointer-events:none;
+}
+
+/* Playhead branco, fino e contínuo. */
+.performance-timeline-track .timeline-playhead{
+  position:absolute;
+  z-index:6;
+  top:-5px;
+  bottom:-5px;
+  width:2px;
+  height:auto;
+  border-radius:999px;
+  background:#fff;
+  box-shadow:0 0 8px rgba(255,255,255,.48);
+  pointer-events:none;
+}
+
+/* Handles de início e fim.
+   Mantém .timeline-marker + .start-marker / .end-marker,
+   portanto o controller não precisa ser alterado. */
+.performance-timeline-track .timeline-marker.start-marker,
+.performance-timeline-track .timeline-marker.end-marker{
+  position:absolute;
+  z-index:8;
+  top:50% !important;
+  width:24px !important;
+  height:38px !important;
+  padding:0;
+  border:2px solid rgba(255,255,255,.78) !important;
+  border-radius:8px;
+  transform:translate(-50%,-50%) !important;
+  cursor:ew-resize;
+  touch-action:none;
+  box-shadow:0 5px 16px rgba(0,0,0,.28);
+}
+
+.performance-timeline-track .timeline-marker.start-marker{
+  background:linear-gradient(180deg,#FA33A1,#BF0449) !important;
+  box-shadow:0 5px 16px rgba(191,4,73,.32);
+}
+
+.performance-timeline-track .timeline-marker.end-marker{
+  background:linear-gradient(180deg,#8e6ff0,#5708A6) !important;
+  box-shadow:0 5px 16px rgba(87,8,166,.34);
+}
+
+.performance-timeline-track .timeline-marker.start-marker::after,
+.performance-timeline-track .timeline-marker.end-marker::after{
+  content:"";
+  position:absolute;
+  inset:8px 7px;
+  border-left:2px solid rgba(255,255,255,.74);
+  border-right:2px solid rgba(255,255,255,.74);
+}
+
+.performance-timeline-track .timeline-marker.start-marker:focus-visible,
+.performance-timeline-track .timeline-marker.end-marker:focus-visible{
+  outline:2px solid #66FFFF;
+  outline-offset:3px;
+}
+
+/* Indicadores que o fpsCalculate.js cria dinamicamente. */
+.performance-timeline-track .time-indicator,
+.performance-timeline .time-indicator{
+  position:absolute;
+  z-index:12;
+  top:-34px;
+  transform:translateX(-50%);
+  min-width:52px;
+  padding:4px 6px;
+  border:1px solid rgba(223,224,242,.15);
+  border-radius:7px;
+  background:#02021a;
+  color:#DFE0F2;
+  font-family:'Poppins',sans-serif;
+  font-size:.62rem;
+  font-weight:700;
+  line-height:1;
+  text-align:center;
+  pointer-events:none;
+  opacity:.90;
+  box-shadow:0 5px 14px rgba(0,0,0,.20);
+}
+
+.performance-timeline-track .time-indicator.dragging,
+.performance-timeline .time-indicator.dragging{
+  opacity:1;
+  border-color:#FA33A1;
+  box-shadow:0 5px 14px rgba(0,0,0,.30);
+}
+
+.performance-timeline-times{
+  margin-top:3px;
+}
+
+.performance-timeline-times span{
+  transition:border-color .16s ease,background-color .16s ease;
+}
+
+.performance-timeline-times span:first-child{
+  border-color:rgba(250,51,161,.16);
+}
+
+.performance-timeline-times span:nth-child(3){
+  border-color:rgba(111,66,193,.22);
+}
+
+/* Tema claro */
+[data-bs-theme="light"] .performance-timeline-track{
+  border-color:rgba(87,8,166,.12);
+  background:rgba(87,8,166,.07);
+  box-shadow:inset 0 1px 4px rgba(87,8,166,.06);
+}
+
+[data-bs-theme="light"] .performance-timeline-track .time-indicator,
+[data-bs-theme="light"] .performance-timeline .time-indicator{
+  background:#fff;
+  color:#270140;
+}
+
+/* Tablet */
+@media(max-width:767.98px){
+  .performance-timeline--unified{
+    padding:12px;
+  }
+
+  .performance-timeline-shell{
+    padding-top:20px;
+  }
+
+  .performance-timeline-track{
+    height:34px !important;
+    min-height:34px;
+    margin-inline:14px;
+  }
+
+  .performance-timeline-track .timeline-marker.start-marker,
+  .performance-timeline-track .timeline-marker.end-marker{
+    width:28px !important;
+    height:42px !important;
+  }
+
+  .performance-timeline-times{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
+
+/* Mobile */
+@media(max-width:575.98px){
+  .performance-timeline--unified{
+    padding:10px 9px;
+  }
+
+  .performance-timeline__head{
+    gap:7px;
+  }
+
+  .performance-range-badge{
+    align-self:flex-start;
+  }
+
+  .performance-timeline-track{
+    height:36px !important;
+    min-height:36px;
+    margin-inline:15px;
+  }
+
+  .performance-timeline-track .timeline-marker.start-marker,
+  .performance-timeline-track .timeline-marker.end-marker{
+    width:30px !important;
+    height:44px !important;
+  }
+
+  .performance-timeline-track .time-indicator,
+  .performance-timeline .time-indicator{
+    top:-33px;
+    min-width:48px;
+    font-size:.58rem;
+  }
+
+  .performance-timeline-times{
+    gap:5px;
+  }
+
+  .performance-timeline-times span{
+    padding:6px 4px;
+    font-size:.60rem;
+  }
+
+  .performance-timeline-times b{
+    font-size:.66rem;
+  }
+}
+
+/* Mobile estreito */
+@media(max-width:359.98px){
+  .performance-timeline-track{
+    margin-inline:17px;
+  }
+
+  .performance-timeline-track .timeline-marker.start-marker,
+  .performance-timeline-track .timeline-marker.end-marker{
+    width:32px !important;
+    height:46px !important;
+  }
+
+  .performance-timeline-times span{
+    font-size:.56rem;
+  }
+
+  .performance-timeline-times b{
+    font-size:.62rem;
+  }
+}
+
+/* Alvos maiores em telas touch */
+@media(pointer:coarse){
+  .performance-timeline-track .timeline-marker.start-marker,
+  .performance-timeline-track .timeline-marker.end-marker{
+    min-width:32px;
+    min-height:46px;
+  }
+}
