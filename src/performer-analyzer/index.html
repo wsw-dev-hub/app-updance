@@ -317,22 +317,33 @@
             <div class="performance-timeline__head">
               <div>
                 <span class="performance-eyebrow">Trecho da análise</span>
-                <p>Arraste os marcadores para escolher onde o processamento começa e termina.</p>
+                <p>Arraste os marcadores para definir o ponto inicial e final do processamento.</p>
               </div>
+              <span class="performance-status-pill performance-range-badge" id="performanceRangeBadge">
+                Vídeo completo
+              </span>
             </div>
-            <div class="timeline">
-              <div id="timelineDetection" class="timeline-marker detection"></div>
-              <div id="timelinePlayhead" class="timeline-playhead"></div>
-              <div id="timelineStartMarker" class="timeline-marker start-marker"></div>
-              <div id="timelineEndMarker" class="timeline-marker end-marker"></div>
-              <div id="timelineKeyframes" class="timeline-keyframes"></div>
-            </div>
-            <div class="timeline-labels mt-2">
-              <div class="performance-timeline-times">
-                <span>Início <b id="timelineStartTime">0.00s</b></span>
-                <span>Atual <b id="timelineCurrent">0.00s</b></span>
-                <span>Fim <b id="timelineEndTime">0.00s</b></span>
-                <span>Total <b id="timelineTotal">0.00s</b></span>
+
+            <div class="performance-timeline-shell">
+              <div class="timeline performance-timeline-track" id="performanceTimelineTrack">
+                <div class="performance-timeline-selection" id="performanceTimelineSelection" aria-hidden="true"></div>
+
+                <div id="timelineDetection" class="timeline-marker detection"></div>
+                <div id="timelinePlayhead" class="timeline-playhead"></div>
+                <div id="timelineStartMarker" class="timeline-marker start-marker" role="slider"
+                     tabindex="0" aria-label="Início do processamento"></div>
+                <div id="timelineEndMarker" class="timeline-marker end-marker" role="slider"
+                     tabindex="0" aria-label="Fim do processamento"></div>
+                <div id="timelineKeyframes" class="timeline-keyframes"></div>
+              </div>
+
+              <div class="timeline-labels mt-2">
+                <div class="performance-timeline-times">
+                  <span>Início <b id="timelineStartTime">0.00s</b></span>
+                  <span>Atual <b id="timelineCurrent">0.00s</b></span>
+                  <span>Fim <b id="timelineEndTime">0.00s</b></span>
+                  <span>Total <b id="timelineTotal">0.00s</b></span>
+                </div>
               </div>
             </div>
           </div>
