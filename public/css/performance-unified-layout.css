@@ -348,3 +348,798 @@
     min-height:46px;
   }
 }
+
+
+/* =====================================================================
+   V3 — RESPONSIVIDADE COMPLETA DO PERFORMER ANALYZER
+   Mantém o fluxo: uploader/vídeo → processamento → timeline → leituras
+   ===================================================================== */
+
+/* ---------- proteção estrutural ---------- */
+.performance-shapes,
+.performance-shapes *{
+  box-sizing:border-box;
+}
+
+.performance-main,
+.performance-control-grid,
+.performance-workspace,
+.performance-workspace__main,
+.performance-workspace__side,
+.performance-analysis-section,
+.performance-analysis-grid,
+.performance-analysis-card,
+.performance-preview-card,
+.performance-settings-card,
+.performance-guide-card,
+.performance-help-card,
+.performance-results-section{
+  min-width:0;
+}
+
+.performance-shapes img,
+.performance-shapes video,
+.performance-shapes canvas,
+.performance-shapes svg{
+  max-width:100%;
+}
+
+.performance-preview-card .card-body,
+.performance-settings-card .card-body,
+.performance-guide-card .card-body,
+.performance-help-card .card-body{
+  min-width:0;
+}
+
+.performance-section-head{
+  min-width:0;
+}
+
+.performance-section-head > div:first-child{
+  min-width:0;
+}
+
+.performance-section-head h3,
+.performance-card-title h5,
+.performance-guide-list p,
+.performance-flow-list li,
+.performance-status-list,
+.performance-results-section pre{
+  overflow-wrap:anywhere;
+}
+
+/* ---------- vídeo e skeleton fluidos ---------- */
+.performance-video-wrap--uploader{
+  width:100%;
+  max-width:100%;
+}
+
+.performance-video-wrap--uploader video,
+.performance-video-wrap--uploader canvas{
+  width:100% !important;
+  height:100% !important;
+  max-width:100%;
+  object-fit:contain;
+}
+
+/* ---------- processamento ---------- */
+.performance-processing-panel{
+  min-width:0;
+}
+
+.performance-processing-info{
+  min-width:0;
+}
+
+.performance-processing-panel .progress{
+  width:100%;
+  min-width:0;
+}
+
+.performance-status-list{
+  min-width:0;
+}
+
+.performance-status-list p{
+  max-width:100%;
+  margin-right:0;
+}
+
+/* ---------- timeline ---------- */
+.performance-timeline--unified,
+.performance-timeline-shell,
+.performance-timeline-track,
+.performance-timeline-times{
+  min-width:0;
+}
+
+.performance-timeline-track{
+  max-width:100%;
+}
+
+.performance-timeline-times span{
+  min-width:0;
+}
+
+/* ---------- charts ---------- */
+.performance-analysis-card .chart-canvas-wrap{
+  min-width:0;
+  width:100%;
+}
+
+.performance-analysis-card canvas{
+  max-width:100% !important;
+}
+
+.performance-analysis-card pre{
+  max-width:100%;
+}
+
+/* ---------- feedback mode buttons ---------- */
+.performance-analysis-card .udx-mode-switch{
+  min-width:0;
+}
+
+.performance-analysis-card .udx-mode-switch__btn{
+  min-width:0;
+  white-space:normal;
+  line-height:1.25;
+}
+
+/* =====================================================================
+   >= 1440px — DESKTOP AMPLO
+   ===================================================================== */
+@media(min-width:1440px){
+  .performance-main{
+    max-width:1380px;
+  }
+
+  .performance-control-grid--single{
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+
+  .performance-workspace{
+    grid-template-columns:minmax(0,1fr) 300px;
+    gap:24px;
+  }
+
+  .performance-preview-card .card-body{
+    padding:24px;
+  }
+
+  .performance-video-wrap--uploader{
+    min-height:500px;
+    max-height:72vh;
+  }
+
+  .performance-processing-panel{
+    grid-template-columns:auto minmax(360px,1fr);
+    gap:20px;
+    padding:15px 16px;
+  }
+
+  .performance-analysis-grid{
+    gap:20px;
+  }
+}
+
+/* =====================================================================
+   1200–1439px — DESKTOP
+   ===================================================================== */
+@media(min-width:1200px) and (max-width:1439.98px){
+  .performance-main{
+    max-width:1180px;
+  }
+
+  .performance-workspace{
+    grid-template-columns:minmax(0,1fr) 280px;
+    gap:20px;
+  }
+
+  .performance-video-wrap--uploader{
+    min-height:430px;
+    max-height:68vh;
+  }
+
+  .performance-processing-panel{
+    grid-template-columns:auto minmax(300px,1fr);
+  }
+}
+
+/* =====================================================================
+   <= 1199.98px — NOTEBOOK / TABLET HORIZONTAL
+   ===================================================================== */
+@media(max-width:1199.98px){
+  .performance-main{
+    width:min(100% - 32px,1080px);
+    max-width:none;
+  }
+
+  .performance-workspace{
+    gap:16px;
+  }
+
+  .performance-preview-card .card-body{
+    padding:18px;
+  }
+
+  .performance-video-wrap--uploader{
+    min-height:390px;
+    max-height:66vh;
+  }
+
+  .performance-processing-panel{
+    grid-template-columns:1fr;
+    align-items:stretch;
+  }
+
+  .performance-actions--inline{
+    width:100%;
+    flex-wrap:wrap;
+  }
+
+  .performance-actions--inline .btn{
+    flex:1 1 170px;
+    min-width:0;
+  }
+
+  .performance-processing-info{
+    width:100%;
+  }
+
+  .performance-analysis-grid{
+    gap:16px;
+  }
+}
+
+/* =====================================================================
+   <= 991.98px — TABLET / NOTEBOOK PEQUENO
+   ===================================================================== */
+@media(max-width:991.98px){
+  .performance-main{
+    width:min(100% - 28px,900px);
+  }
+
+  .performance-page-heading{
+    margin-bottom:18px;
+  }
+
+  .performance-control-grid--single{
+    grid-template-columns:1fr !important;
+  }
+
+  .performance-workspace{
+    display:grid;
+    grid-template-columns:1fr;
+    gap:14px;
+  }
+
+  .performance-workspace__side{
+    position:static !important;
+    width:100%;
+  }
+
+  .performance-guide-card,
+  .performance-help-card{
+    position:static !important;
+  }
+
+  .performance-workspace__side{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:12px;
+  }
+
+  .performance-guide-list{
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:8px;
+  }
+
+  .performance-guide-list > div{
+    min-width:0;
+  }
+
+  .performance-video-wrap--uploader{
+    min-height:350px;
+    max-height:62vh;
+  }
+
+  .performance-analysis-grid{
+    grid-template-columns:1fr !important;
+  }
+
+  .performance-analysis-card{
+    grid-column:auto !important;
+  }
+
+  .performance-analysis-card .chart-canvas-wrap{
+    min-height:320px;
+  }
+
+  .performance-results-section{
+    overflow:hidden;
+  }
+}
+
+/* =====================================================================
+   <= 767.98px — TABLET VERTICAL
+   ===================================================================== */
+@media(max-width:767.98px){
+  .performance-main{
+    width:min(100% - 22px,720px);
+    padding-left:0;
+    padding-right:0;
+  }
+
+  .performance-page-heading h1,
+  .performance-page-heading .page-heading{
+    font-size:clamp(1.45rem,5vw,2rem);
+  }
+
+  .performance-settings-card .card-body,
+  .performance-guide-card .card-body,
+  .performance-help-card .card-body{
+    padding:15px;
+  }
+
+  .performance-options{
+    display:grid;
+    gap:8px;
+  }
+
+  .performance-workspace__side{
+    grid-template-columns:1fr;
+  }
+
+  .performance-guide-list{
+    grid-template-columns:1fr;
+  }
+
+  .performance-flow-list{
+    padding-left:0;
+  }
+
+  .performance-flow-list li{
+    font-size:.74rem;
+    line-height:1.48;
+  }
+
+  .performance-preview-card .card-body{
+    padding:15px;
+  }
+
+  .performance-section-head{
+    flex-direction:column;
+    align-items:flex-start;
+    gap:9px;
+  }
+
+  .performance-section-head .performance-status-pill{
+    align-self:flex-start;
+  }
+
+  .performance-video-wrap--uploader{
+    min-height:310px;
+    max-height:none;
+  }
+
+  .performance-video-uploader{
+    padding:20px 18px;
+  }
+
+  .performance-processing-panel{
+    padding:12px;
+    gap:11px;
+  }
+
+  .performance-actions--inline{
+    display:grid !important;
+    grid-template-columns:1fr 1fr;
+    width:100%;
+  }
+
+  .performance-actions--inline .btn{
+    width:100%;
+    min-width:0;
+    min-height:44px;
+    white-space:normal;
+    font-size:.76rem;
+  }
+
+  .performance-change-video{
+    grid-column:1/-1;
+  }
+
+  .performance-timeline__head{
+    flex-direction:column;
+    gap:7px;
+  }
+
+  .performance-range-badge{
+    align-self:flex-start;
+  }
+
+  .performance-timeline-track{
+    margin-inline:14px;
+  }
+
+  .performance-timeline-times{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+
+  .performance-analysis-card .udx-mode-switch{
+    display:grid !important;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+
+  .performance-analysis-card .udx-mode-switch__btn{
+    padding-inline:8px;
+  }
+
+  .performance-analysis-card .chart-canvas-wrap{
+    min-height:300px;
+  }
+
+  .performance-results-section .d-flex.flex-wrap{
+    display:grid !important;
+    grid-template-columns:1fr 1fr;
+  }
+
+  .performance-results-section .btn{
+    width:100%;
+  }
+}
+
+/* =====================================================================
+   <= 575.98px — MOBILE GRANDE
+   ===================================================================== */
+@media(max-width:575.98px){
+  .performance-main{
+    width:calc(100% - 16px);
+  }
+
+  .performance-page-heading{
+    padding-inline:4px;
+  }
+
+  .performance-page-heading h1,
+  .performance-page-heading .page-heading{
+    font-size:1.48rem;
+    line-height:1.17;
+  }
+
+  .performance-preview-card .card-body{
+    padding:11px;
+  }
+
+  .performance-section-head h3{
+    font-size:1rem;
+    line-height:1.28;
+  }
+
+  .performance-video-wrap--uploader{
+    min-height:260px;
+    border-radius:10px;
+  }
+
+  .performance-video-uploader{
+    gap:8px;
+    padding:18px 12px;
+  }
+
+  .performance-video-uploader::before{
+    inset:9px;
+    border-radius:11px;
+  }
+
+  .performance-video-uploader__icon{
+    width:52px;
+    height:52px;
+    border-radius:15px;
+    font-size:1.6rem;
+  }
+
+  .performance-video-uploader__copy strong{
+    font-size:.88rem;
+    line-height:1.35;
+  }
+
+  .performance-video-uploader__copy small{
+    font-size:.67rem;
+  }
+
+  .performance-video-uploader__action{
+    min-height:38px;
+    padding:7px 13px;
+    font-size:.69rem;
+  }
+
+  .performance-processing-panel{
+    margin-top:10px;
+    margin-bottom:10px;
+    padding:10px;
+  }
+
+  .performance-actions--inline{
+    grid-template-columns:1fr 1fr;
+  }
+
+  .performance-actions--inline .btn{
+    min-height:42px;
+    font-size:.70rem;
+  }
+
+  .performance-change-video{
+    grid-column:1/-1;
+  }
+
+  .performance-processing-panel .performance-progress{
+    height:16px;
+  }
+
+  .performance-processing-panel .progress-bar{
+    font-size:.61rem;
+  }
+
+  .performance-status-list{
+    font-size:.67rem;
+    line-height:1.4;
+  }
+
+  .performance-timeline--unified{
+    padding:10px 9px;
+  }
+
+  .performance-timeline__head p{
+    font-size:.67rem;
+  }
+
+  .performance-timeline-track{
+    height:36px !important;
+    min-height:36px;
+    margin-inline:15px;
+  }
+
+  .performance-timeline-track .timeline-marker.start-marker,
+  .performance-timeline-track .timeline-marker.end-marker{
+    width:30px !important;
+    height:44px !important;
+  }
+
+  .performance-timeline-track .time-indicator,
+  .performance-timeline .time-indicator{
+    min-width:48px;
+    font-size:.58rem;
+  }
+
+  .performance-timeline-times{
+    gap:5px;
+  }
+
+  .performance-timeline-times span{
+    padding:6px 4px;
+    font-size:.60rem;
+  }
+
+  .performance-timeline-times b{
+    font-size:.66rem;
+  }
+
+  .performance-analysis-card .udx-mode-switch{
+    grid-template-columns:1fr;
+    gap:5px;
+  }
+
+  .performance-analysis-card .udx-mode-switch__btn{
+    width:100%;
+    min-height:39px;
+  }
+
+  .performance-analysis-card .chart-canvas-wrap{
+    min-height:280px;
+  }
+
+  .performance-analysis-card pre{
+    font-size:.72rem;
+  }
+
+  .performance-results-section .d-flex.flex-wrap{
+    grid-template-columns:1fr;
+  }
+}
+
+/* =====================================================================
+   <= 479.98px — MOBILE
+   ===================================================================== */
+@media(max-width:479.98px){
+  .performance-main{
+    width:calc(100% - 12px);
+  }
+
+  .performance-preview-card,
+  .performance-analysis-card,
+  .performance-settings-card,
+  .performance-results-section{
+    border-radius:11px;
+  }
+
+  .performance-preview-card .card-body{
+    padding:9px;
+  }
+
+  .performance-video-wrap--uploader{
+    min-height:235px;
+  }
+
+  .performance-video-uploader{
+    padding:14px 10px;
+  }
+
+  .performance-video-uploader__icon{
+    width:48px;
+    height:48px;
+    font-size:1.45rem;
+  }
+
+  .performance-actions--inline{
+    grid-template-columns:1fr;
+  }
+
+  .performance-change-video{
+    grid-column:auto;
+  }
+
+  .performance-timeline-times{
+    grid-template-columns:1fr 1fr;
+  }
+
+  .performance-analysis-card{
+    padding-inline:0;
+  }
+
+  .performance-analysis-card .chart-canvas-wrap{
+    min-height:260px;
+  }
+
+  .performance-results-section pre{
+    max-height:300px !important;
+    font-size:.68rem;
+  }
+}
+
+/* =====================================================================
+   <= 359.98px — MOBILE PEQUENO
+   ===================================================================== */
+@media(max-width:359.98px){
+  .performance-main{
+    width:calc(100% - 8px);
+  }
+
+  .performance-page-heading h1,
+  .performance-page-heading .page-heading{
+    font-size:1.30rem;
+  }
+
+  .performance-preview-card .card-body{
+    padding:7px;
+  }
+
+  .performance-video-wrap--uploader{
+    min-height:210px;
+  }
+
+  .performance-video-uploader__copy strong{
+    font-size:.82rem;
+  }
+
+  .performance-video-uploader__copy small{
+    font-size:.62rem;
+  }
+
+  .performance-video-uploader__action{
+    min-height:36px;
+    padding:6px 11px;
+  }
+
+  .performance-timeline-track{
+    margin-inline:17px;
+  }
+
+  .performance-timeline-track .timeline-marker.start-marker,
+  .performance-timeline-track .timeline-marker.end-marker{
+    width:32px !important;
+    height:46px !important;
+  }
+
+  .performance-timeline-times span{
+    font-size:.56rem;
+  }
+
+  .performance-timeline-times b{
+    font-size:.62rem;
+  }
+
+  .performance-analysis-card .chart-canvas-wrap{
+    min-height:240px;
+  }
+}
+
+/* =====================================================================
+   LANDSCAPE COM BAIXA ALTURA
+   ===================================================================== */
+@media(orientation:landscape) and (max-height:620px){
+  .performance-video-wrap--uploader{
+    min-height:0;
+    height:min(58vh,430px);
+    max-height:58vh;
+  }
+
+  .performance-video-uploader{
+    padding:12px 18px;
+  }
+
+  .performance-video-uploader__icon{
+    width:46px;
+    height:46px;
+    font-size:1.4rem;
+  }
+
+  .performance-processing-panel{
+    margin-top:8px;
+    margin-bottom:8px;
+    padding-top:8px;
+    padding-bottom:8px;
+  }
+
+  .performance-analysis-card .chart-canvas-wrap{
+    min-height:250px;
+  }
+}
+
+/* =====================================================================
+   TOUCH
+   ===================================================================== */
+@media(pointer:coarse){
+  .performance-actions--inline .btn,
+  .performance-analysis-card .udx-mode-switch__btn,
+  .performance-video-uploader__action{
+    min-height:44px;
+  }
+
+  .performance-timeline-track .timeline-marker.start-marker,
+  .performance-timeline-track .timeline-marker.end-marker{
+    min-width:32px;
+    min-height:46px;
+  }
+
+  .form-check-input{
+    cursor:pointer;
+  }
+}
+
+/* =====================================================================
+   REDUÇÃO DE MOVIMENTO
+   ===================================================================== */
+@media(prefers-reduced-motion:reduce){
+  .performance-video-uploader,
+  .performance-video-uploader *,
+  .performance-processing-panel .btn,
+  .performance-analysis-card .udx-mode-switch__btn{
+    transition:none !important;
+    animation:none !important;
+    scroll-behavior:auto !important;
+  }
+}
+
+/* =====================================================================
+   SAFE AREA / NOTCH
+   ===================================================================== */
+@supports(padding:max(0px)){
+  @media(max-width:767.98px){
+    .performance-main{
+      padding-left:max(0px,env(safe-area-inset-left));
+      padding-right:max(0px,env(safe-area-inset-right));
+    }
+  }
+}
