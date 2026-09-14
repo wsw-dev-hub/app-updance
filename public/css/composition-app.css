@@ -40,6 +40,8 @@
     align-items: center;
     gap: 6px;
     transition: background-color 280ms ease, border-color 280ms ease, color 280ms ease;}
+
+.members-topbar .btn-sair{ margin-bottom:0px; }
 .members-topbar .btn-voltar .mdi {
     font-size: 16px;
 }
@@ -179,5 +181,5 @@
   .composition-profile-chart{height:280px}.composition-timeline-chart{height:250px}
 }
 @media(max-width:359.98px){.composition-main{padding-left:7px;padding-right:7px}.composition-analysis-card{padding:12px 8px}}
-@media(pointer:coarse){.composition-page button,.composition-page .btn,.composition-page a.btn-voltar{min-height:44px; margin-bottom:12px;}}
+@media(pointer:coarse){.composition-page button,.composition-page .btn,.composition-page a.btn-voltar{min-height:44px;}}
 @media(prefers-reduced-motion:reduce){.composition-page *,.composition-page *::before,.composition-page *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
