@@ -15,7 +15,7 @@
 }
 
 .rhythm-page .members-topbar{
-  position:sticky;
+  /*position:sticky;
   top:0;
   z-index:400;
   display:flex;
@@ -24,7 +24,19 @@
   padding:10px clamp(14px,4vw,5.5%);
   background:rgba(2,2,26,.96);
   border-bottom:1px solid var(--udx-border);
-  box-shadow:0 2px 24px rgba(0,0,0,.50);
+  box-shadow:0 2px 24px rgba(0,0,0,.50);*/
+  position: sticky;
+  top: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  padding: 12px 22px;
+  background: rgba(2, 2, 26, .96);
+  backdrop-filter: blur(14px);-webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255, 255, 255, .10);
+  box-shadow: 0 2px 24px rgba(0, 0, 0, .5);
+  flex-wrap: wrap;
 }
 
 .rhythm-brand{

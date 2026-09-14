@@ -26,8 +26,23 @@
 .members-topbar .marca{font-family:'Playfair Display',serif;font-style:italic;font-size:1.25rem;background:linear-gradient(to top,#fb8460,#f13aa1);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .members-topbar .type-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:50px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;max-width: 60vw;background:var(--cp-grad);color:#fff;font-size:10.5px}
 .members-topbar .spacer{flex:1}
-.members-topbar .btn-voltar,.members-topbar .btn-sair{display:inline-flex;align-items:center;gap:6px;background:transparent;color:var(--cp-text);border:1px solid rgba(223,224,242,.28);padding:8px 14px;border-radius:8px;text-decoration:none}
-.members-topbar .btn-sair{ margin-bottom: 0;}
+.members-topbar .btn-voltar,.members-topbar .btn-sair{/*display:inline-flex;align-items:center;gap:6px;background:transparent;color:var(--cp-text);border:1px solid rgba(223,224,242,.28);padding:8px 14px;border-radius:8px;text-decoration:none*/ background: transparent;
+    color: var(--udx-text, #DFE0F2);
+    border: 1.5px solid rgba(223, 224, 242, 0.40);
+    padding: 8px 16px;
+    border-radius: var(--udx-radius-sm, 8px);
+    font-family: var(--udx-font);
+    font-size: .88rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background-color 280ms ease, border-color 280ms ease, color 280ms ease;}
+.members-topbar .btn-voltar .mdi {
+    font-size: 16px;
+}
 
 .composition-main{max-width:1280px;padding-top:54px;padding-bottom:84px}
 .composition-page-heading{max-width:780px;margin:0 auto 34px}
@@ -164,5 +179,5 @@
   .composition-profile-chart{height:280px}.composition-timeline-chart{height:250px}
 }
 @media(max-width:359.98px){.composition-main{padding-left:7px;padding-right:7px}.composition-analysis-card{padding:12px 8px}}
-@media(pointer:coarse){.composition-page button,.composition-page .btn,.composition-page a.btn-voltar{min-height:44px}}
+@media(pointer:coarse){.composition-page button,.composition-page .btn,.composition-page a.btn-voltar{min-height:44px; margin-bottom:12px;}}
 @media(prefers-reduced-motion:reduce){.composition-page *,.composition-page *::before,.composition-page *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
