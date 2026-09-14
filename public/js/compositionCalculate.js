@@ -17,7 +17,6 @@ import {
   destroyCompositionCharts
 } from './compositionCharts.js';
 
-
 const $ = id => document.getElementById(id);
 
 const videoInput = $('videoInput');
@@ -64,6 +63,8 @@ let objectUrl = null;
 let fps = 30;
 let frameDuration = 1 / 30;
 let detectedConfig = {};
+let preprocessReady = false;
+let fpsDetectionSummary = null;
 
 function setStatus(text) {
   if (statusEl) statusEl.textContent = text;
@@ -336,107 +337,283 @@ function renderKeyframesTimeline() {
 video?.addEventListener('timeupdate', () => updatePlayhead(video.currentTime));
 video?.addEventListener('seeked', () => updatePlayhead(video.currentTime));
 
-// Detecta timebase antes do processamento. Usa requestVideoFrameCallback quando
-// disponível; fallback conservador = 30 FPS.
-async function detectTimebase() {
-  if (!video || typeof video.requestVideoFrameCallback !== 'function') {
+// ================= PRÉ-PROCESSAMENTO TEMPORAL =================
+// Mesma lógica usada pelo Performer Analyzer para identificar FPS/timebase.
+// A única adaptação é que este controller pertence à Composição Coreográfica.
+async function preprocessVideoTimebase(videoEl) {
+  setStatus('Pré-processando base temporal…');
+  preprocessReady = false;
+  fpsDetectionSummary = null;
+
+  let lastMediaTime;
+  let lastFrameNum;
+  const durations = [];
+  let frameNotSeeked = true;
+
+  const MIN_FPS = 12;
+  const MAX_FPS = 240;
+  const MAX_SAMPLES = 120;
+  const MIN_REQUIRED_SAMPLES = 40;
+
+  const CANONICAL_FPS = [
+    23.976, 24, 25, 29.97, 30,
+    47.952, 48, 50, 59.94, 60,
+    119.88, 120
+  ];
+
+  const snapToCanonical = measured => {
+    for (const c of CANONICAL_FPS) {
+      if (Math.abs(measured - c) / c <= 0.005) return c;
+    }
+    return measured;
+  };
+
+  // requestVideoFrameCallback precisa de frames efetivamente apresentados.
+  // Preservamos o algoritmo do Performer e controlamos playback/mute apenas
+  // durante esta etapa para garantir amostragem também na página de Composição.
+  const oldMuted = videoEl.muted;
+  const oldRate = videoEl.playbackRate;
+  const oldTime = videoEl.currentTime;
+  const wasPaused = videoEl.paused;
+
+  videoEl.muted = true;
+  videoEl.playbackRate = 1;
+
+  const buildConfig = isVFR => {
+    const mode = 'analysis'; // Composição é um processamento analítico/offline.
+    return {
+      fps,
+      frameDuration,
+      isVFR,
+      motionThreshold: 0.0008 * (30 / fps),
+      speedThreshold: 0.0005,
+      stationaryThreshold: 0.0005,
+      verySlowThreshold: 0.05,
+      measNoise: mode === 'analysis' ? 0.008 : 0.012,
+      procNoise: (() => {
+        if (fps <= 24) return 0.003;
+        if (fps >= 60) return 0.002;
+        return 0.003 + (fps - 24) * (0.002 - 0.003) / (60 - 24);
+      })(),
+      zNoiseFactor: (() => {
+        const baseAt24 = 6;
+        const baseAt60 = 7.5;
+        let base;
+        if (fps <= 24) base = baseAt24;
+        else if (fps >= 60) base = baseAt60;
+        else base = baseAt24 + (fps - 24) * (baseAt60 - baseAt24) / (60 - 24);
+        return mode === 'analysis' ? base : base + 1.5;
+      })(),
+      pauseTimeLimit: 2.0,
+      pauseMicroLimit: (() => {
+        if (fps <= 24) return 0.25;
+        if (fps >= 60) return 0.40;
+        if (fps <= 30) return 0.25 + (fps - 24) * (0.35 - 0.25) / (30 - 24);
+        return 0.35 + (fps - 30) * (0.40 - 0.35) / (60 - 30);
+      })(),
+      pauseDramaticLimit: (() => {
+        if (fps <= 24) return 0.25;
+        if (fps >= 60) return 0.40;
+        if (fps <= 30) return 0.25 + (fps - 24) * (0.35 - 0.25) / (30 - 24);
+        return 0.35 + (fps - 30) * (0.40 - 0.35) / (60 - 30);
+      })()
+    };
+  };
+
+  const fallback = reason => {
     fps = 30;
     frameDuration = 1 / fps;
-    return { fps, frameDuration, isVFR: false };
+    const config = buildConfig(false);
+    detectedConfig = config;
+    preprocessReady = true;
+    fpsDetectionSummary = {
+      fps,
+      frameDuration,
+      isVFR: false,
+      relStd: null,
+      samples: durations.length,
+      source: 'fallback',
+      reason
+    };
+    renderFpsStatus();
+    return { fps, frameDuration, config };
+  };
+
+  if (!videoEl || typeof videoEl.requestVideoFrameCallback !== 'function') {
+    return fallback('requestVideoFrameCallback indisponível');
   }
 
-  const oldMuted = video.muted;
-  const oldTime = video.currentTime;
-  const oldRate = video.playbackRate;
-  video.muted = true;
-  video.playbackRate = 1;
+  const result = await new Promise(async resolve => {
+    let finished = false;
+    let timeoutId = null;
 
-  const samples = [];
-  let lastMediaTime = null;
-  let resolveDone;
+    const finish = payload => {
+      if (finished) return;
+      finished = true;
+      if (timeoutId) clearTimeout(timeoutId);
+      resolve(payload);
+    };
 
-  const done = new Promise(resolve => { resolveDone = resolve; });
+    function ticker(_, meta) {
+      if (lastMediaTime !== undefined && lastFrameNum !== undefined) {
+        const dt = meta.mediaTime - lastMediaTime;
+        const df = meta.presentedFrames - lastFrameNum;
 
-  const onFrame = (_, meta) => {
-    const mt = Number(meta?.mediaTime);
-    if (Number.isFinite(mt)) {
-      if (lastMediaTime !== null) {
-        const dt = mt - lastMediaTime;
-        if (dt > .005 && dt < .2) samples.push(dt);
+        if (df > 0) {
+          const dur = dt / df;
+          const estFPS = 1 / dur;
+
+          if (
+            frameNotSeeked &&
+            videoEl.playbackRate === 1 &&
+            estFPS >= MIN_FPS &&
+            estFPS <= MAX_FPS &&
+            durations.length < MAX_SAMPLES
+          ) {
+            durations.push(dur);
+          }
+        }
       }
-      lastMediaTime = mt;
+
+      lastMediaTime = meta.mediaTime;
+      lastFrameNum = meta.presentedFrames;
+      frameNotSeeked = true;
+
+      if (durations.length >= MIN_REQUIRED_SAMPLES) {
+        frameDuration = durations.reduce((a, b) => a + b, 0) / durations.length;
+        fps = snapToCanonical(1 / frameDuration);
+        frameDuration = 1 / fps;
+
+        const variance = durations.reduce(
+          (acc, d) => acc + (d - frameDuration) ** 2,
+          0
+        ) / durations.length;
+        const relStd = Math.sqrt(variance) / frameDuration;
+
+        let isVFR = false;
+        let regime = 'CFR estável';
+
+        if (relStd > 0.25) {
+          isVFR = true;
+          regime = 'VFR';
+          console.warn(
+            `VFR detectado (desvio relativo ${(relStd * 100).toFixed(1)}%). ` +
+            `Mantendo FPS médio ${fps.toFixed(3)} como referência nominal.`
+          );
+        } else if (relStd > 0.05) {
+          regime = 'CFR com jitter';
+          const canonical = snapToCanonical(fps);
+          if (canonical !== fps) {
+            fps = canonical;
+            frameDuration = 1 / fps;
+          }
+        }
+
+        const config = buildConfig(isVFR);
+        detectedConfig = config;
+        preprocessReady = true;
+        fpsDetectionSummary = {
+          fps,
+          frameDuration,
+          isVFR,
+          relStd,
+          samples: durations.length,
+          source: 'requestVideoFrameCallback',
+          regime
+        };
+
+        renderFpsStatus();
+        finish({ fps, frameDuration, config });
+        return;
+      }
+
+      videoEl.requestVideoFrameCallback(ticker);
     }
-    if (samples.length >= 28 || video.currentTime >= Math.min(video.duration, oldTime + 1.5)) {
-      resolveDone();
-      return;
+
+    const onSeeked = () => { frameNotSeeked = false; };
+    videoEl.addEventListener('seeked', onSeeked);
+
+    // Timeout defensivo: o Performer espera 40 amostras; aqui mantemos esse
+    // critério e evitamos travar a UI em navegadores/codecs problemáticos.
+    timeoutId = setTimeout(() => {
+      videoEl.removeEventListener('seeked', onSeeked);
+
+      if (durations.length >= 5) {
+        frameDuration = durations.reduce((a, b) => a + b, 0) / durations.length;
+        fps = snapToCanonical(1 / frameDuration);
+        frameDuration = 1 / fps;
+
+        const variance = durations.reduce(
+          (acc, d) => acc + (d - frameDuration) ** 2,
+          0
+        ) / durations.length;
+        const relStd = Math.sqrt(variance) / frameDuration;
+        const isVFR = relStd > 0.25;
+        const config = buildConfig(isVFR);
+
+        detectedConfig = config;
+        preprocessReady = true;
+        fpsDetectionSummary = {
+          fps,
+          frameDuration,
+          isVFR,
+          relStd,
+          samples: durations.length,
+          source: 'amostragem parcial',
+          regime: isVFR ? 'VFR' : relStd > 0.05 ? 'CFR com jitter' : 'CFR estável'
+        };
+
+        renderFpsStatus();
+        finish({ fps, frameDuration, config });
+      } else {
+        finish(fallback('amostras insuficientes'));
+      }
+    }, 4500);
+
+    try {
+      videoEl.currentTime = 0;
+      await videoEl.play();
+      videoEl.requestVideoFrameCallback(ticker);
+    } catch (err) {
+      console.warn('[fps] playback de pré-processamento bloqueado:', err);
+      finish(fallback('playback de pré-processamento bloqueado'));
     }
-    video.requestVideoFrameCallback(onFrame);
-  };
+  });
 
-  video.currentTime = Math.min(Math.max(0, oldTime), Math.max(0, video.duration - .25));
-  try {
-    await video.play();
-    video.requestVideoFrameCallback(onFrame);
-    await Promise.race([
-      done,
-      new Promise(resolve => setTimeout(resolve, 1800))
-    ]);
-  } catch (_) {
-    // autoplay/codec: cai no fallback abaixo
-  }
-  video.pause();
+  videoEl.pause();
+  try { videoEl.currentTime = oldTime; } catch (_) {}
+  videoEl.muted = oldMuted;
+  videoEl.playbackRate = oldRate;
 
-  if (samples.length >= 5) {
-    const sorted = samples.slice().sort((a, b) => a - b);
-    const med = sorted[Math.floor(sorted.length / 2)];
-    fps = Math.max(12, Math.min(120, 1 / med));
-    frameDuration = 1 / fps;
-
-    const avg = samples.reduce((a,b)=>a+b,0) / samples.length;
-    const variance = samples.reduce((s,v)=>s+(v-avg)**2,0) / samples.length;
-    const cv = Math.sqrt(variance) / Math.max(avg, 1e-6);
-    detectedConfig.isVFR = cv > .08;
-  } else {
-    fps = 30;
-    frameDuration = 1 / fps;
-    detectedConfig.isVFR = false;
+  if (!wasPaused) {
+    // Não retomamos automaticamente: carregar o vídeo não deve iniciar playback
+    // após o pré-processamento.
   }
 
-  video.currentTime = oldTime;
-  video.muted = oldMuted;
-  video.playbackRate = oldRate;
-
-  detectedConfig = {
-    ...detectedConfig,
-    fps,
-    frameDuration,
-    motionThreshold: 0.0008 * (30 / fps),
-    speedThreshold: 0.0005,
-    stationaryThreshold: 0.0005,
-    verySlowThreshold: 0.05,
-    measNoise: 0.008,
-    procNoise: (() => {
-      if (fps <= 24) return 0.003;
-      if (fps >= 60) return 0.002;
-      return 0.003 + (fps - 24) * (0.002 - 0.003) / (60 - 24);
-    })(),
-    zNoiseFactor: (() => {
-      const a = 6, b = 7.5;
-      if (fps <= 24) return a;
-      if (fps >= 60) return b;
-      return a + (fps - 24) * (b - a) / (60 - 24);
-    })(),
-    pauseTimeLimit: 2.0,
-    pauseMicroLimit: fps <= 24 ? .25 : fps >= 60 ? .40 :
-      fps <= 30 ? .25 + (fps - 24) * (.35 - .25) / 6 :
-                  .35 + (fps - 30) * (.40 - .35) / 30,
-    pauseDramaticLimit: fps <= 24 ? .25 : fps >= 60 ? .40 :
-      fps <= 30 ? .25 + (fps - 24) * (.35 - .25) / 6 :
-                  .35 + (fps - 30) * (.40 - .35) / 30
-  };
-
-  return { fps, frameDuration, isVFR: detectedConfig.isVFR };
+  setupTimelineMarkers({ reset: false });
+  return result;
 }
+
+function renderFpsStatus() {
+  const badge = document.getElementById('fpsDetectedBadge');
+  const label = document.getElementById('fpsDetectedValue');
+  if (!fpsDetectionSummary) {
+    if (badge) badge.hidden = true;
+    return;
+  }
+
+  const s = fpsDetectionSummary;
+  const suffix = s.isVFR ? ' · VFR' : s.regime ? ` · ${s.regime}` : '';
+  if (label) label.textContent = `${s.fps.toFixed(3)} FPS${suffix}`;
+  if (badge) badge.hidden = false;
+
+  setStatus(
+    `Timebase detectada: ${s.fps.toFixed(3)} FPS ` +
+    `(${s.frameDuration.toFixed(6)}s/frame)` +
+    (s.relStd !== null ? ` · variação ${(s.relStd * 100).toFixed(1)}%` : '')
+  );
+}
+
 
 async function seekTo(t) {
   return new Promise(resolve => {
@@ -466,8 +643,10 @@ async function processVideo() {
   setProgress(0);
 
   try {
-    setStatus('Detectando a taxa temporal do vídeo…');
-    await detectTimebase();
+    if (!preprocessReady) {
+      setStatus('Aguardando identificação da base temporal do vídeo…');
+      return;
+    }
 
     setStatus(`Preparando análise em ${fps.toFixed(3)} FPS…`);
     await initializeLandmarker();
@@ -881,6 +1060,12 @@ function resetAll() {
   processedFrames = [];
   lastRawAnalysis = null;
   lastCompositionPayload = null;
+  preprocessReady = false;
+  detectedConfig = {};
+  fpsDetectionSummary = null;
+  fps = 30;
+  frameDuration = 1 / 30;
+  renderFpsStatus();
   selectedStartTime = 0;
   selectedEndTime = null;
   if (timelineKeyframes) timelineKeyframes.innerHTML = '';
@@ -912,14 +1097,34 @@ videoInput?.addEventListener('change', () => {
   fileName.textContent = f.name;
   setStatus('Carregando vídeo…');
 
-  video.onloadedmetadata = () => {
+  video.onloadedmetadata = async () => {
     syncCanvasToVideo();
     selectedStartTime = 0;
     selectedEndTime = video.duration;
     setupTimelineMarkers({ reset: true });
     updatePlayhead(0);
-    processBtn.disabled = false;
-    setStatus(`Vídeo pronto · ${video.duration.toFixed(1)}s. Ajuste o trecho ou analise o vídeo completo.`);
+
+    processBtn.disabled = true;
+    preprocessReady = false;
+    setStatus('Vídeo carregado. Identificando FPS e base temporal…');
+
+    try {
+      const result = await preprocessVideoTimebase(video);
+      detectedConfig = result?.config ?? detectedConfig;
+      processBtn.disabled = !preprocessReady;
+
+      if (preprocessReady) {
+        setStatus(
+          `Vídeo pronto · ${video.duration.toFixed(1)}s · ` +
+          `${fps.toFixed(3)} FPS. Ajuste o trecho ou analise o vídeo completo.`
+        );
+      }
+    } catch (err) {
+      console.error('[fps] falha no pré-processamento temporal:', err);
+      preprocessReady = false;
+      processBtn.disabled = true;
+      setStatus('Não foi possível identificar a base temporal do vídeo.');
+    }
   };
 });
 

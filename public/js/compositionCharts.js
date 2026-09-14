@@ -19,7 +19,6 @@ import {
   hideUdxTooltip
 } from './explosionChart.js';
 
-
 let profileChart = null;
 let timelineChart = null;
 let resizeTimer = null;
