@@ -1,0 +1,1 @@
+(()=>{'use strict';try{const saved=localStorage.getItem('theme');const theme=['dark','light'].includes(saved)?saved:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-bs-theme',theme);}catch{}})();
