@@ -1,0 +1,26 @@
+--- a/index.js
++++ b/index.js
+@@ -273,6 +273,23 @@
+         }
+       }
+ 
++      // Conexões de movimento: sessão canônica + permissão explícita por recurso.
++      // Abrange HTML, scripts e CSS locais; ausência de regra nunca libera acesso.
++      if (pathname === '/src/movement-lab' || pathname.startsWith('/src/movement-lab/')) {
++        const member = await getMember(request, env);
++        if (!member) return Response.redirect(
++          BLOG_ORIGIN + '/api/session/bridge?next=' + encodeURIComponent(url.toString()), 302);
++        const types = Array.isArray(member.types) && member.types.length
++          ? member.types : [member.type || 'Free'];
++        if (!await podeAcessar(env, types, 'conexoes-movimento')) {
++          return Response.redirect(BLOG_ORIGIN + '/membros/?erro=sem_acesso', 302);
++        }
++        if (pathname === '/src/movement-lab') {
++          return Response.redirect(url.origin + '/src/movement-lab/' + url.search, 302);
++        }
++        return env.ASSETS.fetch(request);
++      }
++
+       // ---- páginas protegidas: APPS ----
+       // Cobertura server-side espelhando /membros do blog: raiz sem barra,
+       // raiz com barra, index.html e qualquer sub-caminho, mais o legado
