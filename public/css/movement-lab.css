@@ -18,25 +18,30 @@
    1) TOKENS DO APP
 ================================================================ */
 .mlab {
-    /* Eixos — cores da paleta oficial legíveis sobre o palco escuro */
-    --mlab-principal:      var(--udx-primary-hot, #FA33A1);   /* rosa/choque   */
-    --mlab-secondary:      var(--udx-cyan, #66FFFF);          /* azul/ciano    */
-    --mlab-external:       var(--udx-orange-light, #FF8442);  /* laranja/claro */
+    /* Eixos — três cores do bloco "Paleta" de blog.css (:root).
+       O roxo é o mesmo --a-purple / --seg-accent-2 do segmento Apps. */
+    --mlab-principal:      var(--udx-primary-hot, #FA33A1);      /* rosa/choque */
+    --mlab-secondary:      var(--udx-spark-blue, #6f42c1);       /* roxo        */
+    --mlab-external:       var(--udx-primary-orange, #F27405);   /* laranja     */
 
+    /* Tinta usada SOBRE a cor do eixo (nó sorteado, chips) */
+    --mlab-principal-on:   var(--udx-bg, #02021a);
+    --mlab-secondary-on:   #ffffff;
+    --mlab-external-on:    var(--udx-bg, #02021a);
+
+    /* Véu e contorno translúcidos de cada eixo */
     --mlab-principal-soft: rgba(250, 51, 161, 0.14);
-    --mlab-secondary-soft: rgba(102, 255, 255, 0.12);
-    --mlab-external-soft:  rgba(255, 132, 66, 0.14);
-    --mlab-principal-line: rgba(250, 51, 161, 0.38);
-    --mlab-secondary-line: rgba(102, 255, 255, 0.34);
-    --mlab-external-line:  rgba(255, 132, 66, 0.38);
+    --mlab-secondary-soft: rgba(111, 66, 193, 0.24);
+    --mlab-external-soft:  rgba(242, 116, 5, 0.14);
+    --mlab-principal-line: rgba(250, 51, 161, 0.45);
+    --mlab-secondary-line: rgba(111, 66, 193, 0.75);
+    --mlab-external-line:  rgba(242, 116, 5, 0.45);
 
-    /* Tinta usada SOBRE uma cor de eixo (nó ativo, chips) */
-    --mlab-on-axis:        #02021a;
-
-    /* Palco do diagrama — escuro nos dois temas (mesma decisão do #output) */
-    --mlab-stage:          #0c0b22;
-    --mlab-stage-ink:      #DFE0F2;
-    --mlab-stage-muted:    #b0b3cc;
+    /* Palco do diagrama — fundo base do ecossistema, nos dois temas
+       (mesma decisão do #output do analisador) */
+    --mlab-stage:          var(--udx-bg, #02021a);
+    --mlab-stage-ink:      var(--udx-text, #DFE0F2);
+    --mlab-stage-muted:    var(--udx-text-muted, #b0b3cc);
     --mlab-stage-line:     rgba(223, 224, 242, 0.14);
     --mlab-core:           rgba(223, 224, 242, 0.07);
 
@@ -49,18 +54,17 @@
 }
 
 [data-bs-theme="light"] .mlab {
-    --mlab-stage:  #270140;
     --mlab-ink:    #270140;
     --mlab-muted:  #5e4a55;
     --mlab-line:   rgba(64, 1, 36, 0.14);
     --mlab-well:   rgba(87, 8, 166, 0.06);
-    --mlab-accent: #BF0449;
+    --mlab-accent: var(--udx-primary, #BF0449);
 }
 
 /* Cada elemento "de eixo" recebe uma destas classes e lê só --c* */
-.mlab .mlab-axis--principal { --c: var(--mlab-principal); --c-soft: var(--mlab-principal-soft); --c-line: var(--mlab-principal-line); }
-.mlab .mlab-axis--secondary { --c: var(--mlab-secondary); --c-soft: var(--mlab-secondary-soft); --c-line: var(--mlab-secondary-line); }
-.mlab .mlab-axis--external  { --c: var(--mlab-external);  --c-soft: var(--mlab-external-soft);  --c-line: var(--mlab-external-line); }
+.mlab .mlab-axis--principal { --c: var(--mlab-principal); --c-on: var(--mlab-principal-on); --c-soft: var(--mlab-principal-soft); --c-line: var(--mlab-principal-line); }
+.mlab .mlab-axis--secondary { --c: var(--mlab-secondary); --c-on: var(--mlab-secondary-on); --c-soft: var(--mlab-secondary-soft); --c-line: var(--mlab-secondary-line); }
+.mlab .mlab-axis--external  { --c: var(--mlab-external);  --c-on: var(--mlab-external-on);  --c-soft: var(--mlab-external-soft);  --c-line: var(--mlab-external-line); }
 
 
 /* ================================================================
@@ -152,7 +156,7 @@
     border: 1px solid var(--c-line);
     border-radius: 999px;
     background: var(--c-soft);
-    color: var(--c);
+    color: var(--mlab-stage-ink);
     font-size: 12px;
     font-weight: 600;
     transition: box-shadow 280ms ease;
@@ -164,7 +168,7 @@
     font-size: 15px;
     font-variant-numeric: tabular-nums;
 }
-.mlab-stage.is-spinning .mlab-spin-timer { box-shadow: 0 0 14px var(--c-soft); }
+.mlab-stage.is-spinning .mlab-spin-timer { box-shadow: 0 0 14px var(--c-line); }
 
 .mlab-spin-status {
     min-height: 32px;
@@ -191,7 +195,7 @@
     font-family: var(--udx-font, 'Poppins', sans-serif);
 }
 
-.mlab-ring       { fill: none; stroke: var(--c); stroke-width: 2.4; opacity: 0.30; }
+.mlab-ring       { fill: none; stroke: var(--c); stroke-width: 2.4; opacity: 0.50; }
 .mlab-ring-arrow { fill: none; stroke: var(--c); stroke-width: 2; }
 .mlab-arrowhead  { fill: var(--c); }
 .mlab-stop       { stop-color: var(--c); }
@@ -200,10 +204,14 @@
 .mlab-core__title   { fill: var(--mlab-stage-ink);   font-size: 21px; font-weight: 700; letter-spacing: 0.04em; }
 .mlab-core__caption { fill: var(--mlab-stage-muted); font-size: 12px; font-weight: 500; }
 
+/* Em repouso o nó é um disco "fantasma": fundo do palco + véu da cor do eixo,
+   contorno na cor do eixo, ícone e rótulo na tinta do palco (o roxo da paleta
+   não tem contraste de texto sobre fundo escuro). Sorteado, vira disco sólido. */
 .mlab-node            { transition: opacity 250ms ease; }
 .mlab-node__disc      { fill: var(--mlab-stage); stroke: var(--c); stroke-width: 2; }
-.mlab-node__icon      { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.mlab-node__label     { fill: var(--c); font-size: 14px; font-weight: 600; }
+.mlab-node__tint      { fill: var(--c); opacity: 0.20; pointer-events: none; }
+.mlab-node__icon      { fill: var(--mlab-stage-ink); }
+.mlab-node__label     { fill: var(--mlab-stage-ink); font-size: 14px; font-weight: 600; }
 .mlab-node__label--md { font-size: 12.5px; }
 .mlab-node__label--sm { font-size: 11px; }
 .mlab-node__halo {
@@ -216,8 +224,9 @@
 }
 
 .mlab-node.is-active .mlab-node__disc  { fill: var(--c); stroke-width: 4; }
-.mlab-node.is-active .mlab-node__icon  { stroke: var(--mlab-on-axis); }
-.mlab-node.is-active .mlab-node__label { fill: var(--mlab-on-axis); }
+.mlab-node.is-active .mlab-node__tint  { opacity: 0; }
+.mlab-node.is-active .mlab-node__icon  { fill: var(--c-on); }
+.mlab-node.is-active .mlab-node__label { fill: var(--c-on); }
 .mlab-stage.has-result .mlab-node:not(.is-active) { opacity: 0.42; }
 
 .mlab-link {
@@ -241,7 +250,7 @@
 
 .mlab-stage.is-spinning .mlab-trails,
 .mlab-stage.is-spinning .mlab-orbit-effects { opacity: 1; }
-.mlab-stage.is-spinning .mlab-ring          { opacity: 0.65; }
+.mlab-stage.is-spinning .mlab-ring          { opacity: 0.85; }
 .mlab-stage.is-spinning .mlab-node          { opacity: 1; }
 .mlab-stage.is-spinning .mlab-link          { opacity: 0; }
 .mlab-stage.is-spinning .mlab-node__disc    { filter: drop-shadow(0 0 5px var(--c-line)); }
@@ -339,12 +348,21 @@
     gap: 7px;
 }
 .mlab-chip {
-    padding: 5px 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 12px 5px 9px;
     border-radius: 999px;
     background: var(--c);
-    color: var(--mlab-on-axis);
+    color: var(--c-on);
     font-size: 12px;
     font-weight: 700;
+}
+.mlab-chip__icon {
+    flex: none;
+    width: 15px;
+    height: 15px;
+    fill: currentColor;
 }
 .mlab .mlab-activity {
     margin: 16px 0 12px;
@@ -507,10 +525,9 @@
     /* o 2º seletor iguala a especificidade do bloco de tema claro */
     .mlab,
     [data-bs-theme="light"] .mlab {
-        --mlab-principal:   #BF0449;
-        --mlab-secondary:   #5708A6;
-        --mlab-external:    #F27405;
-        --mlab-on-axis:     #270140;
+        --mlab-principal:   #BF0449;   /* rosa/opaco  */
+        --mlab-secondary:   #5708A6;   /* roxo/médio  */
+        --mlab-external:    #F27405;   /* laranja     */
         --mlab-stage:       #ffffff;
         --mlab-stage-ink:   #270140;
         --mlab-stage-muted: #5e4a55;
@@ -544,10 +561,12 @@
     .mlab .text-muted { color: #5e4a55 !important; }
 
     /* Sem preenchimento: o nó sorteado é marcado pelo traço mais forte */
+    .mlab-node__tint { display: none; }
     .mlab-node__label,
     .mlab-node.is-active .mlab-node__label { fill: #270140; }
+    .mlab-node__icon,
+    .mlab-node.is-active .mlab-node__icon  { fill: #270140; }
     .mlab-node.is-active .mlab-node__disc  { fill: #ffffff; stroke-width: 5; }
-    .mlab-node.is-active .mlab-node__icon  { stroke: var(--c); }
     .mlab-stage.has-result .mlab-node:not(.is-active) { opacity: 0.5; }
 
     .mlab-chip {
