@@ -1,0 +1,562 @@
+@charset "utf-8";
+
+/* ================================================================
+   MOVEMENT LAB — "Conexões de movimento" (sorteador de treinos)
+   ----------------------------------------------------------------
+   Folha própria do app, carregada ANTES de mediaQuery.css: a base
+   aqui é mobile-first (coluna única) e os ajustes por largura ficam
+   na grade oficial de breakpoints, em mediaQuery.css.
+
+   Tudo é escopado em .mlab / .page-movement-lab — nenhuma regra
+   desta folha alcança outras páginas do ecossistema.
+
+   Tokens consumidos de blog.css: --udx-*, --seg-* (via .page-apps).
+================================================================ */
+
+
+/* ================================================================
+   1) TOKENS DO APP
+================================================================ */
+.mlab {
+    /* Eixos — cores da paleta oficial legíveis sobre o palco escuro */
+    --mlab-principal:      var(--udx-primary-hot, #FA33A1);   /* rosa/choque   */
+    --mlab-secondary:      var(--udx-cyan, #66FFFF);          /* azul/ciano    */
+    --mlab-external:       var(--udx-orange-light, #FF8442);  /* laranja/claro */
+
+    --mlab-principal-soft: rgba(250, 51, 161, 0.14);
+    --mlab-secondary-soft: rgba(102, 255, 255, 0.12);
+    --mlab-external-soft:  rgba(255, 132, 66, 0.14);
+    --mlab-principal-line: rgba(250, 51, 161, 0.38);
+    --mlab-secondary-line: rgba(102, 255, 255, 0.34);
+    --mlab-external-line:  rgba(255, 132, 66, 0.38);
+
+    /* Tinta usada SOBRE uma cor de eixo (nó ativo, chips) */
+    --mlab-on-axis:        #02021a;
+
+    /* Palco do diagrama — escuro nos dois temas (mesma decisão do #output) */
+    --mlab-stage:          #0c0b22;
+    --mlab-stage-ink:      #DFE0F2;
+    --mlab-stage-muted:    #b0b3cc;
+    --mlab-stage-line:     rgba(223, 224, 242, 0.14);
+    --mlab-core:           rgba(223, 224, 242, 0.07);
+
+    /* Superfícies e textos do painel — acompanham o tema */
+    --mlab-ink:            var(--udx-text, #DFE0F2);
+    --mlab-muted:          var(--udx-text-muted, #b0b3cc);
+    --mlab-line:           var(--udx-border, rgba(223, 224, 242, 0.12));
+    --mlab-well:           rgba(2, 2, 26, 0.55);
+    --mlab-accent:         var(--udx-primary-hot, #FA33A1);
+}
+
+[data-bs-theme="light"] .mlab {
+    --mlab-stage:  #270140;
+    --mlab-ink:    #270140;
+    --mlab-muted:  #5e4a55;
+    --mlab-line:   rgba(64, 1, 36, 0.14);
+    --mlab-well:   rgba(87, 8, 166, 0.06);
+    --mlab-accent: #BF0449;
+}
+
+/* Cada elemento "de eixo" recebe uma destas classes e lê só --c* */
+.mlab .mlab-axis--principal { --c: var(--mlab-principal); --c-soft: var(--mlab-principal-soft); --c-line: var(--mlab-principal-line); }
+.mlab .mlab-axis--secondary { --c: var(--mlab-secondary); --c-soft: var(--mlab-secondary-soft); --c-line: var(--mlab-secondary-line); }
+.mlab .mlab-axis--external  { --c: var(--mlab-external);  --c-soft: var(--mlab-external-soft);  --c-line: var(--mlab-external-line); }
+
+
+/* ================================================================
+   2) ESTRUTURA
+================================================================ */
+.mlab-main {
+    padding-top: clamp(28px, 5vw, 52px);
+    padding-bottom: 12px;
+}
+
+/* style.css aplica `button{margin-right:5px;margin-bottom:12px}` em todo
+   <button>. Dentro do app o espaçamento é dado por gap. */
+.mlab .btn,
+.mlab button { margin: 0; }
+
+.mlab-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);   /* mobile-first */
+    gap: 20px;
+    align-items: start;
+}
+
+.mlab-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--mlab-accent);
+    margin-bottom: 8px;
+}
+.mlab-eyebrow .mdi { font-size: 13px; }
+
+
+/* ================================================================
+   3) PALCO DO DIAGRAMA
+================================================================ */
+.mlab-stage {
+    position: relative;
+    width: 100%;
+    max-width: 730px;
+    margin-inline: auto;
+    padding: 18px 10px 10px;
+    overflow: hidden;
+    color: var(--mlab-stage-ink);
+    border: 1px solid var(--mlab-stage-line);
+    border-radius: var(--udx-radius-lg, 16px);
+    box-shadow: var(--udx-shadow-card, 0 4px 28px rgba(0, 0, 0, 0.42));
+    background:
+        radial-gradient(60% 55% at 88% 0%, rgba(111, 66, 193, 0.24), transparent 62%),
+        radial-gradient(55% 50% at 0% 100%, rgba(191, 4, 73, 0.20), transparent 62%),
+        var(--mlab-stage);
+}
+
+.mlab-legend {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--mlab-stage-muted);
+}
+.mlab-legend li::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--c);
+}
+
+.mlab-spin-timers {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 14px 8px 0;
+}
+.mlab-spin-timer {
+    padding: 6px 12px;
+    border: 1px solid var(--c-line);
+    border-radius: 999px;
+    background: var(--c-soft);
+    color: var(--c);
+    font-size: 12px;
+    font-weight: 600;
+    transition: box-shadow 280ms ease;
+}
+.mlab-spin-timer b {
+    display: inline-block;
+    min-width: 25px;
+    margin-left: 6px;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+}
+.mlab-stage.is-spinning .mlab-spin-timer { box-shadow: 0 0 14px var(--c-soft); }
+
+.mlab-spin-status {
+    min-height: 32px;
+    margin: 0;
+    padding: 0 12px 10px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--mlab-stage-muted);
+}
+
+
+/* ================================================================
+   4) RODA (SVG)
+================================================================ */
+.mlab-wheel {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+/* style.css tem `text{font-family:'Oswald';font-size:1.1em}`, que alcança
+   <text> de SVG e vence atributos de apresentação. Os tamanhos da roda
+   são, por isso, declarados aqui por classe. */
+.mlab-wheel text {
+    font-family: var(--udx-font, 'Poppins', sans-serif);
+}
+
+.mlab-ring       { fill: none; stroke: var(--c); stroke-width: 2.4; opacity: 0.30; }
+.mlab-ring-arrow { fill: none; stroke: var(--c); stroke-width: 2; }
+.mlab-arrowhead  { fill: var(--c); }
+.mlab-stop       { stop-color: var(--c); }
+
+.mlab-core          { fill: var(--mlab-core); stroke: var(--mlab-stage-line); stroke-width: 1; }
+.mlab-core__title   { fill: var(--mlab-stage-ink);   font-size: 21px; font-weight: 700; letter-spacing: 0.04em; }
+.mlab-core__caption { fill: var(--mlab-stage-muted); font-size: 12px; font-weight: 500; }
+
+.mlab-node            { transition: opacity 250ms ease; }
+.mlab-node__disc      { fill: var(--mlab-stage); stroke: var(--c); stroke-width: 2; }
+.mlab-node__icon      { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.mlab-node__label     { fill: var(--c); font-size: 14px; font-weight: 600; }
+.mlab-node__label--md { font-size: 12.5px; }
+.mlab-node__label--sm { font-size: 11px; }
+.mlab-node__halo {
+    fill: none;
+    stroke: var(--c);
+    stroke-width: 2;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.mlab-node.is-active .mlab-node__disc  { fill: var(--c); stroke-width: 4; }
+.mlab-node.is-active .mlab-node__icon  { stroke: var(--mlab-on-axis); }
+.mlab-node.is-active .mlab-node__label { fill: var(--mlab-on-axis); }
+.mlab-stage.has-result .mlab-node:not(.is-active) { opacity: 0.42; }
+
+.mlab-link {
+    fill: none;
+    stroke: var(--mlab-stage-muted);
+    stroke-width: 3;
+    stroke-dasharray: 7 7;
+    stroke-linecap: round;
+    opacity: 0.55;
+}
+
+/* ---- Giro e alinhamento (textos e ícones não giram) ---- */
+.mlab-trails,
+.mlab-orbit-effects {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 350ms ease;
+}
+.mlab-trail        { fill: none; stroke: var(--c); stroke-linecap: round; }
+.mlab-orbit-accent { fill: none; stroke: var(--c); stroke-width: 5; stroke-linecap: round; opacity: 0.7; }
+
+.mlab-stage.is-spinning .mlab-trails,
+.mlab-stage.is-spinning .mlab-orbit-effects { opacity: 1; }
+.mlab-stage.is-spinning .mlab-ring          { opacity: 0.65; }
+.mlab-stage.is-spinning .mlab-node          { opacity: 1; }
+.mlab-stage.is-spinning .mlab-link          { opacity: 0; }
+.mlab-stage.is-spinning .mlab-node__disc    { filter: drop-shadow(0 0 5px var(--c-line)); }
+.mlab-stage.is-spinning .mlab-core {
+    animation: mlab-core-breathe 1.4s ease-in-out infinite;
+    transform-origin: 410px 410px;
+}
+
+.mlab-alignment-glow { opacity: 0; transition: opacity 450ms ease; }
+.mlab-stage.is-aligned .mlab-alignment-glow { opacity: 1; }
+.mlab-stage.is-aligned .mlab-node.is-active .mlab-node__halo { animation: mlab-arrival-halo 0.9s ease-out both; }
+.mlab-stage.is-aligned .mlab-node.is-active .mlab-node__disc { filter: drop-shadow(0 0 8px var(--c-line)); }
+.mlab-stage.is-aligned .mlab-link {
+    stroke: url(#mlabConnectionColors);
+    stroke-width: 6;
+    stroke-dasharray: var(--mlab-link-len, 186);
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+    animation: mlab-connect-line 0.65s ease-out both;
+}
+
+@keyframes mlab-core-breathe {
+    0%, 100% { opacity: 0.65; transform: scale(1); }
+    50%      { opacity: 1;    transform: scale(1.04); }
+}
+@keyframes mlab-arrival-halo {
+    0%   { opacity: 0.8; transform: scale(1); }
+    100% { opacity: 0;   transform: scale(1.32); }
+}
+@keyframes mlab-connect-line {
+    from { stroke-dashoffset: var(--mlab-link-len, 186); opacity: 0; }
+    to   { stroke-dashoffset: 0; opacity: 0.9; }
+}
+@keyframes mlab-reveal-result {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+
+/* ================================================================
+   5) PAINEL "CRIE SUA ATIVIDADE"
+================================================================ */
+/* `.card.udx-card .card-title` (0,3,0) vence `[data-bs-theme="light"] .card-title`
+   (0,2,0) em format.css: no tema claro o título ficaria #DFE0F2 sobre branco.
+   Aqui a cor segue o token do app, que acompanha o tema. */
+.mlab .card.udx-card .card-title { color: var(--mlab-ink); }
+
+.mlab-panel .card-title {
+    font-size: 1.25rem;
+    margin: 0 0 6px;
+}
+.mlab-hint {
+    margin: 0 0 18px;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.mlab-fields {
+    display: grid;
+    gap: 12px;
+}
+.mlab-fields__pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: end;
+}
+.mlab-fields .udx-field__label { font-size: 0.86rem; }
+
+/* (0,2,0) para vencer o reset de margem de `.mlab .btn` acima */
+.mlab .mlab-draw {
+    width: 100%;
+    margin-top: 18px;
+    padding-top: 13px;
+    padding-bottom: 13px;
+}
+.mlab-draw:disabled { cursor: wait; }
+
+.mlab-result {
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid var(--mlab-line);
+}
+.mlab-empty {
+    margin: 0;
+    padding: 8px 0;
+    line-height: 1.6;
+    color: var(--mlab-muted);
+}
+.mlab-result__content.is-revealed { animation: mlab-reveal-result 0.5s ease-out both; }
+
+.mlab-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+.mlab-chip {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--c);
+    color: var(--mlab-on-axis);
+    font-size: 12px;
+    font-weight: 700;
+}
+.mlab .mlab-activity {
+    margin: 16px 0 12px;
+    font-size: 1.2rem;
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--mlab-ink);
+}
+.mlab-steps {
+    margin: 0;
+    padding-left: 20px;
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--mlab-muted);
+}
+.mlab-steps li { margin-bottom: 6px; }
+
+.mlab-timer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+    padding: 14px;
+    border: 1px solid var(--mlab-line);
+    border-radius: var(--udx-radius-md, 10px);
+    background: var(--mlab-well);
+}
+.mlab-clock {
+    min-width: 88px;
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--mlab-ink);
+}
+.mlab-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+.mlab .mlab-btn-compact {
+    padding: 8px 14px;
+    font-size: 0.875rem;
+}
+.mlab-notice {
+    min-height: 18px;
+    margin: 10px 0 0;
+    font-size: 12px;
+    color: var(--mlab-muted);
+}
+.mlab-theme {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--mlab-line);
+}
+
+/* format.css não define variante clara para .btn-udx-info: no tema claro o
+   botão fica com texto #DFE0F2 sobre card branco (1,31:1). Correção local. */
+[data-bs-theme="light"] .mlab .btn-udx-info {
+    color: #270140;
+    border-color: rgba(39, 1, 64, 0.45);
+}
+[data-bs-theme="light"] .mlab .btn-udx-info:hover {
+    background: rgba(87, 8, 166, 0.08);
+    color: #270140;
+    border-color: #5708A6;
+}
+
+
+/* ================================================================
+   6) HISTÓRICO + NOTA DE USO
+================================================================ */
+.mlab-history { margin-top: 22px; }
+.mlab-history__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.mlab-history .card-title {
+    font-size: 1.05rem;
+    margin: 0;
+}
+.mlab-history__empty { margin: 12px 0 0; font-size: 13px; }
+.mlab-history__list {
+    margin: 12px 0 0;
+    padding-left: 22px;
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--mlab-muted);
+}
+.mlab-history__list:empty { display: none; }
+.mlab-history__list li    { padding: 4px 0; }
+
+.mlab-howto {
+    margin: 20px 0 0;
+    font-size: 12.5px;
+    line-height: 1.65;
+}
+
+
+/* ================================================================
+   7) RODAPÉ — duas correções locais sobre o bloco compartilhado
+================================================================ */
+/* (a) `[data-bs-theme="light"] h3` (format.css) tem especificidade maior que
+   `.blog-footer__title` e escurece os títulos do rodapé, que é sempre
+   escuro (#270140 sobre #02021a = 1,13:1). Restaura a cor do token. */
+[data-bs-theme="light"] .page-movement-lab .blog-footer .blog-footer__title {
+    color: var(--udx-text, #DFE0F2);
+}
+/* (b) O e-mail de contato não quebra dentro da coluna .col-5 e gera rolagem
+   horizontal da página em telas de até ~400px. */
+.page-movement-lab .blog-footer__list li a { overflow-wrap: anywhere; }
+
+
+/* ================================================================
+   8) MOVIMENTO REDUZIDO  (o giro em JS também respeita a preferência)
+================================================================ */
+@media (prefers-reduced-motion: reduce) {
+    .mlab *,
+    .mlab *::before,
+    .mlab *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+    .mlab-node__halo { display: none; }
+}
+
+
+/* ================================================================
+   9) IMPRESSÃO
+   Fundos não são impressos por padrão: sem este bloco o texto claro
+   do tema sairia sobre papel branco. Remove o chrome do ecossistema
+   e troca os tokens por tinta escura.
+================================================================ */
+@media print {
+    .page-movement-lab .members-topbar,
+    .page-movement-lab .apps-hero,
+    .page-movement-lab .udx-fab,
+    .page-movement-lab .to-top,
+    .page-movement-lab .blog-footer,
+    .mlab-fields,
+    .mlab-draw,
+    .mlab-timer,
+    .mlab-actions,
+    .mlab-notice,
+    .mlab-theme,
+    .mlab-history__clear,
+    .mlab-spin-timers,
+    .mlab-spin-status { display: none !important; }
+
+    body.page-movement-lab {
+        background: #ffffff !important;
+        color: #270140 !important;
+    }
+
+    /* o 2º seletor iguala a especificidade do bloco de tema claro */
+    .mlab,
+    [data-bs-theme="light"] .mlab {
+        --mlab-principal:   #BF0449;
+        --mlab-secondary:   #5708A6;
+        --mlab-external:    #F27405;
+        --mlab-on-axis:     #270140;
+        --mlab-stage:       #ffffff;
+        --mlab-stage-ink:   #270140;
+        --mlab-stage-muted: #5e4a55;
+        --mlab-stage-line:  rgba(39, 1, 64, 0.22);
+        --mlab-core:        #ffffff;
+        --mlab-ink:         #270140;
+        --mlab-muted:       #5e4a55;
+        --mlab-line:        rgba(39, 1, 64, 0.22);
+        --mlab-well:        #ffffff;
+        --mlab-accent:      #BF0449;
+    }
+
+    .mlab-main { padding-top: 0; }
+    .mlab-layout { grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    .mlab-stage {
+        background: #ffffff;
+        box-shadow: none;
+        max-width: none;
+    }
+    .mlab .card.udx-card {
+        background: #ffffff;
+        color: #270140;
+        border-color: rgba(39, 1, 64, 0.22);
+        box-shadow: none;
+        transition: none;
+        -webkit-backdrop-filter: none;
+                backdrop-filter: none;
+    }
+    .mlab .card.udx-card .card-title { color: #270140; }
+    .mlab .text-muted { color: #5e4a55 !important; }
+
+    /* Sem preenchimento: o nó sorteado é marcado pelo traço mais forte */
+    .mlab-node__label,
+    .mlab-node.is-active .mlab-node__label { fill: #270140; }
+    .mlab-node.is-active .mlab-node__disc  { fill: #ffffff; stroke-width: 5; }
+    .mlab-node.is-active .mlab-node__icon  { stroke: var(--c); }
+    .mlab-stage.has-result .mlab-node:not(.is-active) { opacity: 0.5; }
+
+    .mlab-chip {
+        background: none;
+        border: 1px solid var(--c);
+        color: #270140;
+    }
+
+    .mlab-stage,
+    .mlab-panel,
+    .mlab-history { break-inside: avoid; }
+}
