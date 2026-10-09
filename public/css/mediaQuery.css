@@ -277,6 +277,20 @@
 
     /* ── Oscillation chart (mobile) ── */
     #oscillationWrap   { height: 260px; }
+
+    /* ── Movement Lab (Conexões de movimento) — mobile ── */
+    .mlab-main            { padding-top: 22px; }
+    .mlab-stage           { padding: 14px 2px 6px; }
+    .mlab-legend          { gap: 4px 10px; font-size: 10.5px; }
+    .mlab-spin-timers     { gap: 6px; margin: 12px 6px 0; }
+    .mlab-spin-timer      { padding: 5px 9px; font-size: 10.5px; }
+    .mlab-spin-timer b    { min-width: 22px; margin-left: 4px; font-size: 13px; }
+    .mlab-spin-status     { font-size: 12px; }
+    .mlab .mlab-activity  { font-size: 1.08rem; }
+    .mlab-timer           { padding: 12px; }
+    .mlab-clock           { min-width: 76px; font-size: 1.5rem; }
+    .mlab-timer .btn,
+    .mlab-actions .btn    { flex: 1 1 auto; }
 }
 
 
@@ -879,6 +893,13 @@
     .chart-section     { padding: 24px 22px 18px; }
     .chart-canvas-wrap { height: 340px; }
     #oscillationWrap   { height: 400px; }
+    
+    /* ── Movement Lab (Conexões de movimento) — lg: diagrama + painel lado a lado ── */
+    .mlab-layout {
+        grid-template-columns: minmax(0, 1.35fr) minmax(340px, 1fr);
+        gap: 24px;
+    }
+    .mlab-stage { max-width: none; padding: 20px 12px 12px; }
 
 
     /* =============[ modal de análise — lg ]=================

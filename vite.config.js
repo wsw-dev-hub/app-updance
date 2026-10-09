@@ -100,7 +100,7 @@ export default defineConfig(({ command }) => ({
         /*'apps/performer': resolve(__dirname, 'src/performer/index.html'),*/
         'apps/fundamentos': resolve(__dirname, 'src/fundamentos/index.html'),
         'apps/percepcao': resolve(__dirname, 'src/percepcao/index.html'),
-        'apps/treinos': resolve(__dirname, 'src/movement-lab'),
+        'apps/treinos': resolve(__dirname, 'src/movement-lab/index.html'),
         'apps/ritmo': resolve(__dirname, 'src/ritmo/index.html'),
                 
       },

@@ -1,12 +1,1205 @@
-<!doctype html><html lang="pt-BR" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Up Dance Experience | Conexões de movimento</title><meta name="robots" content="noindex,nofollow"><link rel="icon" href="/public/images/icons/udx-icon.ico"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Playfair+Display:ital@1&display=swap" rel="stylesheet"><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" rel="stylesheet"><script src="./theme.js"></script><link rel="stylesheet" href="/css/blog.css"><link rel="stylesheet" href="/css/format.css"><link rel="stylesheet" href="/css/format_modal-trilhas.css"><link rel="stylesheet" href="/css/mediaQuery.css"><link rel="stylesheet" href="/css/composition-app.css"><link rel="stylesheet" href="/css/movement-lab.css"><script src="/js/movement-lab.js" defer></script></head><body class="page-apps composition-page movement-page"><header class="members-topbar" aria-label="Identificação do membro"><span class="marca">Up Dance</span><span class="type-badge" id="member-badge" hidden><span class="mdi mdi-shield-star" aria-hidden="true"></span><span id="member-types"></span></span><span class="spacer"></span><button id="theme-toggle" class="btn-voltar" type="button" aria-label="Alternar tema"><span class="mdi mdi-theme-light-dark" aria-hidden="true"></span> Tema</button><a class="btn-voltar" href="/apps/"><span class="mdi mdi-arrow-left" aria-hidden="true"></span> Voltar para apps</a><button class="btn-sair" id="member-logout" type="button" hidden><span class="mdi mdi-logout" aria-hidden="true"></span> Sair</button></header><section id="access-gate" class="gate" role="status"><h1 id="gate-title">Verificando seu acesso</h1><p id="gate-message">Aguarde a confirmação da sessão e da permissão para este app.</p><a id="gate-login" class="btn-voltar" href="https://blog.updance.workers.dev/entrar/" hidden>Entrar na plataforma</a><button id="gate-retry" class="secondary" hidden>Tentar novamente</button></section><main id="movement-app" class="composition-main" hidden>
-<header class="ml-heading"><div><div class="eyebrow">Up Dance · Composição</div><h1>Conexões de movimento</h1><div id="user-chip" class="identity-chip" hidden><span class="mdi mdi-account-check-outline" aria-hidden="true"></span><span>Conectado como <b id="member-email"></b></span></div><p>Três eixos, uma nova possibilidade. Sorteie uma combinação e transforme a proposta em uma pequena experiência de dança.</p></div><span class="badge">36 combinações-base</span></header>
-<div class="layout">
-<section class="diagram udx-card" aria-label="Diagrama de três eixos concêntricos"><div class="legend"><span style="--c:var(--p)">Principal</span><span style="--c:var(--s)">Secundário</span><span style="--c:var(--e)">Variação</span></div><div class="spin-timers" aria-label="Contagem regressiva dos círculos"><span class="spin-timer" style="--c:var(--p)">Principal ↻ <b id="spin-time-principal" role="timer" aria-label="Giro principal">3 s</b></span><span class="spin-timer" style="--c:var(--s)">Secundário ↺ <b id="spin-time-secondary" role="timer" aria-label="Giro secundário">3 s</b></span><span class="spin-timer" style="--c:var(--e)">Externo ↻ <b id="spin-time-external" role="timer" aria-label="Giro externo">3 s</b></span></div><svg id="wheel" viewBox="0 0 820 820" role="img" aria-labelledby="wheel-title wheel-desc"><title id="wheel-title">Círculos de movimento</title><desc id="wheel-desc">Eixo principal: pulso, balanço e caminhada. Secundário: wave, roll e fragmentação. Externo: níveis, direções, velocidade e intensidade.</desc><defs><linearGradient id="connection-colors" gradientUnits="userSpaceOnUse" x1="587" y1="410" x2="773" y2="410"><stop offset="0" stop-color="#197bbb"/><stop offset=".5" stop-color="#8549bd"/><stop offset="1" stop-color="#d16132"/></linearGradient><linearGradient id="beam-colors"><stop offset="0" stop-color="#197bbb" stop-opacity=".06"/><stop offset=".5" stop-color="#8549bd" stop-opacity=".1"/><stop offset="1" stop-color="#d16132" stop-opacity=".06"/></linearGradient><marker id="arrow-p" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#197bbb"/></marker><marker id="arrow-s" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#8549bd"/></marker><marker id="arrow-e" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#d16132"/></marker></defs><g id="rings"></g><rect id="alignment-glow" x="540" y="359" width="278" height="102" rx="51" fill="url(#beam-colors)"/><g id="orbit-effects"></g><g id="trails"></g><path id="connection" class="link"/><circle id="core" cx="410" cy="410" r="85" fill="#f5f6fb"/><text id="core-title" x="410" y="392" text-anchor="middle" fill="#19233d" font-size="21" font-weight="800">CONECTE</text><text id="core-subtitle" x="410" y="423" text-anchor="middle" fill="#19233d" font-size="21" font-weight="800">E DANCE</text><text id="center-caption" x="410" y="448" text-anchor="middle" fill="#647089" font-size="12">Sorteie os três eixos</text><g id="nodes"></g></svg><p class="spin-status" id="spin-status" role="status">Os círculos giram por 3 segundos em sentidos alternados antes do alinhamento.</p></section>
-<section class="panel udx-card"><h2>Crie sua atividade</h2><p class="hint">Deixe os eixos em “Aleatório” ou fixe um elemento para explorar suas combinações.</p><div class="fields"><label>Eixo principal<select id="principal"><option value="">Aleatório · todos os movimentos</option></select></label><label>Eixo secundário<select id="secondary"><option value="">Aleatório · todos os movimentos</option></select></label><label>Eixo externo<select id="external"><option value="">Aleatório · todas as variações</option></select></label><div class="row"><label>Sequência<select id="phrases"><option value="2">2 × 8 tempos</option><option value="4" selected>4 × 8 tempos</option><option value="8">8 × 8 tempos</option></select></label><label>Tempo de exploração<select id="duration"><option value="30">30 segundos</option><option value="60" selected>1 minuto</option><option value="120">2 minutos</option></select></label></div></div><button class="primary" id="draw"><span class="mdi mdi-dice-multiple-outline" aria-hidden="true"></span> Sortear combinação</button>
-<div class="result" aria-live="polite" aria-atomic="true"><div id="empty" class="empty">Sua proposta aparecerá aqui, e uma linha conectará os elementos sorteados nos três círculos.</div><div id="result-content" hidden><div class="chips" id="chips"></div><h3 class="activity" id="activity"></h3><ol class="steps" id="steps"></ol></div></div>
-<div class="timer"><span class="clock" id="clock" role="timer" aria-label="Tempo restante">01:00</span><button id="start" disabled>Iniciar</button><button id="reset" disabled>Reiniciar</button></div><div class="actions"><button class="secondary" id="copy" disabled><span class="mdi mdi-content-copy" aria-hidden="true"></span> Copiar atividade</button><button class="secondary" id="print"><span class="mdi mdi-printer-outline" aria-hidden="true"></span> Imprimir</button></div><p class="notice" id="notice" role="status"></p>
-</section></div>
-<section class="history"><div class="history-head"><h2>Últimas combinações</h2><button class="secondary" id="clear">Limpar histórico</button></div><p class="hint" id="history-empty" style="margin:12px 0 0">O histórico guarda as últimas 8 propostas desta sessão.</p><ol id="history"></ol></section>
-<footer>Como usar: mantenha o movimento principal como base, acrescente o secundário e aplique a variação externa. A velocidade se refere à execução do gesto; a intensidade, à energia empregada. Adapte a amplitude e o deslocamento ao seu espaço. As propostas e o histórico permanecem apenas nesta sessão de treino.</footer>
+<!DOCTYPE html>
+<html lang="pt-BR" data-bs-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Up Dance Experience | Conexões de Movimento</title>
+
+	<!-- Favicon -->
+    <link rel="icon" type="image/png" href="/public/images/icons/udx-icon.ico">
+    <link rel="shortcut icon" type="image/png" href="/public/images/icons/udx-icon.ico">
+
+    <!-- Tipografia oficial do projeto.
+         Playfair Display entra na mesma requisição: é exigida por
+         .members-topbar .marca e por .apps-hero h1 em. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,400;1,600&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap + Material Design Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" rel="stylesheet">
+
+    <!-- Folhas do projeto (paleta + formatação + responsividade).
+         movement-lab.css vem ANTES de mediaQuery.css: os ajustes por
+         largura do app estão na grade de breakpoints de mediaQuery.css. -->
+    <link rel="stylesheet" href="/css/blog.css">
+    <link rel="stylesheet" href="/css/trailsFormat.css">
+    <link rel="stylesheet" href="/css/format.css">
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/css/movement-lab.css">
+    <link rel="stylesheet" href="/css/mediaQuery.css">
+
+    <!-- Bootstrap inicial do tema (anti-FOUC) — idêntico ao performer-analyzer.
+         Lê localStorage antes do <body> pintar. A alternância é feita pelo
+         bloco "Tema" no fim desta página, com a mesma chave ('theme'). -->
+    <script>
+        (function () {
+            try {
+                const saved = localStorage.getItem('theme');
+                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                const theme = saved || (prefersDark ? 'dark' : 'light');
+                document.documentElement.setAttribute('data-bs-theme', theme);
+            } catch (_) { /* localStorage indisponível — mantém padrão dark */ }
+        })();
+    </script>
+
+    <!-- ==========================================================
+         Identificação de membro — bloco idêntico ao do performer-analyzer
+         (.members-topbar, .type-badge, .type-chip).
+    ========================================================== -->
+    <style>
+        .members-topbar{
+            position: sticky; top: 0; z-index: 300;
+            display: flex; align-items: center; gap: .8rem;
+            padding: 12px 22px;
+            background: rgba(2, 2, 26, 0.96);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--udx-border, rgba(255,255,255,.10));
+            box-shadow: 0 2px 24px rgba(0, 0, 0, 0.50);
+            flex-wrap: wrap;
+        }
+        .members-topbar img{ width: 34px; height: 34px; }
+        .members-topbar .marca{
+            font-family: 'Playfair Display', serif;
+            font-style: italic; font-size: 1.25rem;
+            background: linear-gradient(to top, #fb8460, #f13aa1);
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .members-topbar .type-badge{
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 4px 12px; border-radius: 50px;
+            font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+            background: var(--seg-grad, linear-gradient(135deg, #F434A1 0%, #ff8442 100%));
+            color: #fff;
+            box-shadow: 0 6px 18px var(--seg-glow, rgba(244, 52, 161, 0.32));
+            max-width: 60vw; white-space: normal; /*line-height: 1.15;*/
+            font-size: 10.5px;
+        }
+        .members-topbar .type-badge .mdi{ font-size: 14px; }
+        .members-topbar .spacer{ flex: 1; }
+        .members-topbar .btn-voltar,
+        .members-topbar .btn-sair{
+            background: transparent;
+            color: var(--udx-text, #DFE0F2);
+            border: 1.5px solid rgba(223, 224, 242, 0.40);
+            padding: 8px 16px; border-radius: var(--udx-radius-sm, 8px);
+            font-family: var(--udx-font, 'Poppins', sans-serif);
+            font-size: .88rem; font-weight: 500; cursor: pointer;
+            text-decoration: none;
+            display: inline-flex; align-items: center; gap: 6px;
+            transition: background-color 280ms ease, border-color 280ms ease, color 280ms ease;
+        }
+        .members-topbar .btn-voltar:hover,
+        .members-topbar .btn-sair:hover{
+            background-color: rgba(223, 224, 242, 0.08);
+            border-color: var(--udx-primary-hot, #F434A1);
+            color: #fff;
+        }
+        .members-topbar .btn-voltar .mdi{ font-size: 16px; }
+
+        /* Chip "Conectado como email" no hero do analyzer */
+        .apps-hero .type-chip{
+            display: inline-flex; align-items: center; gap: 8px;
+            margin-top: 10px; margin-bottom: 20px;
+            padding: 6px 14px; border-radius: 50px;
+            background: rgba(2, 2, 26, 0.55);
+            border: 1px solid var(--udx-border, rgba(255,255,255,.10));
+            color: var(--udx-text, #DFE0F2);
+            font-size: 12px; font-weight: 600;
+        }
+        .apps-hero .type-chip .mdi{ font-size: 15px; color: #F434A1; }
+        .apps-hero .type-chip b{ font-weight: 700; }
+        
+        .members-topbar .btn-voltar,
+        .members-topbar .btn-sair{ transition: none; margin-bottom:12px; }
+
+        /*@media (prefers-reduced-motion: reduce){
+            .members-topbar .btn-voltar,
+            .members-topbar .btn-sair{ transition: none; margin-bottom:12px; }
+        }*/
+    </style>
+</head>
+
+<!-- .page-apps injeta a camada rosa-vinho → roxo lavanda (tokens em trailsFormat.css).
+     .page-movement-lab escopa as regras de impressão e do rodapé deste app. -->
+<body class="page-apps page-movement-lab">
+<script src="/js/loader.js"></script>
+<!-- ==========================================================
+     Topbar de identificação do membro (paridade com o performer-analyzer).
+     Preenchida por JS após GET /api/me confirmar sessão.
+========================================================== -->
+<header class="members-topbar" aria-label="Identificação do membro">
+    <img src="/images/icons/udx-icon.png" alt="">
+    <span class="marca">Up Dance</span>
+    <span class="type-badge" id="typeBadge" hidden>
+        <span class="mdi mdi-shield-star" aria-hidden="true"></span>
+        <span id="typeBadgeLabel">—</span>
+    </span>
+    <span class="spacer"></span>
+    <a class="btn-voltar" href="https://app.updance.workers.dev/" aria-label="Voltar para a vitrine de Apps">
+        <span class="mdi mdi-arrow-left" aria-hidden="true"></span>
+        Voltar para apps
+    </a>
+    <button class="btn-sair" id="sair" type="button">Sair</button>
+</header>
+
+<a id="topo"></a>
+<section class="apps-hero" aria-label="Conexões de movimento">
+    <div class="auto-container">
+        <div class="apps-hero__inner">
+            <span class="apps-hero__chip">
+                <b><span class="mdi mdi-orbit-variant" aria-hidden="true"></span></b>Laboratório de dança
+            </span>
+            <h1>Conexões de <em>movimento</em></h1>
+            <p class="lead">
+                Três eixos, uma nova possibilidade. Sorteie uma combinação e transforme a proposta
+                em uma pequena experiência de dança.
+            </p>
+
+            <!-- Chip de identificação (revelado quando /api/me confirma sessão) -->
+            <div class="type-chip" id="userChip" hidden>
+                <span class="mdi mdi-account-check-outline" aria-hidden="true"></span>
+                <span>Conectado como <b id="userEmail">—</b></span>
+            </div>
+
+            <!-- Valores preenchidos a partir dos dados dos eixos (fonte única) -->
+            <div class="apps-stats">
+                <div class="apps-stats__item"><b id="mlabStatAxes">—</b><span>Eixos</span></div>
+                <div class="apps-stats__item"><b id="mlabStatElements">—</b><span>Elementos</span></div>
+                <div class="apps-stats__item"><b id="mlabStatCombos">—</b><span>Combinações-base</span></div>
+                <div class="apps-stats__item"><b id="mlabStatVariants">—</b><span>Variações</span></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<main class="container mlab mlab-main">
+
+    <div class="mlab-layout">
+
+        <!-- ───────── Diagrama ───────── -->
+        <article class="mlab-stage" id="mlabStage" aria-label="Diagrama de três eixos concêntricos">
+            <ul class="mlab-legend">
+                <li class="mlab-axis--principal">Principal</li>
+                <li class="mlab-axis--secondary">Secundário</li>
+                <li class="mlab-axis--external">Variação</li>
+            </ul>
+
+            <div class="mlab-spin-timers" aria-label="Contagem regressiva dos círculos">
+                <span class="mlab-spin-timer mlab-axis--principal">Principal ↻ <b id="mlabSpinTimePrincipal" role="timer" aria-label="Giro principal">3 s</b></span>
+                <span class="mlab-spin-timer mlab-axis--secondary">Secundário ↺ <b id="mlabSpinTimeSecondary" role="timer" aria-label="Giro secundário">3 s</b></span>
+                <span class="mlab-spin-timer mlab-axis--external">Externo ↻ <b id="mlabSpinTimeExternal" role="timer" aria-label="Giro externo">3 s</b></span>
+            </div>
+
+            <svg id="mlabWheel" class="mlab-wheel" viewBox="0 0 820 820" role="img" aria-labelledby="mlabWheelTitle mlabWheelDesc">
+                <title id="mlabWheelTitle">Círculos de movimento</title>
+                <desc id="mlabWheelDesc">Eixo principal: pulso, balanço e caminhada. Secundário: wave, roll e fragmentação. Externo: níveis, direções, velocidade e intensidade.</desc>
+                <defs>
+                    <linearGradient id="mlabConnectionColors" gradientUnits="userSpaceOnUse" x1="587" y1="410" x2="773" y2="410">
+                        <stop class="mlab-stop mlab-axis--principal" offset="0"/>
+                        <stop class="mlab-stop mlab-axis--secondary" offset=".5"/>
+                        <stop class="mlab-stop mlab-axis--external" offset="1"/>
+                    </linearGradient>
+                    <linearGradient id="mlabBeamColors">
+                        <stop class="mlab-stop mlab-axis--principal" offset="0" stop-opacity=".10"/>
+                        <stop class="mlab-stop mlab-axis--secondary" offset=".5" stop-opacity=".14"/>
+                        <stop class="mlab-stop mlab-axis--external" offset="1" stop-opacity=".10"/>
+                    </linearGradient>
+                    <marker id="mlabArrowPrincipal" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mlab-arrowhead mlab-axis--principal" d="M0 0 10 5 0 10Z"/></marker>
+                    <marker id="mlabArrowSecondary" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mlab-arrowhead mlab-axis--secondary" d="M0 0 10 5 0 10Z"/></marker>
+                    <marker id="mlabArrowExternal" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mlab-arrowhead mlab-axis--external" d="M0 0 10 5 0 10Z"/></marker>
+                </defs>
+                <g id="mlabRings"></g>
+                <rect id="mlabAlignmentGlow" class="mlab-alignment-glow" x="540" y="359" width="278" height="102" rx="51" fill="url(#mlabBeamColors)"/>
+                <g id="mlabOrbitEffects" class="mlab-orbit-effects"></g>
+                <g id="mlabTrails" class="mlab-trails"></g>
+                <path id="mlabConnection" class="mlab-link"/>
+                <circle id="mlabCore" class="mlab-core" cx="410" cy="410" r="85"/>
+                <text class="mlab-core__title" x="410" y="392" text-anchor="middle">CONECTE</text>
+                <text class="mlab-core__title" x="410" y="423" text-anchor="middle">E DANCE</text>
+                <text id="mlabCenterCaption" class="mlab-core__caption" x="410" y="448" text-anchor="middle">Sorteie os três eixos</text>
+                <g id="mlabNodes"></g>
+            </svg>
+
+            <p class="mlab-spin-status" id="mlabSpinStatus" role="status">Os círculos giram por 3 segundos em sentidos alternados antes do alinhamento.</p>
+        </article>
+
+        <!-- ───────── Painel ───────── -->
+        <article class="card udx-card mlab-panel">
+            <div class="card-body">
+                <span class="mlab-eyebrow"><span class="mdi mdi-tune-variant" aria-hidden="true"></span> Configuração</span>
+                <h2 class="card-title">Crie sua atividade</h2>
+                <p class="mlab-hint text-muted">Deixe os eixos em “Aleatório” ou fixe um elemento para explorar suas combinações.</p>
+
+                <div class="mlab-fields">
+                    <div class="udx-field">
+                        <label class="udx-field__label" for="mlabPrincipal">Eixo principal</label>
+                        <select id="mlabPrincipal" class="form-select"><option value="">Aleatório · todos os movimentos</option></select>
+                    </div>
+                    <div class="udx-field">
+                        <label class="udx-field__label" for="mlabSecondary">Eixo secundário</label>
+                        <select id="mlabSecondary" class="form-select"><option value="">Aleatório · todos os movimentos</option></select>
+                    </div>
+                    <div class="udx-field">
+                        <label class="udx-field__label" for="mlabExternal">Eixo externo</label>
+                        <select id="mlabExternal" class="form-select"><option value="">Aleatório · todas as variações</option></select>
+                    </div>
+                    <div class="mlab-fields__pair">
+                        <div class="udx-field">
+                            <label class="udx-field__label" for="mlabPhrases">Sequência</label>
+                            <select id="mlabPhrases" class="form-select">
+                                <option value="2">2 × 8 tempos</option>
+                                <option value="4" selected>4 × 8 tempos</option>
+                                <option value="8">8 × 8 tempos</option>
+                            </select>
+                        </div>
+                        <div class="udx-field">
+                            <label class="udx-field__label" for="mlabDuration">Tempo de exploração</label>
+                            <select id="mlabDuration" class="form-select">
+                                <option value="30">30 segundos</option>
+                                <option value="60" selected>1 minuto</option>
+                                <option value="120">2 minutos</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" class="btn btn-udx-primary mlab-draw" id="mlabDraw">
+                    <i class="mdi mdi-dice-multiple-outline me-1" aria-hidden="true"></i>
+                    <span id="mlabDrawLabel">Sortear combinação</span>
+                </button>
+
+                <div class="mlab-result" aria-live="polite" aria-atomic="true">
+                    <p id="mlabEmpty" class="mlab-empty">Sua proposta aparecerá aqui, e uma linha conectará os elementos sorteados nos três círculos.</p>
+                    <div id="mlabResultContent" class="mlab-result__content" hidden>
+                        <div class="mlab-chips" id="mlabChips"></div>
+                        <h3 class="mlab-activity" id="mlabActivity"></h3>
+                        <ol class="mlab-steps" id="mlabSteps"></ol>
+                    </div>
+                </div>
+
+                <div class="mlab-timer">
+                    <span class="mlab-clock" id="mlabClock" role="timer" aria-label="Tempo restante">01:00</span>
+                    <button type="button" class="btn btn-udx-warning mlab-btn-compact" id="mlabStart" disabled>
+                        <i class="mdi mdi-play me-1" id="mlabStartIcon" aria-hidden="true"></i><span id="mlabStartLabel">Iniciar</span>
+                    </button>
+                    <button type="button" class="btn btn-udx-info mlab-btn-compact" id="mlabReset" disabled>
+                        <i class="mdi mdi-restart me-1" aria-hidden="true"></i>Reiniciar
+                    </button>
+                </div>
+
+                <div class="mlab-actions">
+                    <button type="button" class="btn btn-udx-info mlab-btn-compact" id="mlabCopy" disabled>
+                        <i class="mdi mdi-content-copy me-1" aria-hidden="true"></i>Copiar atividade
+                    </button>
+                    <button type="button" class="btn btn-udx-info mlab-btn-compact" id="mlabPrint">
+                        <i class="mdi mdi-printer-outline me-1" aria-hidden="true"></i>Imprimir
+                    </button>
+                </div>
+
+                <p class="mlab-notice" id="mlabNotice" role="status"></p>
+
+                <div class="mlab-theme">
+                    <label class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="darkModeToggle">
+                        <span class="form-check-label"><span class="light-icon" style="display:none;">☀️</span><span class="dark-icon">🌙</span> Modo noturno</span>
+                    </label>
+                </div>
+            </div>
+        </article>
+    </div>
+
+    <!-- ───────── Histórico ───────── -->
+    <article class="card udx-card mlab-history">
+        <div class="card-body">
+            <div class="mlab-history__head">
+                <h2 class="card-title"><span class="mdi mdi-history me-1" aria-hidden="true"></span>Últimas combinações</h2>
+                <button type="button" class="btn btn-udx-info mlab-btn-compact mlab-history__clear" id="mlabClear">
+                    <i class="mdi mdi-delete-outline me-1" aria-hidden="true"></i>Limpar histórico
+                </button>
+            </div>
+            <p class="mlab-history__empty text-muted" id="mlabHistoryEmpty">O histórico guarda as últimas 8 propostas desta sessão.</p>
+            <ol class="mlab-history__list" id="mlabHistory"></ol>
+        </div>
+    </article>
+
+    <p class="mlab-howto text-muted">
+        Como usar: mantenha o movimento principal como base, acrescente o secundário e aplique a variação externa.
+        A velocidade se refere à execução do gesto; a intensidade, à energia empregada.
+        Adapte a amplitude e o deslocamento ao seu espaço.
+    </p>
+
 </main>
-<noscript><p class="gate">Ative o JavaScript para utilizar os círculos e verificar a sessão.</p></noscript></body></html>
+
+<!-- ======================================================
+     RODAPE  (bloco idêntico ao do performer-analyzer)
+====================================================== -->
+<footer class="blog-footer" aria-label="Rodape">
+    <div class="auto-container">
+        <div class="row blog-footer__cols">
+
+            <div class="col-12 col-md-6 col-lg-4 blog-footer__col">
+                <div class="col-4 col-md-3 col-lg-2">
+                    <a href="/index.html" class="blog-logo-link">
+                        <img src="/udx-icon.png"
+                            alt="Up Dance — voltar para Destaques"
+                            class="blog-logo-img">
+                    </a>
+                </div>
+                <p style="color: var(--udx-text-muted); font-size: 13px; line-height: 1.7; margin: 14px 0 18px; max-width: 280px;">
+                    Conteudo e formacao para dancarinos, professores e criadores.
+                    A danca levada a serio &mdash; do aquecimento ao palco.
+                </p>
+                <h3 class="blog-footer__title">Siga a UDX</h3>
+                <ul class="blog-footer__list">
+                    <li><span class="mdi mdi-instagram" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">@updancexperience</a></li>
+                    <li><span class="mdi mdi-youtube" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">Up Dance no YouTube</a></li>
+                    <li><span class="mdi mdi-spotify" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">Playlists oficiais</a></li>
+                    <li><span class="mdi mdi-tiktok" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">@updancexperience</a></li>
+                </ul>
+            </div>
+
+            <div class="col-5 col-md-6 col-lg-2 blog-footer__col">
+                <h3 class="blog-footer__title">Explorar</h3>
+                <ul class="blog-footer__list">
+                    <li><a href="#topo">Destaques</a></li>
+                    <li><a href="/src/articles/artigos.html">Artigos</a></li>
+                    <li><a href="#clube">Clube do Groove</a></li>
+                    <li><a href="#trilhas">Trilhas</a></li>
+                    <li><a href="#newsletter">Newsletter</a></li>
+                </ul>
+            </div>
+
+            <div class="col-5 col-md-6 col-lg-3 blog-footer__col">
+                <h3 class="blog-footer__title">Contato</h3>
+                <ul class="blog-footer__list">
+                    <li><span class="mdi mdi-email-outline" aria-hidden="true"></span>
+                        <a href="mailto:contato@updancexperience.com">contato@updancexperience.com</a></li>
+                    <li><span class="mdi mdi-whatsapp" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">WhatsApp da equipe</a></li>
+                    <li><span class="mdi mdi-map-marker-outline" aria-hidden="true"></span> Rio de Janeiro, RJ</li>
+                    <li><span class="mdi mdi-clock-outline" aria-hidden="true"></span> Seg a Sex, 9h&ndash;18h</li>
+                </ul>
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-3 blog-footer__col">
+                <h3 class="blog-footer__title">Da Galeria</h3>
+                <ul class="blog-footer__gallery" aria-hidden="true">
+                    <li><span></span></li><li><span></span></li><li><span></span></li>
+                    <li><span></span></li><li><span></span></li><li><span></span></li>
+                </ul>
+            </div>
+
+        </div>
+    </div>
+    <div class="blog-footer__bar">
+        <small>
+            &copy; <span id="udx-year">2026</span> <b>Up Dance Xperience</b> &middot;
+            Todos os direitos reservados &middot;
+            Feito com <i>groove</i> no Rio de Janeiro.
+        </small>
+    </div>
+</footer>
+
+<!-- ======================================================
+     MENU FLUTUANTE RADIAL  (bloco idêntico ao do performer-analyzer)
+====================================================== -->
+<div class="udx-fab" id="udxFab" data-pane="destaques" aria-hidden="true">
+    <nav class="udx-fab__radial" id="udxFabRadial" aria-label="Atalhos do blog">
+        <button class="udx-fab__core" id="udxFabCore"
+                aria-label="Abrir menu de atalhos" aria-expanded="false" aria-controls="udxFabRadial">
+            <span class="mdi mdi-menu udx-fab__core-icon" aria-hidden="true"></span>
+        </button>
+    </nav>
+    <div class="udx-fab__tabs" role="tablist" aria-label="Sessões do blog">
+        <span class="udx-fab__tabs-thumb" aria-hidden="true"></span>
+        <button class="udx-fab__tab"           data-pane="trilhas"   role="tab" aria-selected="false">Trilhas</button>
+        <button class="udx-fab__tab is-active" data-pane="destaques" role="tab" aria-selected="true">Apps</button>
+        <button class="udx-fab__tab"           data-pane="clube"     role="tab" aria-selected="false">Clube</button>
+    </div>
+</div>
+
+<button class="to-top" id="toTop" aria-label="Voltar ao topo">
+    <span class="mdi mdi-arrow-up" aria-hidden="true"></span>
+</button>
+
+<script>
+/* Ano do rodapé */
+(function () { var y = document.getElementById("udx-year"); if (y) y.textContent = new Date().getFullYear(); }());
+
+/* Voltar ao topo */
+(function () {
+    "use strict";
+    var btn = document.getElementById("toTop");
+    if (!btn) return;
+    window.addEventListener("scroll", function () {
+        btn.classList.toggle("show", window.pageYOffset > 600);
+    }, { passive: true });
+    btn.addEventListener("click", function () {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+}());
+
+/* FAB radial — aba inicial "destaques" (Apps) */
+(function () {
+    "use strict";
+
+    var fab    = document.getElementById("udxFab");
+    var radial = document.getElementById("udxFabRadial");
+    var core   = document.getElementById("udxFabCore");
+    if (!fab || !radial || !core) return;
+
+    var tabsContainer = fab.querySelector(".udx-fab__tabs");
+    var thumb         = fab.querySelector(".udx-fab__tabs-thumb");
+    var tabs          = fab.querySelectorAll(".udx-fab__tab");
+
+    var PANES = {
+        trilhas: [
+            { pos:"tl",  icon:"mdi-compass-outline",                    label:"Trilhas",  href:"/src/tracks/trilhas.html"  },
+            { pos:"top", icon:"mdi-newspaper-variant-multiple-outline", label:"Recentes", href:"#recentes" },
+            { pos:"tr",  icon:"mdi-message-video",                      label:"Clube",    href:"#clube"    },
+            { pos:"bl",  icon:"mdi-account-outline",                    label:"Acessar",  href:"#acessarHref" },
+            { pos:"br",  icon:"mdi-arrow-up",                           label:"Topo",     href:"#topo"     }
+        ],
+        destaques: [
+            { pos:"tl",  icon:"mdi-human-greeting",        label:"Performance",    href:"https://app.updance.workers.dev" },
+            { pos:"top", icon:"mdi-metronome-tick",        label:"Ritmo",          href:"#ritmo"       },
+            { pos:"tr",  icon:"mdi-head-snowflake",        label:"Percepção",      href:"#percepcao"   },
+            /*{ pos:"bl",  icon:"mdi-cog-sync",              label:"Composição",     href:"#composicao"  },*/
+            { pos:"bl",  icon:"mdi-apps",                  label:"Apps",           href:"/src/apps/apps.html"  },
+            { pos:"br",  icon:"mdi-consolidate",           label:"Movimento",      href:"#movimento"   }
+        ],
+        clube: [
+            { pos:"tl",  icon:"mdi-map-marker-path",       label:"Guias",     href:"#guias"     },
+            { pos:"top", icon:"mdi-school-outline",        label:"Tutoriais", href:"#tutoriais" },
+            { pos:"tr",  icon:"mdi-book-open-variant",     label:"Ebooks",    href:"#ebooks"    },
+            /*{ pos:"bl",  icon:"mdi-lightbulb-on-outline",  label:"Dicas",     href:"#dicas"     },*/
+            { pos:"bl",  icon:"mdi-card-account-details-star-outline",  label:"Clube",     href:"/src/clube/clube.html"     },
+            { pos:"br",  icon:"mdi-lan-connect",      label:"Cursos",    href:"#cursos"    }
+        ]
+    };
+
+    var swapLock = false;
+    function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+
+    function renderPane(name){
+        var items = radial.querySelectorAll(".udx-fab__item");
+        for (var i = 0; i < items.length; i++) items[i].remove();
+        PANES[name].forEach(function(it){
+            var a = document.createElement("a");
+            a.className = "udx-fab__item udx-fab__item--" + it.pos;
+            a.href = it.href;
+            a.setAttribute("aria-label", it.label);
+            a.innerHTML = '<span class="mdi ' + it.icon + '" aria-hidden="true"></span><em>' + it.label + '</em>';
+            a.addEventListener("click", closeRadial);
+            radial.insertBefore(a, core);
+        });
+        fab.setAttribute("data-pane", name);
+    }
+    function moveThumbTo(tab){
+        var tabsRect = tabsContainer.getBoundingClientRect();
+        var tabRect  = tab.getBoundingClientRect();
+        thumb.style.width = tabRect.width + "px";
+        thumb.style.transform = "translateX(" + (tabRect.left - tabsRect.left) + "px)";
+    }
+    function updateVisibility(){
+        var threshold = Math.max(window.innerHeight * 0.6, 380);
+        var show = window.pageYOffset > threshold;
+        fab.classList.toggle("is-visible", show);
+        fab.setAttribute("aria-hidden", show ? "false" : "true");
+        if (!show) closeRadial();
+    }
+    window.addEventListener("scroll", updateVisibility, { passive: true });
+    window.addEventListener("resize", updateVisibility);
+    updateVisibility();
+
+    function openRadial(){
+        radial.classList.add("is-open");
+        fab.classList.add("is-open");
+        core.setAttribute("aria-expanded", "true");
+        core.querySelector(".udx-fab__core-icon").classList.replace("mdi-menu", "mdi-close");
+        requestAnimationFrame(function(){
+            var active = fab.querySelector(".udx-fab__tab.is-active");
+            if (active) moveThumbTo(active);
+        });
+    }
+    function closeRadial(){
+        radial.classList.remove("is-open", "is-collapsing");
+        fab.classList.remove("is-open");
+        core.setAttribute("aria-expanded", "false");
+        var ic = core.querySelector(".udx-fab__core-icon");
+        if (ic.classList.contains("mdi-close")) ic.classList.replace("mdi-close", "mdi-menu");
+    }
+    async function substitutePane(paneName){
+        if (swapLock) return;
+        swapLock = true;
+        radial.classList.add("is-collapsing");
+        fab.setAttribute("data-pane", paneName);
+        await wait(420);
+        renderPane(paneName);
+        core.classList.remove("is-pulsing");
+        void core.offsetWidth;
+        core.classList.add("is-pulsing");
+        void radial.offsetWidth;
+        await wait(80);
+        radial.classList.remove("is-collapsing");
+        await wait(640);
+        swapLock = false;
+    }
+
+    core.addEventListener("click", function(e){
+        e.stopPropagation();
+        if (radial.classList.contains("is-open")) closeRadial();
+        else openRadial();
+    });
+    tabs.forEach(function(tab){
+        tab.addEventListener("click", function(e){
+            e.stopPropagation();
+            if (tab.classList.contains("is-active") && radial.classList.contains("is-open")) return;
+            tabs.forEach(function(t){
+                t.classList.remove("is-active");
+                t.setAttribute("aria-selected", "false");
+            });
+            tab.classList.add("is-active");
+            tab.setAttribute("aria-selected", "true");
+            moveThumbTo(tab);
+            if (radial.classList.contains("is-open")) substitutePane(tab.dataset.pane);
+            else { renderPane(tab.dataset.pane); openRadial(); }
+        });
+    });
+    document.addEventListener("click", function(e){ if (!fab.contains(e.target)) closeRadial(); });
+    window.addEventListener("resize", function(){
+        var active = fab.querySelector(".udx-fab__tab.is-active");
+        if (active) moveThumbTo(active);
+    });
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function(){
+            var active = fab.querySelector(".udx-fab__tab.is-active");
+            if (active) moveThumbTo(active);
+        });
+    }
+    renderPane("destaques");
+}());
+
+/* ─────────────────────────────────────────────────────────────
+   Tema (claro/escuro)
+   No performer-analyzer a alternância mora em fpsCalculate.js, que
+   esta página não carrega. Aqui ela é local e usa o MESMO contrato
+   do bootstrap anti-FOUC do <head>: chave 'theme' no localStorage,
+   valores 'dark' | 'light', atributo data-bs-theme no <html>.
+───────────────────────────────────────────────────────────── */
+(function () {
+    "use strict";
+
+    var root   = document.documentElement;
+    var toggle = document.getElementById('darkModeToggle');
+    if (!toggle) return;
+
+    var lightIcon = document.querySelector('.mlab-theme .light-icon');
+    var darkIcon  = document.querySelector('.mlab-theme .dark-icon');
+
+    function reflect(theme) {
+        var isDark = theme === 'dark';
+        toggle.checked = isDark;
+        if (lightIcon) lightIcon.style.display = isDark ? 'none' : '';
+        if (darkIcon)  darkIcon.style.display  = isDark ? '' : 'none';
+    }
+
+    function apply(theme) {
+        root.setAttribute('data-bs-theme', theme);
+        try { localStorage.setItem('theme', theme); } catch (_) { /* segue sem persistir */ }
+        reflect(theme);
+    }
+
+    reflect(root.getAttribute('data-bs-theme') === 'light' ? 'light' : 'dark');
+
+    toggle.addEventListener('change', function () {
+        apply(toggle.checked ? 'dark' : 'light');
+    });
+}());
+
+/* ─────────────────────────────────────────────────────────────
+   Conexões de movimento — sorteador de três eixos
+   Fonte única dos dados: AXES. Cores vêm dos tokens CSS (.mlab-axis--*),
+   o script não conhece nenhum valor de cor.
+───────────────────────────────────────────────────────────── */
+(function () {
+    "use strict";
+
+    var SVG_NS      = 'http://www.w3.org/2000/svg';
+    var CENTER      = 410;      // centro do viewBox 820 × 820
+    var NODE_RADIUS = 42;
+    var LABEL_MAX   = 67;       // largura útil do rótulo na linha de base (corda do disco − folga)
+    var LABEL_MIN   = 9.5;      // menor corpo aceito antes de comprimir os glifos
+    var SPIN_MS     = 3000;
+    var HISTORY_MAX = 8;
+
+    var AXIS_NAMES  = ['principal', 'secondary', 'external'];
+    var RADII       = { principal: 177, secondary: 270, external: 363 };
+    var SPIN_DIR    = { principal: 1,   secondary: -1,  external: 1 };      // 1 = horário
+    var EXTRA_TURNS = { principal: 720, secondary: 720, external: 1080 };   // graus além do alinhamento
+
+    var AXES = {
+        principal: [
+            { id: 'pulso',     name: 'Pulso',     icon: 'pulse', angle: 225, guide: 'Marque o pulso da música com pequenas flexões e extensões dos joelhos.' },
+            { id: 'balanco',   name: 'Balanço',   icon: 'sway',  angle: 315, guide: 'Transfira o peso de um lado para o outro, mantendo um balanço contínuo.' },
+            { id: 'caminhada', name: 'Caminhada', icon: 'walk',  angle: 90,  guide: 'Caminhe com passos rítmicos, alternando os apoios.' }
+        ],
+        secondary: [
+            { id: 'wave',         name: 'Wave',         icon: 'wave',     angle: 135, guide: 'Acrescente uma onda que percorra os braços ou o tronco, sem perder a base.' },
+            { id: 'roll',         name: 'Roll',         icon: 'roll',     angle: 45,  guide: 'Acrescente movimentos circulares de ombros ou tronco, dentro de uma amplitude confortável.' },
+            { id: 'fragmentacao', name: 'Fragmentação', icon: 'fragment', angle: 270, guide: 'Divida o movimento em partes, com pausas breves entre elas.' }
+        ],
+        external: [
+            { id: 'niveis', name: 'Níveis', icon: 'levels', angle: 225, variants: [
+                ['baixo', 'Explore uma altura baixa, flexionando os joelhos dentro de uma amplitude confortável.'],
+                ['médio', 'Explore uma altura média, com os joelhos levemente flexionados.'],
+                ['alto',  'Explore uma postura alongada, elevando os braços sem exigir saltos.']
+            ] },
+            { id: 'direcoes', name: 'Direções', icon: 'direction', angle: 315, variants: [
+                ['à frente',    'Oriente o gesto e os passos para a frente.'],
+                ['para trás',   'Oriente o gesto para trás e use passos pequenos quando houver espaço.'],
+                ['à esquerda',  'Oriente o gesto e o deslocamento para a esquerda.'],
+                ['à direita',   'Oriente o gesto e o deslocamento para a direita.'],
+                ['em diagonal', 'Oriente o gesto e os passos em diagonal.']
+            ] },
+            { id: 'velocidade', name: 'Velocidade', icon: 'speed', angle: 135, variants: [
+                ['lenta',    'Prolongue o gesto secundário por 4 tempos, mantendo a base rítmica.'],
+                ['moderada', 'Desenvolva o gesto secundário em 2 tempos.'],
+                ['rápida',   'Execute o gesto secundário em 1 tempo e retome a base.']
+            ] },
+            { id: 'intensidade', name: 'Intensidade', icon: 'energy', angle: 45, variants: [
+                ['suave',    'Use pouca força e transições leves, mantendo os movimentos visíveis.'],
+                ['moderada', 'Use energia equilibrada, com gestos claros e controle corporal.'],
+                ['forte',    'Acentue a energia dos gestos, mantendo controle e evitando impactos desnecessários.']
+            ] }
+        ]
+    };
+
+    /* Pictogramas dos movimentos (traço; a cor vem de .mlab-node__icon) */
+    var ICONS = {
+        pulse:     '<path d="M-18 0h8l5-13 8 26 5-13h10"/>',
+        sway:      '<path d="M-20 3Q0-22 20 3M-20 3l2-8m-2 8 8-1M20 3l-2-8m2 8-8-1"/>',
+        walk:      '<ellipse cx="-7" cy="-5" rx="5" ry="11" transform="rotate(-25)"/><ellipse cx="9" cy="6" rx="5" ry="11" transform="rotate(-25)"/>',
+        wave:      '<path d="M-22 0Q-11-22 0 0T22 0"/>',
+        roll:      '<path d="M14-10A17 17 0 1 0 17 7M14-10h-10m10 0 1 10"/>',
+        fragment:  '<path d="M-19-9h9m8 0h9m8 0h4M-19 9h9m8 0h9m8 0h4"/>',
+        levels:    '<path d="M-20 13h13V2H6v-14h15"/>',
+        direction: '<path d="M0-20v40m-20-20h40M0-20l-5 6m5-6 5 6M20 0l-6-5m6 5-6 5M0 20l-5-6m5 6 5-6M-20 0l6-5m-6 5 6 5"/>',
+        speed:     '<path d="M-19 12a21 21 0 0 1 38 0M0 10l11-15M-24-10h9m-13 8h10"/>',
+        energy:    '<path d="M4-20-13 3H0l-4 17L14-4H2Z"/>'
+    };
+
+    function byId(id) { return document.getElementById(id); }
+    function cap(s)   { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+    var stage         = byId('mlabStage');
+    var wheel         = byId('mlabWheel');
+    var wheelDesc     = byId('mlabWheelDesc');
+    var ringsLayer    = byId('mlabRings');
+    var orbitLayer    = byId('mlabOrbitEffects');
+    var trailsLayer   = byId('mlabTrails');
+    var nodesLayer    = byId('mlabNodes');
+    var connection    = byId('mlabConnection');
+    var centerCaption = byId('mlabCenterCaption');
+    var spinStatus    = byId('mlabSpinStatus');
+    var phrasesSel    = byId('mlabPhrases');
+    var durationSel   = byId('mlabDuration');
+    var drawBtn       = byId('mlabDraw');
+    var drawLabel     = byId('mlabDrawLabel');
+    var emptyMsg      = byId('mlabEmpty');
+    var resultContent = byId('mlabResultContent');
+    var chipsBox      = byId('mlabChips');
+    var activityEl    = byId('mlabActivity');
+    var stepsEl       = byId('mlabSteps');
+    var clockEl       = byId('mlabClock');
+    var startBtn      = byId('mlabStart');
+    var startIcon     = byId('mlabStartIcon');
+    var startLabel    = byId('mlabStartLabel');
+    var resetBtn      = byId('mlabReset');
+    var copyBtn       = byId('mlabCopy');
+    var printBtn      = byId('mlabPrint');
+    var noticeEl      = byId('mlabNotice');
+    var clearBtn      = byId('mlabClear');
+    var historyList   = byId('mlabHistory');
+    var historyEmpty  = byId('mlabHistoryEmpty');
+    if (!stage || !wheel || !drawBtn) return;
+
+    var axisSelect = {}, spinTime = {}, accentGroup = {};
+    var nodeEl = {}, trailParts = {}, labelEls = [];
+    AXIS_NAMES.forEach(function (axis) {
+        axisSelect[axis] = byId('mlab' + cap(axis));
+        spinTime[axis]   = byId('mlabSpinTime' + cap(axis));
+    });
+
+    /* ───────── geometria ───────── */
+    function svgEl(tag, attrs) {
+        var el = document.createElementNS(SVG_NS, tag);
+        Object.keys(attrs).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+        return el;
+    }
+    function point(radius, angle) {
+        var rad = angle * Math.PI / 180;
+        return { x: CENTER + radius * Math.cos(rad), y: CENTER + radius * Math.sin(rad) };
+    }
+    function arcPath(radius, start, end) {
+        var a = point(radius, start), b = point(radius, end);
+        return 'M' + a.x + ' ' + a.y + 'A' + radius + ' ' + radius + ' 0 0 ' + (end > start ? 1 : 0) + ' ' + b.x + ' ' + b.y;
+    }
+    function modulo(angle) { return ((angle % 360) + 360) % 360; }
+
+    /* Tamanho do rótulo decidido pelo comprimento do nome (vale para todo
+       elemento novo que entrar em AXES, não só para um id específico). */
+    function labelClass(name) {
+        if (name.length >= 10) return 'mlab-node__label mlab-node__label--sm';
+        if (name.length >= 8)  return 'mlab-node__label mlab-node__label--md';
+        return 'mlab-node__label';
+    }
+    /* Ajuste fino com a fonte realmente carregada: se o rótulo passar da
+       largura do disco, reduz o corpo até LABEL_MIN e só então comprime os
+       glifos. Onde não há medição de texto, valem os tamanhos das classes. */
+    function measure(t) {
+        try { return t.getComputedTextLength(); } catch (_) { return 0; }
+    }
+    function fitLabels() {
+        labelEls.forEach(function (t) {
+            if (typeof t.getComputedTextLength !== 'function') return;
+            t.style.fontSize = '';
+            t.removeAttribute('textLength');
+            t.removeAttribute('lengthAdjust');
+            var w = measure(t);
+            if (!(w > LABEL_MAX)) return;
+            var base = parseFloat(window.getComputedStyle(t).fontSize) || 11;
+            var size = Math.max(LABEL_MIN, Math.floor(base * LABEL_MAX / w * 10) / 10);
+            t.style.fontSize = size + 'px';
+            if (measure(t) > LABEL_MAX) {
+                t.setAttribute('textLength', String(LABEL_MAX));
+                t.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+            }
+        });
+    }
+
+    /* ───────── montagem da roda ───────── */
+    AXIS_NAMES.forEach(function (axis) {
+        var radius    = RADII[axis];
+        var dir       = SPIN_DIR[axis];
+        var axisClass = 'mlab-axis--' + axis;
+
+        ringsLayer.appendChild(svgEl('circle', { cx: CENTER, cy: CENTER, r: radius, 'class': 'mlab-ring ' + axisClass }));
+
+        var from = point(radius, dir > 0 ? 175 : 192);
+        var to   = point(radius, dir > 0 ? 192 : 175);
+        ringsLayer.appendChild(svgEl('path', {
+            d: 'M' + from.x + ' ' + from.y + 'A' + radius + ' ' + radius + ' 0 0 ' + (dir > 0 ? 1 : 0) + ' ' + to.x + ' ' + to.y,
+            'class': 'mlab-ring-arrow ' + axisClass,
+            'marker-end': 'url(#mlabArrow' + cap(axis) + ')'
+        }));
+
+        var accent = svgEl('g', { id: 'mlabAccent-' + axis, 'class': axisClass });
+        [15, 135, 255].forEach(function (angle) {
+            accent.appendChild(svgEl('path', { d: arcPath(radius, angle, angle + 34), 'class': 'mlab-orbit-accent' }));
+        });
+        orbitLayer.appendChild(accent);
+        accentGroup[axis] = accent;
+
+        AXES[axis].forEach(function (item) {
+            item.pos = point(radius, item.angle);
+
+            trailParts[item.id] = [];
+            for (var i = 0; i < 5; i++) {
+                var trail = svgEl('path', {
+                    'class': 'mlab-trail ' + axisClass,
+                    'stroke-width': i === 0 ? 12 : 8,
+                    opacity: Math.max(0.03, 0.21 - i * 0.04)
+                });
+                trailsLayer.appendChild(trail);
+                trailParts[item.id].push(trail);
+            }
+
+            var g = svgEl('g', {
+                id: 'mlabNode-' + item.id,
+                'class': 'mlab-node ' + axisClass,
+                transform: 'translate(' + item.pos.x + ' ' + item.pos.y + ')'
+            });
+            g.appendChild(svgEl('circle', { r: NODE_RADIUS + 1, 'class': 'mlab-node__halo' }));
+            g.appendChild(svgEl('circle', { r: NODE_RADIUS,     'class': 'mlab-node__disc' }));
+            var icon = svgEl('g', { transform: 'translate(0 -13)', 'class': 'mlab-node__icon' });
+            icon.innerHTML = ICONS[item.icon];
+            g.appendChild(icon);
+            var label = svgEl('text', { x: 0, y: 21, 'text-anchor': 'middle', 'class': labelClass(item.name) });
+            label.textContent = item.name;
+            g.appendChild(label);
+            labelEls.push(label);
+            nodesLayer.appendChild(g);
+            nodeEl[item.id] = g;
+
+            var opt = document.createElement('option');
+            opt.value = item.id;
+            opt.textContent = item.name;
+            axisSelect[axis].appendChild(opt);
+        });
+    });
+
+    /* Derivados da geometria — evita números mágicos duplicados no CSS */
+    stage.style.setProperty('--mlab-link-len', String(RADII.external - RADII.principal));
+    fitLabels();
+    if (document.fonts && document.fonts.ready) { document.fonts.ready.then(fitLabels); }
+
+    /* Métricas do hero, calculadas a partir de AXES */
+    (function () {
+        var elements = 0, combos = 1, variants = 0;
+        AXIS_NAMES.forEach(function (axis) { elements += AXES[axis].length; combos *= AXES[axis].length; });
+        AXES.external.forEach(function (item) { variants += item.variants.length; });
+        var out = { mlabStatAxes: AXIS_NAMES.length, mlabStatElements: elements, mlabStatCombos: combos, mlabStatVariants: variants };
+        Object.keys(out).forEach(function (id) { var el = byId(id); if (el) el.textContent = String(out[id]); });
+    }());
+
+    /* ───────── estado ───────── */
+    var current = null, previousKey = '', previousVariant = '';
+    var recent = [];
+    var timerId = null, remaining = 60, running = false, spinning = false;
+    var rotations = { principal: 0, secondary: 0, external: 0 };
+
+    function positionAxis(axis, rotation) {
+        rotations[axis] = rotation;
+        accentGroup[axis].setAttribute('transform', 'rotate(' + rotation + ' ' + CENTER + ' ' + CENTER + ')');
+        var dir = SPIN_DIR[axis];
+        AXES[axis].forEach(function (item) {
+            var angle = item.angle + rotation;
+            trailParts[item.id].forEach(function (path, index) {
+                path.setAttribute('d', arcPath(RADII[axis], angle - dir * (15 + index * 10), angle - dir * (24 + index * 10)));
+            });
+            item.pos = point(RADII[axis], angle);
+            nodeEl[item.id].setAttribute('transform', 'translate(' + item.pos.x + ' ' + item.pos.y + ')');
+        });
+    }
+
+    function lockControls(locked) {
+        spinning = locked;
+        [drawBtn, axisSelect.principal, axisSelect.secondary, axisSelect.external,
+         durationSel, phrasesSel, printBtn, startBtn, resetBtn, copyBtn].forEach(function (el) { el.disabled = locked; });
+        wheel.setAttribute('aria-busy', String(locked));
+        stage.classList.toggle('is-spinning', locked);
+        stage.classList.toggle('is-aligned', !locked);
+        drawLabel.textContent = locked ? 'Girando e alinhando…' : 'Sortear combinação';
+    }
+
+    function prefersReducedMotion() {
+        return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    function spinToSelection(selection, onComplete) {
+        var picked = { principal: selection.p, secondary: selection.s, external: selection.e };
+        var starts = { principal: rotations.principal, secondary: rotations.secondary, external: rotations.external };
+        var ends = {};
+        AXIS_NAMES.forEach(function (axis) {
+            var target = modulo(-picked[axis].angle);
+            var start  = starts[axis];
+            ends[axis] = SPIN_DIR[axis] > 0
+                ? start + modulo(target - start) + EXTRA_TURNS[axis]
+                : start - modulo(start - target) - EXTRA_TURNS[axis];
+        });
+
+        var started = null, lastSeconds = -1;
+        function countdown(seconds) {
+            if (seconds === lastSeconds) return;
+            lastSeconds = seconds;
+            AXIS_NAMES.forEach(function (axis) { spinTime[axis].textContent = seconds > 0 ? seconds + ' s' : '✓'; });
+            centerCaption.textContent = seconds > 0 ? 'Alinhamento em ' + seconds + ' s' : 'Alinhados • pronto para treinar';
+        }
+        function finish() {
+            AXIS_NAMES.forEach(function (axis) { positionAxis(axis, modulo(ends[axis])); });
+            countdown(0);
+            onComplete();
+        }
+
+        /* Movimento reduzido: alinha sem a animação de 3 s. */
+        if (prefersReducedMotion()) { finish(); return; }
+
+        countdown(Math.ceil(SPIN_MS / 1000));
+        function frame(time) {
+            if (started === null) started = time;
+            var elapsed  = time - started;
+            var progress = Math.min(1, elapsed / SPIN_MS);
+            var eased    = 1 - Math.pow(1 - progress, 2);
+            countdown(Math.max(0, Math.ceil((SPIN_MS - elapsed) / 1000)));
+            AXIS_NAMES.forEach(function (axis) { positionAxis(axis, starts[axis] + (ends[axis] - starts[axis]) * eased); });
+            if (progress < 1) { requestAnimationFrame(frame); } else { finish(); }
+        }
+        requestAnimationFrame(frame);
+    }
+
+    function randomIndex(n) {
+        var c = window.crypto;
+        if (!c || typeof c.getRandomValues !== 'function') return Math.floor(Math.random() * n);
+        var buffer = new Uint32Array(1), limit = Math.floor(4294967296 / n) * n;
+        do { c.getRandomValues(buffer); } while (buffer[0] >= limit);
+        return buffer[0] % n;
+    }
+
+    /* ───────── cronômetro ───────── */
+    function formatClock(seconds) {
+        return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+    }
+    function setStartState(label, playing) {
+        startLabel.textContent = label;
+        startIcon.classList.toggle('mdi-play', !playing);
+        startIcon.classList.toggle('mdi-pause', playing);
+    }
+    function stopTimer() {
+        clearInterval(timerId);
+        timerId = null;
+        running = false;
+        setStartState('Iniciar', false);
+    }
+    function resetTimer() {
+        stopTimer();
+        remaining = Number(durationSel.value);
+        clockEl.textContent = formatClock(remaining);
+    }
+
+    /* ───────── sorteio ───────── */
+    function draw() {
+        if (spinning) return;
+
+        var pools = AXIS_NAMES.map(function (axis) {
+            var fixed = axisSelect[axis].value;
+            return AXES[axis].filter(function (item) { return !fixed || item.id === fixed; });
+        });
+        var combinations = [];
+        pools[0].forEach(function (p) {
+            pools[1].forEach(function (s) {
+                pools[2].forEach(function (e) {
+                    combinations.push({ p: p, s: s, e: e, key: [p.id, s.id, e.id].join('|') });
+                });
+            });
+        });
+        var candidates = combinations.length > 1
+            ? combinations.filter(function (c) { return c.key !== previousKey; })
+            : combinations;
+        var selection = candidates[randomIndex(candidates.length)];
+
+        /* Com os três eixos fixados só existe uma combinação: a variação é o
+           único grau de liberdade, então não repete a imediatamente anterior. */
+        var variants = selection.e.variants;
+        if (selection.key === previousKey && variants.length > 1) {
+            variants = variants.filter(function (v) { return v[0] !== previousVariant; });
+        }
+        selection.variant  = variants[randomIndex(variants.length)];
+        selection.phrases  = Number(phrasesSel.value);
+        selection.duration = Number(durationSel.value);
+
+        resetTimer();
+        lockControls(true);
+        resultContent.hidden = true;
+        resultContent.classList.remove('is-revealed');
+        emptyMsg.hidden = false;
+        emptyMsg.textContent = 'Os três círculos estão girando. A atividade será liberada após o alinhamento.';
+        stage.classList.remove('has-result');
+        Object.keys(nodeEl).forEach(function (id) { nodeEl[id].classList.remove('is-active'); });
+        connection.setAttribute('d', '');
+        centerCaption.textContent = 'Conectando os eixos…';
+        noticeEl.textContent = '';
+        spinStatus.textContent = 'Observe o giro durante 3 segundos. A atividade será exibida ao finalizar.';
+
+        spinToSelection(selection, function () {
+            current = selection;
+            previousKey = current.key;
+            previousVariant = current.variant[0];
+            lockControls(false);
+            render();
+            recent.unshift(Object.assign({}, current));
+            recent = recent.slice(0, HISTORY_MAX);
+            renderHistory();
+            noticeEl.textContent = 'Elementos alinhados. Sua atividade está pronta para o treino.';
+            spinStatus.textContent = 'Alinhados: ' + current.p.name + ' + ' + current.s.name + ' + ' + current.e.name;
+        });
+    }
+
+    function instructions(c) {
+        return [
+            c.p.guide,
+            c.s.guide,
+            c.variant[1],
+            'Monte uma sequência de ' + c.phrases + ' × 8 tempos (' + (c.phrases * 8) + ' tempos). Repita durante ' +
+                c.duration + ' segundos, variando a forma de conectar os gestos.'
+        ];
+    }
+    function activityTitle(c) {
+        return c.p.name + ' + ' + c.s.name + ' · ' + c.e.name + ': ' + c.variant[0];
+    }
+
+    function render() {
+        var c = current;
+        emptyMsg.hidden = true;
+        resultContent.hidden = false;
+        activityEl.textContent = activityTitle(c);
+
+        chipsBox.replaceChildren();
+        [['principal', c.p], ['secondary', c.s], ['external', c.e]].forEach(function (pair) {
+            var span = document.createElement('span');
+            span.className = 'mlab-chip mlab-axis--' + pair[0];
+            span.textContent = pair[1].name;
+            chipsBox.appendChild(span);
+        });
+
+        stepsEl.replaceChildren();
+        instructions(c).forEach(function (text) {
+            var li = document.createElement('li');
+            li.textContent = text;
+            stepsEl.appendChild(li);
+        });
+
+        var activeIds = [c.p.id, c.s.id, c.e.id];
+        Object.keys(nodeEl).forEach(function (id) {
+            nodeEl[id].classList.toggle('is-active', activeIds.indexOf(id) !== -1);
+        });
+        stage.classList.add('has-result');
+        connection.setAttribute('d',
+            'M' + c.p.pos.x + ' ' + c.p.pos.y + 'L' + c.s.pos.x + ' ' + c.s.pos.y + 'L' + c.e.pos.x + ' ' + c.e.pos.y);
+        centerCaption.textContent = 'Alinhados • pronto para treinar';
+        wheelDesc.textContent = 'Combinação sorteada: ' + activityTitle(c);
+        [startBtn, resetBtn, copyBtn].forEach(function (el) { el.disabled = false; });
+
+        /* Reinicia a animação de entrada a cada resultado */
+        resultContent.classList.remove('is-revealed');
+        void resultContent.offsetWidth;
+        resultContent.classList.add('is-revealed');
+    }
+
+    function renderHistory() {
+        historyList.replaceChildren();
+        historyEmpty.hidden = recent.length > 0;
+        recent.forEach(function (c) {
+            var li = document.createElement('li');
+            li.textContent = activityTitle(c) + ' — ' + c.phrases + ' × 8 tempos';
+            historyList.appendChild(li);
+        });
+    }
+
+    /* ───────── eventos ───────── */
+    drawBtn.addEventListener('click', draw);
+
+    startBtn.addEventListener('click', function () {
+        if (running) { stopTimer(); setStartState('Continuar', false); return; }
+        if (remaining === 0) resetTimer();
+        running = true;
+        setStartState('Pausar', true);
+        var deadline = Date.now() + remaining * 1000;
+        timerId = setInterval(function () {
+            remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+            clockEl.textContent = formatClock(remaining);
+            if (remaining === 0) {
+                stopTimer();
+                noticeEl.textContent = 'Tempo concluído! Reflita sobre a conexão e experimente outra combinação.';
+            }
+        }, 200);
+    });
+
+    resetBtn.addEventListener('click', resetTimer);
+
+    durationSel.addEventListener('change', function () {
+        resetTimer();
+        if (current) { current.duration = Number(durationSel.value); render(); }
+    });
+    phrasesSel.addEventListener('change', function () {
+        if (current) { current.phrases = Number(phrasesSel.value); render(); }
+    });
+
+    clearBtn.addEventListener('click', function () {
+        recent = [];
+        renderHistory();
+        noticeEl.textContent = 'Histórico limpo.';
+    });
+
+    copyBtn.addEventListener('click', function () {
+        if (!current) return;
+        var text = activityTitle(current) + '\n\n' +
+            instructions(current).map(function (s, i) { return (i + 1) + '. ' + s; }).join('\n');
+
+        function legacyCopy() {
+            var area = document.createElement('textarea');
+            area.value = text;
+            area.style.position = 'fixed';
+            area.style.opacity = '0';
+            document.body.appendChild(area);
+            area.select();
+            var copied = false;
+            try { copied = document.execCommand('copy'); } catch (_) { copied = false; }
+            area.remove();
+            noticeEl.textContent = copied ? 'Atividade copiada.' : 'Selecione e copie o texto da atividade diretamente.';
+        }
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(text)
+                .then(function () { noticeEl.textContent = 'Atividade copiada.'; })
+                .catch(legacyCopy);
+        } else {
+            legacyCopy();
+        }
+    });
+
+    printBtn.addEventListener('click', function () { window.print(); });
+
+    resetTimer();
+}());
+
+/* ─────────────────────────────────────────────────────────────
+   Guard de sessão + identificação de membro
+   Mesma lógica do performer-analyzer:
+     • GET /api/me            → sem email → login no blog
+     • Multi-tipo             → types.join(' · ') no #typeBadge
+     • POST /api/member/logout → location.href = '/'
+   A proteção real é server-side (isProtectedAppPath em index.js);
+   este guard é defesa em profundidade e preenche a identidade.
+───────────────────────────────────────────────────────────── */
+(function () {
+    "use strict";
+
+    var typeBadge      = document.getElementById('typeBadge');
+    var typeBadgeLabel = document.getElementById('typeBadgeLabel');
+    var userChip       = document.getElementById('userChip');
+    var userEmail      = document.getElementById('userEmail');
+    var btnSair        = document.getElementById('sair');
+
+    fetch('/api/me', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (u) {
+            if (!u || !u.email) { location.href = 'https://blog.updance.workers.dev/entrar/'; return; }
+
+            var types = (Array.isArray(u.types) && u.types.length)
+                ? u.types
+                : [u.type || 'Free'];
+
+            if (typeBadgeLabel) typeBadgeLabel.textContent = types.join(' · ');
+            if (typeBadge)      typeBadge.hidden = false;
+
+            if (userEmail) userEmail.textContent = u.email;
+            if (userChip)  userChip.hidden = false;
+        })
+        .catch(function (err) {
+            console.error('[udx-movement-lab-guard] falha em /api/me:', err);
+            /* silencia — server-side já protege; página segue utilizável */
+        });
+
+    if (btnSair) {
+        btnSair.addEventListener('click', function () {
+            fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
+                .catch(function () {})
+                .finally(function () { location.href = '/'; });
+        });
+    }
+}());
+
+</script>
+</body>
+
+</html>

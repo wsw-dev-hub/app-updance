@@ -21,6 +21,7 @@
  *
  * Páginas protegidas: /membros/*, /apps/*, /src/performer-analyzer/*,
  * /src/rhythm-analyzer/* e /src/rhythm-pedagogico/* (sessão de membro); /admin/* (admin).
+ * /src/movement-lab/* (sessão de membro); /admin/* (admin).
  * Sessões e cookies SEPARADOS: m_session (membro) e a_session (admin).
  *
  * Bindings: KV, DB (D1), ASSETS. Vars: GMAIL_USER. Secrets: GMAIL_APP_PASSWORD, ADMIN_SETUP_KEY.
@@ -294,7 +295,9 @@ export default {
         pathname.startsWith('/src/performer-analyzer/') ||
         pathname.startsWith('/src/rhythm-analyzer/') ||
         pathname.startsWith('/src/ritmo/') ||
-        pathname.startsWith('/src/rhythm-pedagogico/');
+        pathname.startsWith('/src/rhythm-pedagogico/') ||
+        pathname === '/src/movement-lab' ||
+        pathname.startsWith('/src/movement-lab/');
 
       if (isProtectedAppPath) {
         const m = await getMember(request, env);
