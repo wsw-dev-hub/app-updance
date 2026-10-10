@@ -290,6 +290,7 @@
             <div class="mlab-info is-empty" id="mlabInfo" aria-live="polite" aria-atomic="true">
                 <span class="mlab-info__icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" focusable="false"><path id="mlabInfoIcon" d=""/></svg>
+                    <img class="mlab-info__badge" id="mlabInfoBadge" alt="" hidden>
                 </span>
                 <div class="mlab-info__body">
                     <p class="mlab-info__head"><strong id="mlabInfoName"></strong><span class="mlab-info__axis" id="mlabInfoAxis"></span></p>
@@ -675,6 +676,13 @@
     var NODE_RADIUS = 42;
     var HIT_RADIUS  = 46;       // área de clique/toque do nó (um pouco maior que o disco)
     var ICON_SIZE   = 52;       // lado do ícone MDI (desenhado em 24 × 24), centrado no disco
+    /* Badges ilustradas: um arquivo por fundamento, com o MESMO nome do id em
+       AXES (pulso.webp, balanco.webp, …). A badge ocupa o campo do nó — disco
+       mais contorno — e escala com a roda. Enquanto o arquivo não carrega, ou
+       se faltar, o nó continua com o ícone MDI: a roda nunca fica vazia. */
+    var BADGE_DIR   = '/images/badges/';
+    var BADGE_EXT   = '.webp';
+    var BADGE_SIZE  = 2 * (NODE_RADIUS + 2);
     var SPIN_MS     = 3000;
     var HISTORY_MAX = 8;
 
@@ -782,6 +790,7 @@
     var spinStatus    = byId('mlabSpinStatus');
     var infoBox       = byId('mlabInfo');
     var infoIcon      = byId('mlabInfoIcon');
+    var infoBadge     = byId('mlabInfoBadge');
     var infoName      = byId('mlabInfoName');
     var infoAxis      = byId('mlabInfoAxis');
     var infoSummary   = byId('mlabInfoSummary');
@@ -824,6 +833,7 @@
     var timerId = null, remaining = 0, running = false, spinning = false;
     var rotations = { principal: 0, secondary: 0, external: 0 };
     var selectedId = '';
+    var badgeUrl = {};          // id do fundamento → URL da badge (preenchido só depois de carregada)
 
     /* ───────── geometria ───────── */
     function svgEl(tag, attrs) {
@@ -852,6 +862,14 @@
         infoAxis.textContent    = item ? AXIS_LABEL[axis] : '';
         infoSummary.textContent = item ? item.summary : INFO_EMPTY.summary;
 
+        /* Na ficha, a badge substitui o ícone MDI quando já está disponível */
+        var url = item ? (badgeUrl[item.id] || '') : '';
+        infoBox.classList.toggle('has-badge', !!url);
+        if (infoBadge) {
+            if (url) { infoBadge.setAttribute('src', url); } else { infoBadge.removeAttribute('src'); }
+            infoBadge.hidden = !url;
+        }
+
         selectedId = item ? item.id : '';
         Object.keys(nodeEl).forEach(function (id) {
             var on = id === selectedId;
@@ -865,6 +883,21 @@
         g.addEventListener('keydown', function (ev) {
             if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') { ev.preventDefault(); activate(); }
         });
+    }
+
+    /* Carrega a badge fora da roda e só então a aplica ao nó: sem imagem
+       quebrada e sem troca visível no meio do carregamento. */
+    function loadBadge(g, image, axis, item) {
+        var url = BADGE_DIR + item.id + BADGE_EXT;
+        var probe = new Image();
+        probe.onload = function () {
+            image.setAttribute('href', url);
+            image.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url);   // Safari anterior ao 12.1
+            badgeUrl[item.id] = url;
+            g.classList.add('has-badge');
+            if (selectedId === item.id) showInfo(axis, item);     // ficha aberta antes de a imagem chegar
+        };
+        probe.src = url;
     }
 
     /* ───────── montagem da roda ───────── */
@@ -924,8 +957,14 @@
                 transform: 'translate(' + (-ICON_SIZE / 2) + ' ' + (-ICON_SIZE / 2) + ') scale(' + (ICON_SIZE / 24) + ')',
                 'class': 'mlab-node__icon'
             }));
+            var badge = svgEl('image', {
+                x: -BADGE_SIZE / 2, y: -BADGE_SIZE / 2, width: BADGE_SIZE, height: BADGE_SIZE,
+                'class': 'mlab-node__badge', 'aria-hidden': 'true'
+            });
+            g.appendChild(badge);
             g.appendChild(svgEl('circle', { r: HIT_RADIUS, 'class': 'mlab-node__hit' }));
             bindNode(g, axis, item);
+            loadBadge(g, badge, axis, item);
             nodesLayer.appendChild(g);
             nodeEl[item.id] = g;
 

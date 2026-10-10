@@ -321,6 +321,42 @@
 .mlab-stage.has-result .mlab-node:not(.is-active) { opacity: 0.42; }
 .mlab-stage.has-result .mlab-node.is-selected       { opacity: 1; }
 
+/* ---- Badges ilustradas (uma por fundamento) ----
+   A imagem ocupa o campo do nó (disco + contorno) e escala com a roda, por
+   estar no mesmo viewBox. Só aparece depois de carregada (.has-badge); até
+   lá — e na impressão — vale o desenho com ícone MDI definido acima.
+   Este bloco vem depois das regras do nó e da ficha para vencê-las com a
+   mesma especificidade. */
+.mlab-node__badge { opacity: 0; pointer-events: none; }
+.mlab-info__badge { display: block; width: 100%; height: 100%; border-radius: 0; }
+/* O brilho da badge alinhada no círculo externo passa da borda do viewBox;
+   quem recorta é o próprio palco (.mlab-stage tem overflow: hidden). */
+.mlab-wheel       { overflow: visible; }
+
+@media screen {
+    .mlab-node.has-badge .mlab-node__badge { opacity: 1; }
+    .mlab-node.has-badge .mlab-node__tint,
+    .mlab-node.has-badge .mlab-node__icon  { display: none; }
+    .mlab-node.has-badge .mlab-node__disc,
+    .mlab-node.has-badge.is-active .mlab-node__disc,
+    .mlab-node.has-badge.is-selected .mlab-node__disc,
+    .mlab-node.has-badge:focus-visible .mlab-node__disc { fill: var(--mlab-stage); stroke: none; }
+
+    .mlab-node.has-badge:hover .mlab-node__badge { filter: brightness(1.18); }
+    .mlab-stage.is-aligned .mlab-node.has-badge.is-active .mlab-node__badge { filter: drop-shadow(0 0 7px var(--c)); }
+
+    /* A badge cobre o disco: o destaque de seleção e de foco vai para o aro externo */
+    .mlab-node.has-badge.is-selected .mlab-node__hit,
+    .mlab-node.has-badge:focus-visible .mlab-node__hit {
+        stroke: var(--mlab-stage-ink);
+        stroke-width: 3;
+    }
+
+    /* Ficha: a badge usa o mesmo campo do ícone, sem o fundo colorido */
+    .mlab-info.has-badge .mlab-info__icon     { background: none; border-radius: 0; }
+    .mlab-info.has-badge .mlab-info__icon svg { display: none; }
+}
+
 .mlab-link {
     fill: none;
     stroke: var(--mlab-stage-muted);
@@ -657,6 +693,10 @@
     }
     .mlab .card.udx-card .card-title { color: #270140; }
     .mlab .text-muted { color: #5e4a55 !important; }
+
+    /* No papel a roda usa o desenho de traço (ícone MDI); as badges, escuras e
+       com brilho, não são impressas. */
+    .mlab-node__badge { display: none; }
 
     /* Sem preenchimento: o nó sorteado é marcado pelo traço mais forte */
     .mlab-node__tint { display: none; }
