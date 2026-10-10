@@ -291,6 +291,11 @@
     .mlab-clock           { min-width: 76px; font-size: 1.5rem; }
     .mlab-timer .btn,
     .mlab-actions .btn    { flex: 1 1 auto; }
+    .mlab-info            { gap: 10px; margin: 8px 4px 0; padding: 8px 10px; }
+    .mlab-info__icon      { width: 34px; height: 34px; border-radius: 10px; }
+    .mlab-info__head      { font-size: 13px; }
+    .mlab-info__summary   { font-size: 11.5px; }
+    .mlab .mlab-draw      { width: calc(100% - 8px); margin: 10px 4px 0; }
 }
 
 
@@ -894,9 +899,14 @@
     .chart-canvas-wrap { height: 340px; }
     #oscillationWrap   { height: 400px; }
     
-    /* ── Movement Lab (Conexões de movimento) — lg: diagrama + painel lado a lado ── */
+    /* ── Movement Lab (Conexões de movimento) — lg: fundamentos à esquerda;
+          configuração e proposta empilhadas à direita ── */
     .mlab-layout {
         grid-template-columns: minmax(0, 1.35fr) minmax(340px, 1fr);
+        grid-template-areas:
+            "stage config"
+            "stage outcome";
+        grid-template-rows: auto 1fr;
         gap: 24px;
     }
     .mlab-stage { max-width: none; padding: 20px 12px 12px; }

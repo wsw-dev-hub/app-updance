@@ -148,16 +148,19 @@
 </header>
 
 <a id="topo"></a>
-<section class="apps-hero" aria-label="Conexões de movimento">
+<section class="apps-hero" aria-label="Conexões de Movimento">
     <div class="auto-container">
         <div class="apps-hero__inner">
             <span class="apps-hero__chip">
-                <b><span class="mdi mdi-orbit-variant" aria-hidden="true"></span></b>Laboratório de dança
+                <b><span class="mdi mdi-orbit-variant" aria-hidden="true"></span></b>Conexões de Movimento
             </span>
-            <h1>Conexões de <em>movimento</em></h1>
+            <h1>Combine para <em>criar</em> &mdash; três fundamentos sorteados viram um novo ponto de partida para a sua <em>dança</em>.</h1>
             <p class="lead">
-                Três eixos, uma nova possibilidade. Sorteie uma combinação e transforme a proposta
-                em uma pequena experiência de dança.
+                O Conexões de Movimento é o laboratório de treinos da plataforma. A cada sorteio, três círculos
+                giram e alinham um fundamento de base, um fundamento complementar e uma variação de execução
+                &mdash; e essa combinação vira uma proposta de estudo com passo a passo, tamanho de sequência e
+                tempo de exploração. Deixe tudo ao acaso para sair do repertório de sempre, ou fixe o que
+                quiser treinar e sorteie apenas o restante.
             </p>
 
             <!-- Chip de identificação (revelado quando /api/me confirma sessão) -->
@@ -169,7 +172,7 @@
             <!-- Valores preenchidos a partir dos dados dos eixos (fonte única) -->
             <div class="apps-stats">
                 <div class="apps-stats__item"><b id="mlabStatAxes">—</b><span>Eixos</span></div>
-                <div class="apps-stats__item"><b id="mlabStatElements">—</b><span>Elementos</span></div>
+                <div class="apps-stats__item"><b id="mlabStatElements">—</b><span>Fundamentos</span></div>
                 <div class="apps-stats__item"><b id="mlabStatCombos">—</b><span>Combinações-base</span></div>
                 <div class="apps-stats__item"><b id="mlabStatVariants">—</b><span>Variações</span></div>
             </div>
@@ -179,10 +182,66 @@
 
 <main class="container mlab mlab-main">
 
+    <!-- Ordem no documento = ordem no celular: configuração → fundamentos → proposta.
+         A partir de 992px, mediaQuery.css coloca os fundamentos à esquerda e
+         empilha configuração + proposta à direita (grid-template-areas). -->
     <div class="mlab-layout">
 
-        <!-- ───────── Diagrama ───────── -->
-        <article class="mlab-stage" id="mlabStage" aria-label="Diagrama de três eixos concêntricos">
+        <!-- ───────── Configuração da atividade ───────── -->
+        <article class="card udx-card mlab-panel mlab-config">
+            <div class="card-body">
+                <span class="mlab-eyebrow"><span class="mdi mdi-tune-variant" aria-hidden="true"></span> Configuração</span>
+                <h2 class="card-title">Crie sua atividade</h2>
+                <p class="mlab-hint text-muted">Deixe as opções em “Aleatório” ou fixe as que quiser treinar. O sorteio acontece na área de fundamentos.</p>
+
+                <div class="mlab-fields">
+                    <div class="udx-field">
+                        <label class="udx-field__label" for="mlabPrincipal">Eixo principal</label>
+                        <select id="mlabPrincipal" class="form-select"><option value="">Aleatório · todos os movimentos</option></select>
+                    </div>
+                    <div class="udx-field">
+                        <label class="udx-field__label" for="mlabSecondary">Eixo secundário</label>
+                        <select id="mlabSecondary" class="form-select"><option value="">Aleatório · todos os movimentos</option></select>
+                    </div>
+                    <div class="udx-field">
+                        <label class="udx-field__label" for="mlabExternal">Eixo externo</label>
+                        <select id="mlabExternal" class="form-select"><option value="">Aleatório · todas as variações</option></select>
+                    </div>
+                    <!-- As opções com valor são a única fonte do sorteio destes dois campos:
+                         o script sorteia entre elas quando o campo está em "Aleatório". -->
+                    <div class="mlab-fields__pair">
+                        <div class="udx-field">
+                            <label class="udx-field__label" for="mlabPhrases">Sequência</label>
+                            <select id="mlabPhrases" class="form-select">
+                                <option value="" selected>Aleatório</option>
+                                <option value="2">2 × 8 tempos</option>
+                                <option value="4">4 × 8 tempos</option>
+                                <option value="8">8 × 8 tempos</option>
+                            </select>
+                        </div>
+                        <div class="udx-field">
+                            <label class="udx-field__label" for="mlabDuration">Tempo de exploração</label>
+                            <select id="mlabDuration" class="form-select">
+                                <option value="" selected>Aleatório</option>
+                                <option value="15">15 segundos</option>
+                                <option value="30">30 segundos</option>
+                                <option value="60">1 minuto</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mlab-theme">
+                    <label class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="darkModeToggle">
+                        <span class="form-check-label"><span class="light-icon" style="display:none;">☀️</span><span class="dark-icon">🌙</span> Modo noturno</span>
+                    </label>
+                </div>
+            </div>
+        </article>
+
+        <!-- ───────── Área de fundamentos ───────── -->
+        <article class="mlab-stage" id="mlabStage" aria-label="Área de fundamentos: diagrama de três círculos concêntricos">
             <ul class="mlab-legend">
                 <li class="mlab-axis--principal">Principal</li>
                 <li class="mlab-axis--secondary">Secundário</li>
@@ -195,7 +254,9 @@
                 <span class="mlab-spin-timer mlab-axis--external">Externo <span id="mlabSpinDirExternal" aria-hidden="true">↻</span> <b id="mlabSpinTimeExternal" role="timer" aria-label="Giro externo">3 s</b></span>
             </div>
 
-            <svg id="mlabWheel" class="mlab-wheel" viewBox="0 0 820 820" role="img" aria-labelledby="mlabWheelTitle mlabWheelDesc">
+            <!-- Os nós são criados pelo script: cada um é um botão (clique, toque, Enter ou Espaço)
+                 que preenche a ficha #mlabInfo logo abaixo. -->
+            <svg id="mlabWheel" class="mlab-wheel" viewBox="0 0 820 820" role="group" aria-labelledby="mlabWheelTitle mlabWheelDesc">
                 <title id="mlabWheelTitle">Círculos de movimento</title>
                 <desc id="mlabWheelDesc">Eixo principal: pulso, balanço e caminhada. Secundário: wave, roll e fragmentação. Externo: níveis, direções, velocidade e intensidade.</desc>
                 <defs>
@@ -225,65 +286,46 @@
                 <g id="mlabNodes"></g>
             </svg>
 
+            <!-- Ficha do fundamento tocado: ícone + nome + resumo de uma linha -->
+            <div class="mlab-info is-empty" id="mlabInfo" aria-live="polite" aria-atomic="true">
+                <span class="mlab-info__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" focusable="false"><path id="mlabInfoIcon" d=""/></svg>
+                </span>
+                <div class="mlab-info__body">
+                    <p class="mlab-info__head"><strong id="mlabInfoName"></strong><span class="mlab-info__axis" id="mlabInfoAxis"></span></p>
+                    <p class="mlab-info__summary" id="mlabInfoSummary"></p>
+                </div>
+            </div>
+
+            <button type="button" class="btn btn-udx-primary mlab-draw" id="mlabDraw">
+                <i class="mdi mdi-dice-multiple-outline me-1" aria-hidden="true"></i>
+                <span id="mlabDrawLabel">Sortear combinação</span>
+            </button>
+
             <p class="mlab-spin-status" id="mlabSpinStatus" role="status">Os círculos giram por 3 segundos em sentidos alternados antes do alinhamento.</p>
         </article>
 
-        <!-- ───────── Painel ───────── -->
-        <article class="card udx-card mlab-panel">
+        <!-- ───────── Proposta sorteada ───────── -->
+        <article class="card udx-card mlab-panel mlab-outcome">
             <div class="card-body">
-                <span class="mlab-eyebrow"><span class="mdi mdi-tune-variant" aria-hidden="true"></span> Configuração</span>
-                <h2 class="card-title">Crie sua atividade</h2>
-                <p class="mlab-hint text-muted">Deixe os eixos em “Aleatório” ou fixe um elemento para explorar suas combinações.</p>
-
-                <div class="mlab-fields">
-                    <div class="udx-field">
-                        <label class="udx-field__label" for="mlabPrincipal">Eixo principal</label>
-                        <select id="mlabPrincipal" class="form-select"><option value="">Aleatório · todos os movimentos</option></select>
-                    </div>
-                    <div class="udx-field">
-                        <label class="udx-field__label" for="mlabSecondary">Eixo secundário</label>
-                        <select id="mlabSecondary" class="form-select"><option value="">Aleatório · todos os movimentos</option></select>
-                    </div>
-                    <div class="udx-field">
-                        <label class="udx-field__label" for="mlabExternal">Eixo externo</label>
-                        <select id="mlabExternal" class="form-select"><option value="">Aleatório · todas as variações</option></select>
-                    </div>
-                    <div class="mlab-fields__pair">
-                        <div class="udx-field">
-                            <label class="udx-field__label" for="mlabPhrases">Sequência</label>
-                            <select id="mlabPhrases" class="form-select">
-                                <option value="2">2 × 8 tempos</option>
-                                <option value="4" selected>4 × 8 tempos</option>
-                                <option value="8">8 × 8 tempos</option>
-                            </select>
-                        </div>
-                        <div class="udx-field">
-                            <label class="udx-field__label" for="mlabDuration">Tempo de exploração</label>
-                            <select id="mlabDuration" class="form-select">
-                                <option value="30">30 segundos</option>
-                                <option value="60" selected>1 minuto</option>
-                                <option value="120">2 minutos</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-
-                <button type="button" class="btn btn-udx-primary mlab-draw" id="mlabDraw">
-                    <i class="mdi mdi-dice-multiple-outline me-1" aria-hidden="true"></i>
-                    <span id="mlabDrawLabel">Sortear combinação</span>
-                </button>
+                <span class="mlab-eyebrow"><span class="mdi mdi-lightbulb-on-outline" aria-hidden="true"></span> Proposta</span>
+                <h2 class="card-title">Atividade sorteada</h2>
 
                 <div class="mlab-result" aria-live="polite" aria-atomic="true">
-                    <p id="mlabEmpty" class="mlab-empty">Sua proposta aparecerá aqui, e uma linha conectará os elementos sorteados nos três círculos.</p>
+                    <p id="mlabEmpty" class="mlab-empty">Sua proposta aparecerá aqui, e uma linha conectará os fundamentos sorteados nos três círculos.</p>
                     <div id="mlabResultContent" class="mlab-result__content" hidden>
                         <div class="mlab-chips" id="mlabChips"></div>
                         <h3 class="mlab-activity" id="mlabActivity"></h3>
+                        <ul class="mlab-meta" aria-label="Sequência e tempo desta proposta">
+                            <li><span class="mdi mdi-metronome" aria-hidden="true"></span><span id="mlabMetaPhrases"></span></li>
+                            <li><span class="mdi mdi-timer-outline" aria-hidden="true"></span><span id="mlabMetaDuration"></span></li>
+                        </ul>
                         <ol class="mlab-steps" id="mlabSteps"></ol>
                     </div>
                 </div>
 
                 <div class="mlab-timer">
-                    <span class="mlab-clock" id="mlabClock" role="timer" aria-label="Tempo restante">01:00</span>
+                    <span class="mlab-clock" id="mlabClock" role="timer" aria-label="Tempo restante">--:--</span>
                     <button type="button" class="btn btn-udx-warning mlab-btn-compact" id="mlabStart" disabled>
                         <i class="mdi mdi-play me-1" id="mlabStartIcon" aria-hidden="true"></i><span id="mlabStartLabel">Iniciar</span>
                     </button>
@@ -302,13 +344,6 @@
                 </div>
 
                 <p class="mlab-notice" id="mlabNotice" role="status"></p>
-
-                <div class="mlab-theme">
-                    <label class="form-check form-switch mb-0">
-                        <input class="form-check-input" type="checkbox" id="darkModeToggle">
-                        <span class="form-check-label"><span class="light-icon" style="display:none;">☀️</span><span class="dark-icon">🌙</span> Modo noturno</span>
-                    </label>
-                </div>
             </div>
         </article>
     </div>
@@ -638,49 +673,70 @@
     var SVG_NS      = 'http://www.w3.org/2000/svg';
     var CENTER      = 410;      // centro do viewBox 820 × 820
     var NODE_RADIUS = 42;
-    var ICON_SIZE   = 34;       // lado do ícone MDI (desenhado em 24 × 24) dentro do disco
-    var ICON_CENTER_Y = -12;    // centro do ícone em relação ao centro do disco
-    var LABEL_MAX   = 67;       // largura útil do rótulo na linha de base (corda do disco − folga)
-    var LABEL_MIN   = 9.5;      // menor corpo aceito antes de comprimir os glifos
+    var HIT_RADIUS  = 46;       // área de clique/toque do nó (um pouco maior que o disco)
+    var ICON_SIZE   = 52;       // lado do ícone MDI (desenhado em 24 × 24), centrado no disco
     var SPIN_MS     = 3000;
     var HISTORY_MAX = 8;
 
     var AXIS_NAMES  = ['principal', 'secondary', 'external'];
+    var AXIS_LABEL  = { principal: 'Eixo principal', secondary: 'Eixo secundário', external: 'Eixo externo' };
     var RADII       = { principal: 177, secondary: 270, external: 363 };
     var SPIN_DIR    = {};                                                   // 1 = horário · -1 = anti-horário
     AXIS_NAMES.forEach(function (axis, i) { SPIN_DIR[axis] = i % 2 === 0 ? 1 : -1; });   // círculos vizinhos giram em sentidos opostos
     var EXTRA_TURNS = { principal: 720, secondary: 720, external: 1080 };   // graus além do alinhamento
 
+    /* summary: resumo de UMA linha exibido na ficha ao tocar no fundamento.
+       guide / variants: instruções usadas no passo a passo da proposta. */
     var AXES = {
         principal: [
-            { id: 'pulso',        name: 'Pulso',        icon: 'mdi-pulse',              angle: 225, guide: 'Marque o pulso da música com pequenas flexões e extensões dos joelhos.' },
-            { id: 'balanco',      name: 'Balanço',      icon: 'mdi-arrow-oscillating',  angle: 315, guide: 'Transfira o peso de um lado para o outro, mantendo um balanço contínuo.' },
-            { id: 'caminhada',    name: 'Caminhada',    icon: 'mdi-walk',               angle: 90,  guide: 'Caminhe com passos rítmicos, alternando os apoios.' }
+            { id: 'pulso',        name: 'Pulso',        icon: 'mdi-pulse',              angle: 225,
+              summary: 'Marca o tempo da música no corpo.',
+              guide: 'Marque o pulso da música com pequenas flexões e extensões dos joelhos.' },
+            { id: 'balanco',      name: 'Balanço',      icon: 'mdi-arrow-oscillating',  angle: 315,
+              summary: 'Leva o peso de um lado ao outro.',
+              guide: 'Transfira o peso de um lado para o outro, mantendo um balanço contínuo.' },
+            { id: 'caminhada',    name: 'Caminhada',    icon: 'mdi-walk',               angle: 90,
+              summary: 'Deslocamento em passos ritmados.',
+              guide: 'Caminhe com passos rítmicos, alternando os apoios.' }
         ],
         secondary: [
-            { id: 'wave',         name: 'Wave',         icon: 'mdi-sine-wave',          angle: 135, guide: 'Acrescente uma onda que percorra os braços ou o tronco, sem perder a base.' },
-            { id: 'roll',         name: 'Roll',         icon: 'mdi-rotate-right',       angle: 45,  guide: 'Acrescente movimentos circulares de ombros ou tronco, dentro de uma amplitude confortável.' },
-            { id: 'fragmentacao', name: 'Fragmentação', icon: 'mdi-segment',            angle: 270, guide: 'Divida o movimento em partes, com pausas breves entre elas.' }
+            { id: 'wave',         name: 'Wave',         icon: 'mdi-sine-wave',          angle: 135,
+              summary: 'Onda contínua que percorre o corpo.',
+              guide: 'Acrescente uma onda que percorra os braços ou o tronco, sem perder a base.' },
+            { id: 'roll',         name: 'Roll',         icon: 'mdi-rotate-right',       angle: 45,
+              summary: 'Giro circular de ombros ou tronco.',
+              guide: 'Acrescente movimentos circulares de ombros ou tronco, dentro de uma amplitude confortável.' },
+            { id: 'fragmentacao', name: 'Fragmentação', icon: 'mdi-segment',            angle: 270,
+              summary: 'Divide o gesto em partes e pausas.',
+              guide: 'Divida o movimento em partes, com pausas breves entre elas.' }
         ],
         external: [
-            { id: 'niveis', name: 'Níveis', icon: 'mdi-stairs', angle: 225, variants: [
+            { id: 'niveis', name: 'Níveis', icon: 'mdi-stairs', angle: 225,
+              summary: 'Altura do gesto: baixo, médio, alto.',
+              variants: [
                 ['baixo', 'Explore uma altura baixa, flexionando os joelhos dentro de uma amplitude confortável.'],
                 ['médio', 'Explore uma altura média, com os joelhos levemente flexionados.'],
                 ['alto',  'Explore uma postura alongada, elevando os braços sem exigir saltos.']
             ] },
-            { id: 'direcoes', name: 'Direções', icon: 'mdi-arrow-all', angle: 315, variants: [
+            { id: 'direcoes', name: 'Direções', icon: 'mdi-arrow-all', angle: 315,
+              summary: 'Orienta gesto e passos no espaço.',
+              variants: [
                 ['à frente',    'Oriente o gesto e os passos para a frente.'],
                 ['para trás',   'Oriente o gesto para trás e use passos pequenos quando houver espaço.'],
                 ['à esquerda',  'Oriente o gesto e o deslocamento para a esquerda.'],
                 ['à direita',   'Oriente o gesto e o deslocamento para a direita.'],
                 ['em diagonal', 'Oriente o gesto e os passos em diagonal.']
             ] },
-            { id: 'velocidade', name: 'Velocidade', icon: 'mdi-speedometer', angle: 135, variants: [
+            { id: 'velocidade', name: 'Velocidade', icon: 'mdi-speedometer', angle: 135,
+              summary: 'Muda a duração de cada gesto.',
+              variants: [
                 ['lenta',    'Prolongue o gesto secundário por 4 tempos, mantendo a base rítmica.'],
                 ['moderada', 'Desenvolva o gesto secundário em 2 tempos.'],
                 ['rápida',   'Execute o gesto secundário em 1 tempo e retome a base.']
             ] },
-            { id: 'intensidade', name: 'Intensidade', icon: 'mdi-lightning-bolt', angle: 45, variants: [
+            { id: 'intensidade', name: 'Intensidade', icon: 'mdi-lightning-bolt', angle: 45,
+              summary: 'Regula a energia aplicada ao gesto.',
+              variants: [
                 ['suave',    'Use pouca força e transições leves, mantendo os movimentos visíveis.'],
                 ['moderada', 'Use energia equilibrada, com gestos claros e controle corporal.'],
                 ['forte',    'Acentue a energia dos gestos, mantendo controle e evitando impactos desnecessários.']
@@ -688,10 +744,13 @@
         ]
     };
 
-    /* Ícones dos fundamentos — Material Design Icons 7.4.47 (a mesma versão da
-       folha carregada no <head>). Dentro do <svg> da roda o ícone precisa ser
-       um <path>; por isso o desenho oficial de cada ícone fica aqui, indexado
-       pelo MESMO nome usado nas classes do ecossistema (mdi-*).
+    /* Estado inicial da ficha (nenhum fundamento tocado) */
+    var INFO_EMPTY = { icon: 'mdi-gesture-tap', summary: 'Toque em um ícone para ver o nome e o resumo do fundamento.' };
+
+    /* Ícones — Material Design Icons 7.4.47 (a mesma versão da folha carregada
+       no <head>). Dentro de um <svg> o ícone precisa ser um <path>; por isso o
+       desenho oficial de cada ícone fica aqui, indexado pelo MESMO nome usado
+       nas classes do ecossistema (mdi-*).
        Para trocar um ícone: escolha-o em https://pictogrammers.com/library/mdi/,
        ponha o nome em AXES[...].icon e cole aqui o "SVG path" correspondente. */
     var MDI_PATHS = {
@@ -704,7 +763,8 @@
         'mdi-stairs': 'M15,5V9H11V13H7V17H3V20H10V16H14V12H18V8H22V5H15Z',
         'mdi-arrow-all': 'M13,11H18L16.5,9.5L17.92,8.08L21.84,12L17.92,15.92L16.5,14.5L18,13H13V18L14.5,16.5L15.92,17.92L12,21.84L8.08,17.92L9.5,16.5L11,18V13H6L7.5,14.5L6.08,15.92L2.16,12L6.08,8.08L7.5,9.5L6,11H11V6L9.5,7.5L8.08,6.08L12,2.16L15.92,6.08L14.5,7.5L13,6V11Z',
         'mdi-speedometer': 'M12,16A3,3 0 0,1 9,13C9,11.88 9.61,10.9 10.5,10.39L20.21,4.77L14.68,14.35C14.18,15.33 13.17,16 12,16M12,3C13.81,3 15.5,3.5 16.97,4.32L14.87,5.53C14,5.19 13,5 12,5A8,8 0 0,0 4,13C4,15.21 4.89,17.21 6.34,18.65H6.35C6.74,19.04 6.74,19.67 6.35,20.06C5.96,20.45 5.32,20.45 4.93,20.07V20.07C3.12,18.26 2,15.76 2,13A10,10 0 0,1 12,3M22,13C22,15.76 20.88,18.26 19.07,20.07V20.07C18.68,20.45 18.05,20.45 17.66,20.06C17.27,19.67 17.27,19.04 17.66,18.65V18.65C19.11,17.2 20,15.21 20,13C20,12 19.81,11 19.46,10.1L20.67,8C21.5,9.5 22,11.18 22,13Z',
-        'mdi-lightning-bolt': 'M11 15H6L13 1V9H18L11 23V15Z'
+        'mdi-lightning-bolt': 'M11 15H6L13 1V9H18L11 23V15Z',
+        'mdi-gesture-tap': 'M10,9A1,1 0 0,1 11,8A1,1 0 0,1 12,9V13.47L13.21,13.6L18.15,15.79C18.68,16.03 19,16.56 19,17.14V21.5C18.97,22.32 18.32,22.97 17.5,23H11C10.62,23 10.26,22.85 10,22.57L5.1,18.37L5.84,17.6C6.03,17.39 6.3,17.28 6.58,17.28H6.8L10,19V9M11,5A4,4 0 0,1 15,9C15,10.5 14.2,11.77 13,12.46V11.24C13.61,10.69 14,9.89 14,9A3,3 0 0,0 11,6A3,3 0 0,0 8,9C8,9.89 8.39,10.69 9,11.24V12.46C7.8,11.77 7,10.5 7,9A4,4 0 0,1 11,5Z'
     };
 
     function byId(id) { return document.getElementById(id); }
@@ -720,6 +780,11 @@
     var connection    = byId('mlabConnection');
     var centerCaption = byId('mlabCenterCaption');
     var spinStatus    = byId('mlabSpinStatus');
+    var infoBox       = byId('mlabInfo');
+    var infoIcon      = byId('mlabInfoIcon');
+    var infoName      = byId('mlabInfoName');
+    var infoAxis      = byId('mlabInfoAxis');
+    var infoSummary   = byId('mlabInfoSummary');
     var phrasesSel    = byId('mlabPhrases');
     var durationSel   = byId('mlabDuration');
     var drawBtn       = byId('mlabDraw');
@@ -728,6 +793,8 @@
     var resultContent = byId('mlabResultContent');
     var chipsBox      = byId('mlabChips');
     var activityEl    = byId('mlabActivity');
+    var metaPhrases   = byId('mlabMetaPhrases');
+    var metaDuration  = byId('mlabMetaDuration');
     var stepsEl       = byId('mlabSteps');
     var clockEl       = byId('mlabClock');
     var startBtn      = byId('mlabStart');
@@ -743,13 +810,20 @@
     if (!stage || !wheel || !drawBtn) return;
 
     var axisSelect = {}, spinTime = {}, accentGroup = {};
-    var nodeEl = {}, trailParts = {}, labelEls = [];
+    var nodeEl = {}, trailParts = {};
     AXIS_NAMES.forEach(function (axis) {
         axisSelect[axis] = byId('mlab' + cap(axis));
         spinTime[axis]   = byId('mlabSpinTime' + cap(axis));
         var dirEl = byId('mlabSpinDir' + cap(axis));
         if (dirEl) dirEl.textContent = SPIN_DIR[axis] > 0 ? '↻' : '↺';
     });
+
+    /* ───────── estado ───────── */
+    var current = null, previousKey = '', previousVariant = '';
+    var recent = [];
+    var timerId = null, remaining = 0, running = false, spinning = false;
+    var rotations = { principal: 0, secondary: 0, external: 0 };
+    var selectedId = '';
 
     /* ───────── geometria ───────── */
     function svgEl(tag, attrs) {
@@ -767,34 +841,29 @@
     }
     function modulo(angle) { return ((angle % 360) + 360) % 360; }
 
-    /* Tamanho do rótulo decidido pelo comprimento do nome (vale para todo
-       elemento novo que entrar em AXES, não só para um id específico). */
-    function labelClass(name) {
-        if (name.length >= 10) return 'mlab-node__label mlab-node__label--sm';
-        if (name.length >= 8)  return 'mlab-node__label mlab-node__label--md';
-        return 'mlab-node__label';
+    /* ───────── ficha do fundamento (clique / toque / teclado) ─────────
+       Os nomes não ficam escritos na roda: o ícone é o protagonista e a ficha
+       mostra ícone + nome + resumo de uma linha do fundamento escolhido. */
+    function showInfo(axis, item) {
+        AXIS_NAMES.forEach(function (a) { infoBox.classList.toggle('mlab-axis--' + a, a === axis); });
+        infoBox.classList.toggle('is-empty', !item);
+        infoIcon.setAttribute('d', MDI_PATHS[item ? item.icon : INFO_EMPTY.icon] || '');
+        infoName.textContent    = item ? item.name : '';
+        infoAxis.textContent    = item ? AXIS_LABEL[axis] : '';
+        infoSummary.textContent = item ? item.summary : INFO_EMPTY.summary;
+
+        selectedId = item ? item.id : '';
+        Object.keys(nodeEl).forEach(function (id) {
+            var on = id === selectedId;
+            nodeEl[id].classList.toggle('is-selected', on);
+            nodeEl[id].setAttribute('aria-pressed', String(on));
+        });
     }
-    /* Ajuste fino com a fonte realmente carregada: se o rótulo passar da
-       largura do disco, reduz o corpo até LABEL_MIN e só então comprime os
-       glifos. Onde não há medição de texto, valem os tamanhos das classes. */
-    function measure(t) {
-        try { return t.getComputedTextLength(); } catch (_) { return 0; }
-    }
-    function fitLabels() {
-        labelEls.forEach(function (t) {
-            if (typeof t.getComputedTextLength !== 'function') return;
-            t.style.fontSize = '';
-            t.removeAttribute('textLength');
-            t.removeAttribute('lengthAdjust');
-            var w = measure(t);
-            if (!(w > LABEL_MAX)) return;
-            var base = parseFloat(window.getComputedStyle(t).fontSize) || 11;
-            var size = Math.max(LABEL_MIN, Math.floor(base * LABEL_MAX / w * 10) / 10);
-            t.style.fontSize = size + 'px';
-            if (measure(t) > LABEL_MAX) {
-                t.setAttribute('textLength', String(LABEL_MAX));
-                t.setAttribute('lengthAdjust', 'spacingAndGlyphs');
-            }
+    function bindNode(g, axis, item) {
+        function activate() { if (!spinning) showInfo(axis, item); }
+        g.addEventListener('click', activate);          // o toque em telas sensíveis também dispara click
+        g.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') { ev.preventDefault(); activate(); }
         });
     }
 
@@ -838,20 +907,25 @@
             var g = svgEl('g', {
                 id: 'mlabNode-' + item.id,
                 'class': 'mlab-node ' + axisClass,
-                transform: 'translate(' + item.pos.x + ' ' + item.pos.y + ')'
+                transform: 'translate(' + item.pos.x + ' ' + item.pos.y + ')',
+                role: 'button',
+                tabindex: '0',
+                'aria-pressed': 'false',
+                'aria-label': item.name + ' — ' + AXIS_LABEL[axis].toLowerCase() + '. Mostrar resumo.'
             });
+            var tip = svgEl('title', {});               // nome ao passar o mouse
+            tip.textContent = item.name;
+            g.appendChild(tip);
             g.appendChild(svgEl('circle', { r: NODE_RADIUS + 1, 'class': 'mlab-node__halo' }));
             g.appendChild(svgEl('circle', { r: NODE_RADIUS,     'class': 'mlab-node__disc' }));
             g.appendChild(svgEl('circle', { r: NODE_RADIUS - 1, 'class': 'mlab-node__tint' }));
             g.appendChild(svgEl('path', {
                 d: MDI_PATHS[item.icon] || '',
-                transform: 'translate(' + (-ICON_SIZE / 2) + ' ' + (ICON_CENTER_Y - ICON_SIZE / 2) + ') scale(' + (ICON_SIZE / 24) + ')',
+                transform: 'translate(' + (-ICON_SIZE / 2) + ' ' + (-ICON_SIZE / 2) + ') scale(' + (ICON_SIZE / 24) + ')',
                 'class': 'mlab-node__icon'
             }));
-            var label = svgEl('text', { x: 0, y: 21, 'text-anchor': 'middle', 'class': labelClass(item.name) });
-            label.textContent = item.name;
-            g.appendChild(label);
-            labelEls.push(label);
+            g.appendChild(svgEl('circle', { r: HIT_RADIUS, 'class': 'mlab-node__hit' }));
+            bindNode(g, axis, item);
             nodesLayer.appendChild(g);
             nodeEl[item.id] = g;
 
@@ -864,8 +938,7 @@
 
     /* Derivados da geometria — evita números mágicos duplicados no CSS */
     stage.style.setProperty('--mlab-link-len', String(RADII.external - RADII.principal));
-    fitLabels();
-    if (document.fonts && document.fonts.ready) { document.fonts.ready.then(fitLabels); }
+    showInfo('', null);
 
     /* Métricas do hero, calculadas a partir de AXES */
     (function () {
@@ -875,12 +948,6 @@
         var out = { mlabStatAxes: AXIS_NAMES.length, mlabStatElements: elements, mlabStatCombos: combos, mlabStatVariants: variants };
         Object.keys(out).forEach(function (id) { var el = byId(id); if (el) el.textContent = String(out[id]); });
     }());
-
-    /* ───────── estado ───────── */
-    var current = null, previousKey = '', previousVariant = '';
-    var recent = [];
-    var timerId = null, remaining = 60, running = false, spinning = false;
-    var rotations = { principal: 0, secondary: 0, external: 0 };
 
     function positionAxis(axis, rotation) {
         rotations[axis] = rotation;
@@ -953,9 +1020,37 @@
         return buffer[0] % n;
     }
 
+    /* ───────── sequência e tempo: fixos ou sorteados ─────────
+       As <option> com valor são a única fonte: "Aleatório" (valor vazio)
+       sorteia entre elas; qualquer outra escolha é usada como está. */
+    function optionValues(select) {
+        var out = [];
+        Array.prototype.forEach.call(select.options, function (o) { if (o.value !== '') out.push(Number(o.value)); });
+        return out;
+    }
+    function optionLabel(select, value) {
+        var label = String(value);
+        Array.prototype.forEach.call(select.options, function (o) { if (o.value !== '' && Number(o.value) === value) label = o.textContent; });
+        return label;
+    }
+    function pickOption(select) {
+        if (select.value !== '') return Number(select.value);
+        var pool = optionValues(select);
+        return pool[randomIndex(pool.length)];
+    }
+
     /* ───────── cronômetro ───────── */
     function formatClock(seconds) {
         return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+    }
+    function setClock(seconds) {                      // null = tempo ainda não definido
+        remaining = seconds === null ? 0 : seconds;
+        clockEl.textContent = seconds === null ? '--:--' : formatClock(seconds);
+    }
+    /* Tempo em vigor: o valor fixado no campo; em "Aleatório", o da proposta atual. */
+    function plannedDuration() {
+        if (durationSel.value !== '') return Number(durationSel.value);
+        return current ? current.duration : null;
     }
     function setStartState(label, playing) {
         startLabel.textContent = label;
@@ -970,8 +1065,7 @@
     }
     function resetTimer() {
         stopTimer();
-        remaining = Number(durationSel.value);
-        clockEl.textContent = formatClock(remaining);
+        setClock(plannedDuration());
     }
 
     /* ───────── sorteio ───────── */
@@ -1002,11 +1096,15 @@
             variants = variants.filter(function (v) { return v[0] !== previousVariant; });
         }
         selection.variant  = variants[randomIndex(variants.length)];
-        selection.phrases  = Number(phrasesSel.value);
-        selection.duration = Number(durationSel.value);
+        selection.phrases  = pickOption(phrasesSel);
+        selection.duration = pickOption(durationSel);
 
-        resetTimer();
+        /* Durante o giro o relógio só mostra um tempo que o usuário fixou;
+           o tempo sorteado aparece junto com a proposta. */
+        stopTimer();
+        setClock(durationSel.value !== '' ? Number(durationSel.value) : null);
         lockControls(true);
+        showInfo('', null);
         resultContent.hidden = true;
         resultContent.classList.remove('is-revealed');
         emptyMsg.hidden = false;
@@ -1023,6 +1121,7 @@
             previousKey = current.key;
             previousVariant = current.variant[0];
             lockControls(false);
+            resetTimer();
             render();
             recent.unshift(Object.assign({}, current));
             recent = recent.slice(0, HISTORY_MAX);
@@ -1050,6 +1149,8 @@
         emptyMsg.hidden = true;
         resultContent.hidden = false;
         activityEl.textContent = activityTitle(c);
+        metaPhrases.textContent  = optionLabel(phrasesSel, c.phrases);
+        metaDuration.textContent = optionLabel(durationSel, c.duration);
 
         chipsBox.replaceChildren();
         [['principal', c.p], ['secondary', c.s], ['external', c.e]].forEach(function (pair) {
@@ -1091,7 +1192,7 @@
         historyEmpty.hidden = recent.length > 0;
         recent.forEach(function (c) {
             var li = document.createElement('li');
-            li.textContent = activityTitle(c) + ' — ' + c.phrases + ' × 8 tempos';
+            li.textContent = activityTitle(c) + ' — ' + optionLabel(phrasesSel, c.phrases) + ' · ' + optionLabel(durationSel, c.duration);
             historyList.appendChild(li);
         });
     }
@@ -1102,6 +1203,7 @@
     startBtn.addEventListener('click', function () {
         if (running) { stopTimer(); setStartState('Continuar', false); return; }
         if (remaining === 0) resetTimer();
+        if (remaining === 0) return;                  // sem proposta nem tempo fixado: nada a cronometrar
         running = true;
         setStartState('Pausar', true);
         var deadline = Date.now() + remaining * 1000;
@@ -1117,12 +1219,15 @@
 
     resetBtn.addEventListener('click', resetTimer);
 
+    /* Fixar um valor depois do sorteio ajusta a proposta atual; voltar para
+       "Aleatório" não muda a proposta — vale a partir do próximo sorteio. */
     durationSel.addEventListener('change', function () {
+        if (current && durationSel.value !== '') current.duration = Number(durationSel.value);
         resetTimer();
-        if (current) { current.duration = Number(durationSel.value); render(); }
+        if (current) render();
     });
     phrasesSel.addEventListener('change', function () {
-        if (current) { current.phrases = Number(phrasesSel.value); render(); }
+        if (current && phrasesSel.value !== '') { current.phrases = Number(phrasesSel.value); render(); }
     });
 
     clearBtn.addEventListener('click', function () {

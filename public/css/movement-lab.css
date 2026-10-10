@@ -80,12 +80,21 @@
 .mlab .btn,
 .mlab button { margin: 0; }
 
+/* Mobile-first: uma coluna, na ordem configuração → fundamentos → proposta.
+   A versão em duas colunas (≥ 992px) está em mediaQuery.css. */
 .mlab-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);   /* mobile-first */
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+        "config"
+        "stage"
+        "outcome";
     gap: 20px;
     align-items: start;
 }
+.mlab-config  { grid-area: config; }
+.mlab-stage   { grid-area: stage; }
+.mlab-outcome { grid-area: outcome; }
 
 .mlab-eyebrow {
     display: inline-flex;
@@ -170,10 +179,85 @@
 }
 .mlab-stage.is-spinning .mlab-spin-timer { box-shadow: 0 0 14px var(--c-line); }
 
+/* ---- Ficha do fundamento tocado: ícone + nome + resumo de uma linha ---- */
+.mlab-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 62px;
+    margin: 10px 8px 0;
+    padding: 10px 12px;
+    border: 1px solid var(--mlab-stage-line);
+    border-radius: var(--udx-radius-md, 10px);
+    background: rgba(223, 224, 242, 0.05);
+}
+.mlab-info__icon {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: rgba(223, 224, 242, 0.10);
+    color: var(--mlab-stage-ink);
+    transition: background-color 220ms ease, color 220ms ease;
+}
+.mlab-info__icon svg { width: 24px; height: 24px; fill: currentColor; }
+.mlab-info.mlab-axis--principal .mlab-info__icon,
+.mlab-info.mlab-axis--secondary .mlab-info__icon,
+.mlab-info.mlab-axis--external  .mlab-info__icon {
+    background: var(--c);
+    color: var(--c-on);
+}
+.mlab-info__body { flex: 1; min-width: 0; }
+.mlab-info__head {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--mlab-stage-ink);
+}
+.mlab-info__axis {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--mlab-stage-muted);
+}
+/* O resumo de cada fundamento ocupa uma única linha */
+.mlab-info__summary {
+    margin: 2px 0 0;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--mlab-stage-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+/* Sem fundamento escolhido: só a instrução, que pode quebrar em duas linhas */
+.mlab-info.is-empty .mlab-info__head    { display: none; }
+.mlab-info.is-empty .mlab-info__summary { margin: 0; white-space: normal; }
+
+/* O botão de sorteio fica dentro da área de fundamentos.
+   (0,2,0) para vencer o reset de margem de `.mlab .btn`. */
+.mlab .mlab-draw {
+    display: block;
+    width: calc(100% - 16px);
+    margin: 12px 8px 0;
+    padding-top: 13px;
+    padding-bottom: 13px;
+}
+.mlab-draw:disabled { cursor: wait; }
+
 .mlab-spin-status {
     min-height: 32px;
-    margin: 0;
-    padding: 0 12px 10px;
+    margin: 10px 0 0;
+    padding: 0 12px 6px;
     text-align: center;
     font-size: 13px;
     color: var(--mlab-stage-muted);
@@ -190,7 +274,7 @@
 }
 /* style.css tem `text{font-family:'Oswald';font-size:1.1em}`, que alcança
    <text> de SVG e vence atributos de apresentação. Os tamanhos da roda
-   são, por isso, declarados aqui por classe. */
+   do núcleo são, por isso, declarados aqui por classe. */
 .mlab-wheel text {
     font-family: var(--udx-font, 'Poppins', sans-serif);
 }
@@ -205,15 +289,12 @@
 .mlab-core__caption { fill: var(--mlab-stage-muted); font-size: 12px; font-weight: 500; }
 
 /* Em repouso o nó é um disco "fantasma": fundo do palco + véu da cor do eixo,
-   contorno na cor do eixo, ícone e rótulo na tinta do palco (o roxo da paleta
-   não tem contraste de texto sobre fundo escuro). Sorteado, vira disco sólido. */
+   contorno na cor do eixo e ícone na tinta do palco. Sorteado, vira disco sólido. */
 .mlab-node            { transition: opacity 250ms ease; }
 .mlab-node__disc      { fill: var(--mlab-stage); stroke: var(--c); stroke-width: 2; }
-.mlab-node__tint      { fill: var(--c); opacity: 0.20; pointer-events: none; }
-.mlab-node__icon      { fill: var(--mlab-stage-ink); }
-.mlab-node__label     { fill: var(--mlab-stage-ink); font-size: 14px; font-weight: 600; }
-.mlab-node__label--md { font-size: 12.5px; }
-.mlab-node__label--sm { font-size: 11px; }
+.mlab-node__tint      { fill: var(--c); opacity: 0.20; pointer-events: none; transition: opacity 200ms ease; }
+.mlab-node__icon      { fill: var(--mlab-stage-ink); pointer-events: none; }
+.mlab-node__hit       { fill: transparent; }
 .mlab-node__halo {
     fill: none;
     stroke: var(--c);
@@ -226,8 +307,19 @@
 .mlab-node.is-active .mlab-node__disc  { fill: var(--c); stroke-width: 4; }
 .mlab-node.is-active .mlab-node__tint  { opacity: 0; }
 .mlab-node.is-active .mlab-node__icon  { fill: var(--c-on); }
-.mlab-node.is-active .mlab-node__label { fill: var(--c-on); }
+
+/* Cada nó é um botão: o nome não fica escrito na roda, aparece na ficha
+   (.mlab-info) ao clicar/tocar. Durante o giro os nós não respondem. */
+.mlab-node                 { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.mlab-node:hover .mlab-node__tint { opacity: 0.34; }
+.mlab-node.is-selected .mlab-node__disc,
+.mlab-node:focus-visible .mlab-node__disc {
+    stroke: var(--mlab-stage-ink);
+    stroke-width: 3.5;
+}
+.mlab-stage.is-spinning .mlab-node { pointer-events: none; }
 .mlab-stage.has-result .mlab-node:not(.is-active) { opacity: 0.42; }
+.mlab-stage.has-result .mlab-node.is-selected       { opacity: 1; }
 
 .mlab-link {
     fill: none;
@@ -291,7 +383,7 @@
 
 
 /* ================================================================
-   5) PAINEL "CRIE SUA ATIVIDADE"
+   5) CARDS "CRIE SUA ATIVIDADE" (configuração) E "ATIVIDADE SORTEADA"
 ================================================================ */
 /* `.card.udx-card .card-title` (0,3,0) vence `[data-bs-theme="light"] .card-title`
    (0,2,0) em format.css: no tema claro o título ficaria #DFE0F2 sobre branco.
@@ -320,20 +412,7 @@
 }
 .mlab-fields .udx-field__label { font-size: 0.86rem; }
 
-/* (0,2,0) para vencer o reset de margem de `.mlab .btn` acima */
-.mlab .mlab-draw {
-    width: 100%;
-    margin-top: 18px;
-    padding-top: 13px;
-    padding-bottom: 13px;
-}
-.mlab-draw:disabled { cursor: wait; }
-
-.mlab-result {
-    margin-top: 22px;
-    padding-top: 20px;
-    border-top: 1px solid var(--mlab-line);
-}
+.mlab-result { margin-top: 12px; }
 .mlab-empty {
     margin: 0;
     padding: 8px 0;
@@ -365,12 +444,25 @@
     fill: currentColor;
 }
 .mlab .mlab-activity {
-    margin: 16px 0 12px;
+    margin: 16px 0 8px;
     font-size: 1.2rem;
     font-weight: 600;
     line-height: 1.45;
     color: var(--mlab-ink);
 }
+.mlab-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--mlab-muted);
+}
+.mlab-meta li   { display: inline-flex; align-items: center; gap: 5px; }
+.mlab-meta .mdi { font-size: 15px; color: var(--mlab-accent); }
 .mlab-steps {
     margin: 0;
     padding-left: 20px;
@@ -507,7 +599,8 @@
     .page-movement-lab .udx-fab,
     .page-movement-lab .to-top,
     .page-movement-lab .blog-footer,
-    .mlab-fields,
+    .mlab-config,
+    .mlab-info,
     .mlab-draw,
     .mlab-timer,
     .mlab-actions,
@@ -541,7 +634,12 @@
     }
 
     .mlab-main { padding-top: 0; }
-    .mlab-layout { grid-template-columns: 1fr 1fr; gap: 16px; }
+    .mlab-layout {
+        grid-template-columns: 1fr 1fr;
+        grid-template-areas: "stage outcome";
+        grid-template-rows: auto;
+        gap: 16px;
+    }
 
     .mlab-stage {
         background: #ffffff;
@@ -562,11 +660,10 @@
 
     /* Sem preenchimento: o nó sorteado é marcado pelo traço mais forte */
     .mlab-node__tint { display: none; }
-    .mlab-node__label,
-    .mlab-node.is-active .mlab-node__label { fill: #270140; }
     .mlab-node__icon,
     .mlab-node.is-active .mlab-node__icon  { fill: #270140; }
     .mlab-node.is-active .mlab-node__disc  { fill: #ffffff; stroke-width: 5; }
+    .mlab-node.is-selected .mlab-node__disc { stroke: var(--c); }
     .mlab-stage.has-result .mlab-node:not(.is-active) { opacity: 0.5; }
 
     .mlab-chip {
