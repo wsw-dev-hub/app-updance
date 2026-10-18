@@ -1099,6 +1099,11 @@ export function renderEffortDoughnut(data, canvasId = 'effortDoughnut') {
       // Font base proporcional ao raio interno (não ao chartArea.width)
       const baseFont = Math.max(9, Math.min(15, innerRadius * 0.14));
 
+      // Canvas sem área útil (ex.: o bloco oculto .analysis-engine-sinks, 1×1 px):
+      // innerRadius ≈ 0 e ctx.arc(…, innerRadius − 1) lançava IndexSizeError
+      // a cada desenho. Sem espaço no centro, não há texto a desenhar.
+      if (!(innerRadius > 1)) return;
+
       ctx.save();
 
       // ── Clipping: confina todo o desenho ao espaço vazio do doughnut ─────

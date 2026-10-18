@@ -657,6 +657,116 @@
 
 
 /* ================================================================
+   7b) DETECTOR DE FUNDAMENTOS
+   As peças internas (cartões, vídeo, linha do tempo, gráfico, feedback e
+   modal) vêm das folhas da página Fundamentos — performance-app.css,
+   analysis-pages.css e format_modal-trilhas.css —, ativadas pelas classes
+   .performance-shapes / .analysis-page / .fundamentos-page da seção.
+   Aqui fica só o que é próprio do sorteador: o respiro da seção, o título
+   e a área de ativação.
+================================================================ */
+.mlab-detector {
+    margin-top: 40px;
+    padding-top: 28px;
+    border-top: 1px solid var(--mlab-line);
+}
+.mlab-detector__head { margin-bottom: 8px; }
+/* .performance-section-head só estiliza h3; o título da seção é um h2 */
+.mlab-detector__head h2 {
+    margin: 3px 0 0;
+    font-size: 1.15rem;
+    font-weight: 650;
+    color: var(--mlab-ink);
+}
+/* Títulos dos cartões: performance-app.css estiliza h5; aqui são h3 (hierarquia
+   da página: h1 no hero, h2 nas seções). Mesma métrica. */
+.mlab-detector .performance-card-title h3 {
+    margin: 1px 0 0;
+    font-size: 1rem;
+    font-weight: 650;
+}
+.mlab-detector__lead {
+    max-width: 720px;
+    margin: 0 0 18px;
+    font-size: 13.5px;
+    line-height: 1.6;
+}
+/* Área de ativação: mesma linguagem do controle de arquivo do analisador */
+.mlab-detector__gate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 18px;
+    padding: 16px 18px;
+    border: 1px dashed rgba(223, 224, 242, 0.25);
+    border-radius: 14px;
+    background:
+        linear-gradient(135deg, rgba(191, 4, 73, 0.055), rgba(111, 66, 193, 0.07)),
+        rgba(17, 2, 115, 0.12);
+}
+.mlab-detector__gate p  { flex: 1 1 260px; }
+.mlab-detector__gate.is-loading .btn { cursor: progress; }
+[data-bs-theme="light"] .mlab-detector__gate {
+    border-color: rgba(64, 1, 36, 0.22);
+    background: rgba(87, 8, 166, 0.04);
+}
+/* performance-app.css pinta a pílula em lavanda (#c7b9f3), pensada para o
+   fundo escuro: no tema claro ficava a 1,6:1 sobre o cartão branco. */
+[data-bs-theme="light"] .mlab-detector .performance-status-pill { color: #5708A6; }
+/* performance-app.css esconde o <input type="file"> com display:none: o
+   controle de arquivo some do teclado (o <label> não recebe foco). Aqui o
+   input cobre o rótulo, invisível mas focável, e o foco aparece no rótulo. */
+.mlab-detector .performance-file-control { position: relative; }
+.mlab-detector .performance-file-control > input {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+.mlab-detector .performance-file-control:focus-within {
+    border-color: var(--udx-primary-hot);
+    box-shadow: 0 0 0 0.2rem rgba(250, 51, 161, 0.25);
+}
+
+/* Rótulo da barra de progresso: o degradê do analisador de fundamentos vai de
+   ciano (#66FFFF) a azul/médio (#430ABF) e o rótulo fica sempre no meio dele;
+   em branco dava 3,6:1, em tinta escura dá 5,4:1. */
+.mlab-detector .performance-progress .progress-bar { color: var(--udx-bg, #02021a); font-weight: 700; }
+
+/* ---- Tema claro ----
+   performance-app.css e format_modal-trilhas.css foram calibradas para o fundo
+   escuro: no tema claro várias tintas ficavam abaixo de 4,5:1 sobre o branco
+   (medidas antes da correção entre parênteses). */
+[data-bs-theme="light"] .mlab-detector .performance-eyebrow { color: var(--udx-primary, #BF0449); }      /* 3,1:1 */
+/* os índices também ficam sobre o fundo da página (lilás claro com véu rosa) */
+[data-bs-theme="light"] .mlab-detector .performance-section-index { color: #5708A6; }                   /* 1,8:1 */
+[data-bs-theme="light"] .mlab-detector .text-muted { color: #4a3a46 !important; }                      /* 4,0–4,3:1 */
+[data-bs-theme="light"] .mlab-detector .performance-file-control__copy strong { color: #270140; }       /* 1,2:1 */
+[data-bs-theme="light"] .mlab-detector .performance-file-control__copy small,
+[data-bs-theme="light"] .mlab-detector #status { color: #5e4a55; }                                       /* 1,3–1,7:1 */
+[data-bs-theme="light"] .mlab-detector .btn-udx-modal {                                                  /* 1,2:1 */
+    color: #270140;
+    border-color: rgba(39, 1, 64, 0.45);
+}
+[data-bs-theme="light"] .mlab-detector .btn-udx-modal:hover,
+[data-bs-theme="light"] .mlab-detector .btn-udx-modal:focus-visible { color: #ffffff; }
+/* format_modal-trilhas.css: no tema claro `:root[data-bs-theme=light]
+   .udx-mode-switch__btn` (0,3,0) vence `.udx-mode-switch__btn.is-active`
+   (0,2,0) e o modo ativo do rodapé do modal ficava em #5e4a55 sobre o degradê. */
+[data-bs-theme="light"] #fundamentalsFeedbackModal .udx-mode-switch__btn.is-active { color: #ffffff; }
+/* O gráfico é desenhado pelo motor com a paleta escura (rótulos #DFE0F2): no
+   tema claro ele mantém o fundo escuro — mesma decisão do palco da roda. */
+[data-bs-theme="light"] .mlab-detector .chart-section.analysis-chart-card {
+    background: var(--udx-bg, #02021a);
+    border-color: rgba(223, 224, 242, 0.14);
+}
+[data-bs-theme="light"] .mlab-detector .chart-section.analysis-chart-card > h3 { color: var(--udx-text, #DFE0F2); }
+
+
+/* ================================================================
    8) MOVIMENTO REDUZIDO  (o giro em JS também respeita a preferência)
 ================================================================ */
 @media (prefers-reduced-motion: reduce) {
@@ -691,7 +801,8 @@
     .mlab-theme,
     .mlab-history__clear,
     .mlab-spin-timers,
-    .mlab-spin-status { display: none !important; }
+    .mlab-spin-status,
+    .mlab-detector { display: none !important; }
 
     body.page-movement-lab {
         background: #ffffff !important;

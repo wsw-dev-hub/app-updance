@@ -27,9 +27,16 @@
     <link rel="stylesheet" href="/css/blog.css">
     <link rel="stylesheet" href="/css/trailsFormat.css">
     <link rel="stylesheet" href="/css/format.css">
+    <link rel="stylesheet" href="/css/format_modal-trilhas.css">   <!-- detector: modal, relatório e seletor de modo -->
     <link rel="stylesheet" href="/style.css">
     <link rel="stylesheet" href="/css/movement-lab.css">
     <link rel="stylesheet" href="/css/mediaQuery.css">
+    <!-- Detector de fundamentos: mesmas folhas da página Fundamentos, na mesma
+         ordem relativa (depois de mediaQuery.css). As regras de layout ficam
+         restritas à seção #mlabDetector pelas classes .performance-shapes,
+         .analysis-page e .fundamentos-page, aplicadas na própria seção. -->
+    <link rel="stylesheet" href="/css/performance-app.css">
+    <link rel="stylesheet" href="/css/analysis-pages.css">
 
     <!-- Bootstrap inicial do tema (anti-FOUC) — idêntico ao performer-analyzer.
          Lê localStorage antes do <body> pintar. A alternância é feita pelo
@@ -373,6 +380,129 @@
         Adapte a amplitude e o deslocamento ao seu espaço.
     </p>
 
+    <!-- ───────── Detector de fundamentos ─────────
+         Mesmo motor da página Fundamentos (/js/fpsCalculate.js e módulos).
+         Os ids abaixo são os que o motor procura — não renomear.
+         O motor e as bibliotecas só carregam quando o aluno ativa o detector
+         (script "Detector de fundamentos" no fim da página): o sorteio
+         continua leve. O tema segue controlado só pelo sorteador. -->
+    <section class="mlab-detector performance-shapes analysis-page fundamentos-page" id="mlabDetector" aria-labelledby="mlabDetectorTitle">
+        <div class="performance-section-head mlab-detector__head">
+            <div>
+                <span class="performance-section-index">Detector</span>
+                <h2 id="mlabDetectorTitle">Fundamentos no seu vídeo</h2>
+            </div>
+            <span class="performance-status-pill">Vídeo + Skeleton</span>
+        </div>
+        <p class="text-muted mlab-detector__lead">Filme sua exploração e veja do que o seu movimento é feito: pulsos, balanços, circulares, ondulações, isolações, caminhadas, lineares e torções.</p>
+
+        <div class="mlab-detector__gate" id="mlabDetectorGate">
+            <button type="button" class="btn btn-udx-primary" id="mlabDetectorStart" aria-describedby="mlabDetectorNote">
+                <i class="mdi mdi-motion-play-outline me-1" aria-hidden="true"></i>
+                <span id="mlabDetectorStartLabel">Ativar detector</span>
+            </button>
+            <p class="small text-muted mb-0" id="mlabDetectorNote" role="status">O detector baixa as bibliotecas de análise de vídeo só quando é ativado.</p>
+        </div>
+
+        <div class="mlab-detector__body" id="mlabDetectorBody" hidden>
+            <div class="analysis-intro-grid">
+                <article class="card udx-card analysis-upload-card">
+                    <div class="card-body">
+                        <div class="performance-card-title">
+                            <span class="performance-card-icon"><i class="mdi mdi-video-plus-outline" aria-hidden="true"></i></span>
+                            <div><span class="performance-eyebrow">Entrada</span><h3 class="card-title mb-0">Seu vídeo</h3></div>
+                        </div>
+                        <p class="text-muted small mt-3 mb-3">Envie um vídeo MP4 ou WebM. A análise acontece no seu navegador.</p>
+                        <label class="performance-file-control" for="videoInput">
+                            <input type="file" id="videoInput" accept="video/mp4,video/webm" aria-label="Selecionar vídeo">
+                            <span class="mdi mdi-video-plus-outline" aria-hidden="true"></span>
+                            <span class="performance-file-control__copy"><strong>Escolher vídeo</strong><small>Máx. 3 min / 500 MB</small></span>
+                        </label>
+                        <div class="performance-status-list mt-3">
+                            <p id="status" class="small mb-0" role="status"></p>
+                        </div>
+                        <div class="performance-actions mt-3">
+                            <button id="processBtn" class="btn btn-udx-primary" disabled><i class="mdi mdi-play-circle-outline me-1" aria-hidden="true"></i> Processar vídeo</button>
+                        </div>
+                        <div class="progress performance-progress mt-3"><div id="progressBar" class="progress-bar" role="progressbar" style="width:0%">0%</div></div>
+                    </div>
+                </article>
+
+                <article class="card udx-card analysis-settings-card">
+                    <div class="card-body">
+                        <div class="performance-card-title">
+                            <span class="performance-card-icon performance-card-icon--alt"><i class="mdi mdi-tune-variant" aria-hidden="true"></i></span>
+                            <div><span class="performance-eyebrow">Configuração</span><h3 class="card-title mb-0">Leitura</h3></div>
+                        </div>
+                        <p class="text-muted small mt-3 mb-3">Depois de carregar o vídeo, arraste os marcadores da linha do tempo para escolher o trecho analisado.</p>
+                        <div class="performance-options">
+                            <label class="form-check form-switch"><input class="form-check-input" type="checkbox" id="sideColorToggle"><span class="form-check-label">Destacar lados do corpo</span></label>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            <section class="analysis-preview card udx-card" aria-labelledby="mlabDetectorPreviewTitle">
+                <div class="card-body">
+                    <div class="performance-section-head">
+                        <div><span class="performance-section-index">01</span><h3 id="mlabDetectorPreviewTitle">Leitura do Movimento</h3></div>
+                        <span class="performance-status-pill">Vídeo + Skeleton</span>
+                    </div>
+                    <div id="videoCanvasWrapper" class="video-canvas-wrapper performance-video-wrap">
+                        <video id="video" controls autoplay muted playsinline></video><canvas id="canvas"></canvas>
+                    </div>
+                    <div class="timeline-container performance-timeline mt-3">
+                        <div class="timeline">
+                            <div id="timelineDetection" class="timeline-marker detection"></div>
+                            <div id="timelinePlayhead" class="timeline-playhead"></div>
+                            <div id="timelineStartMarker" class="timeline-marker start-marker"></div>
+                            <div id="timelineEndMarker" class="timeline-marker end-marker"></div>
+                            <div id="timelineKeyframes" class="timeline-keyframes"></div>
+                        </div>
+                        <div class="timeline-labels mt-2">
+                            <div class="d-flex justify-content-between small">
+                                <span id="timelineStartTime">0.00s</span><span id="timelineCurrent">0.00s</span><span id="timelineEndTime">0.00s</span><span id="timelineTotal">0.00s</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="analysis-result analysis-result--fundamentos" aria-labelledby="mlabDetectorResultTitle">
+                <div class="performance-section-head">
+                    <div><span class="performance-section-index">02</span><h3 id="mlabDetectorResultTitle">Mapa dos Fundamentos</h3></div>
+                    <span class="performance-status-pill">Vocabulário corporal</span>
+                </div>
+                <div class="analysis-result-grid">
+                    <article class="chart-section analysis-chart-card">
+                        <h3>Fundamentos de Movimento</h3>
+                        <div class="chart-canvas-wrap analysis-chart-wrap"><canvas id="fundamentalsChart"></canvas></div>
+                    </article>
+                    <article class="card udx-card analysis-feedback-card">
+                        <div class="card-body">
+                            <span class="performance-eyebrow">Feedback dos Fundamentos</span>
+                            <h4>O que está consolidado e o que desenvolver</h4>
+                            <div class="udx-mode-switch analysis-mode-switch mt-3" role="group" aria-label="Modo do feedback">
+                                <button type="button" class="udx-mode-switch__btn" data-udx-fundamentals-feedback-mode="simplificado" aria-pressed="false"><i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado</button>
+                                <button type="button" class="udx-mode-switch__btn is-active" data-udx-fundamentals-feedback-mode="especialista" aria-pressed="true"><i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista</button>
+                                <button type="button" class="udx-mode-switch__btn" data-udx-fundamentals-feedback-mode="dicas" aria-pressed="false"><i class="mdi mdi-dumbbell" aria-hidden="true"></i> Dicas de Treino</button>
+                            </div>
+                            <pre id="fundamentalsFeedback" class="p-3 mt-3 mb-2 small" style="white-space:pre-wrap;overflow:auto;"></pre>
+                            <button type="button" class="btn btn-sm btn-udx-modal" data-bs-toggle="modal" data-bs-target="#fundamentalsFeedbackModal"><i class="mdi mdi-text-box-search-outline me-1" aria-hidden="true"></i> Ver análise detalhada</button>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <!-- Saídas que o motor sempre calcula (explosão e esforço) e que esta
+                 seção não exibe. Mesmo bloco oculto da página Fundamentos. -->
+            <div class="analysis-engine-sinks" aria-hidden="true">
+                <canvas id="explosionChart"></canvas><pre id="explosionFeedback"></pre>
+                <canvas id="effortDoughnut"></canvas><pre id="effortFeedback"></pre>
+            </div>
+        </div>
+    </section>
+
 </main>
 
 <!-- ======================================================
@@ -470,6 +600,49 @@
 <button class="to-top" id="toTop" aria-label="Voltar ao topo">
     <span class="mdi mdi-arrow-up" aria-hidden="true"></span>
 </button>
+
+<!-- ======================================================
+     MODAL do detector: relatório detalhado dos fundamentos.
+     Corpo preenchido por mountFundamentalsFeedback (fundamentalsFeedback.js).
+     Abertura declarativa (Bootstrap JS, carregado com o detector).
+     O rodapé traz os TRÊS modos do módulo (MODOS: simplificado,
+     especialista, dicas) — na página Fundamentos faltava "Dicas de Treino".
+====================================================== -->
+<div class="modal fade" id="fundamentalsFeedbackModal" tabindex="-1"
+     aria-labelledby="fundamentalsFeedbackModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="fundamentalsFeedbackModalTitle">
+          <i class="mdi mdi-format-list-numbered" aria-hidden="true"></i> Notas e Feedback — Fundamentos de Movimento
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body">
+        <div id="fundamentalsFeedbackModalBody" data-render="html">
+          <p class="udx-report__empty">Processe um vídeo para gerar a análise dos fundamentos.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <div class="udx-mode-switch me-auto" role="group" aria-label="Tipo de feedback dos fundamentos">
+            <button type="button" class="udx-mode-switch__btn"
+                    data-udx-fundamentals-feedback-mode="simplificado" aria-pressed="false">
+                <i class="mdi mdi-comment-text-outline" aria-hidden="true"></i> Simplificado
+            </button>
+            <button type="button" class="udx-mode-switch__btn is-active"
+                    data-udx-fundamentals-feedback-mode="especialista" aria-pressed="true">
+                <i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista
+            </button>
+            <button type="button" class="udx-mode-switch__btn"
+                    data-udx-fundamentals-feedback-mode="dicas" aria-pressed="false">
+                <i class="mdi mdi-dumbbell" aria-hidden="true"></i> Dicas de Treino
+            </button>
+        </div>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <script>
 /* Ano do rodapé */
@@ -663,6 +836,119 @@
 
     toggle.addEventListener('change', function () {
         apply(toggle.checked ? 'dark' : 'light');
+    });
+}());
+
+/* ─────────────────────────────────────────────────────────────
+   Detector de fundamentos — carga sob demanda
+   O motor da página Fundamentos (/js/fpsCalculate.js) liga-se aos ids da
+   seção #mlabDetector no momento em que é importado. Antes dele, nesta
+   ordem, precisam existir:
+     • Chart.js + adaptador de datas  → gráficos (o de oscilação usa eixo
+                                        de tempo; os demais desenham com Chart)
+     • math.js                        → kalman6D.js exige window.math JÁ na
+                                        importação (lança erro se ausente)
+     • Bootstrap JS                   → abre o modal do relatório
+     • MediaPipe Tasks Vision         → window.FilesetResolver, PoseLandmarker
+                                        e DrawingUtils, como na página Fundamentos
+   Versões idênticas às da página Fundamentos. O import é dinâmico e o
+   endereço fica numa variável: o Vite não empacota /js/ (pasta public).
+   Como a importação acontece depois do carregamento da página, o bloco de
+   tema do motor (preso ao DOMContentLoaded) não chega a ser registrado — o
+   tema continua só com o sorteador.
+───────────────────────────────────────────────────────────── */
+(function () {
+    "use strict";
+
+    var gate   = document.getElementById('mlabDetectorGate');
+    var start  = document.getElementById('mlabDetectorStart');
+    var label  = document.getElementById('mlabDetectorStartLabel');
+    var note   = document.getElementById('mlabDetectorNote');
+    var body   = document.getElementById('mlabDetectorBody');
+    if (!gate || !start || !body) return;
+
+    var LIBS = [
+        'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
+        'https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js',
+        'https://cdn.jsdelivr.net/npm/mathjs@11.11.0/lib/browser/math.js',
+        'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js'
+    ];
+    var MEDIAPIPE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.17';
+    var ENGINE    = '/js/fpsCalculate.js';
+
+    var loading = false;
+
+    function loadScript(src) {
+        return new Promise(function (resolve, reject) {
+            var done = document.querySelector('script[data-mlab-lib="' + src + '"]');
+            if (done && done.getAttribute('data-loaded') === '1') { resolve(); return; }
+            if (done) done.remove();                     // tentativa anterior falhou
+            var s = document.createElement('script');
+            s.src = src;
+            s.async = false;
+            s.setAttribute('data-mlab-lib', src);
+            s.onload  = function () { s.setAttribute('data-loaded', '1'); resolve(); };
+            s.onerror = function () { reject(new Error('falha ao carregar ' + src)); };
+            document.head.appendChild(s);
+        });
+    }
+
+    function loadLibs() {
+        return LIBS.reduce(function (chain, src) {
+            return chain.then(function () { return loadScript(src); });
+        }, Promise.resolve());
+    }
+
+    function loadMediaPipe() {
+        if (window.FilesetResolver && window.PoseLandmarker && window.DrawingUtils) return Promise.resolve();
+        return import(MEDIAPIPE).then(function (m) {
+            window.FilesetResolver = m.FilesetResolver;
+            window.PoseLandmarker  = m.PoseLandmarker;
+            window.DrawingUtils    = m.DrawingUtils;
+        });
+    }
+
+    function whenReady() {
+        return new Promise(function (resolve) {
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { resolve(); }, { once: true });
+            else resolve();
+        });
+    }
+
+    function setBusy(busy, text) {
+        loading = busy;
+        start.disabled = busy;
+        gate.classList.toggle('is-loading', busy);
+        gate.setAttribute('aria-busy', String(busy));
+        if (text) note.textContent = text;
+    }
+
+    start.addEventListener('click', function () {
+        if (loading) return;
+        setBusy(true, 'Carregando o detector…');
+        label.textContent = 'Carregando…';
+
+        whenReady()
+            .then(loadLibs)
+            .then(loadMediaPipe)
+            .then(function () {
+                // A seção fica visível ANTES do motor: vídeo, canvas e gráfico
+                // nascem com as medidas reais do layout.
+                body.hidden = false;
+                return import(ENGINE);
+            })
+            .then(function () {
+                gate.hidden = true;
+                setBusy(false);
+                var input = document.getElementById('videoInput');
+                if (input) input.focus({ preventScroll: true });
+            })
+            .catch(function (err) {
+                console.error('[mlab-detector]', err);
+                body.hidden = true;
+                setBusy(false, 'Não foi possível carregar o detector. Verifique a conexão e tente de novo; se persistir, recarregue a página.');
+                label.textContent = 'Tentar novamente';
+            });
     });
 }());
 
