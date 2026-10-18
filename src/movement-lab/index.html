@@ -256,6 +256,14 @@
 
             <!-- Os nós são criados pelo script: cada um é um botão (clique, toque, Enter ou Espaço)
                  que preenche a ficha #mlabInfo logo abaixo. -->
+            <!-- Roda + botão de sorteio. O botão fica no núcleo da roda (HTML sobre o
+                 SVG) e vem antes dele no DOM: é a primeira parada do Tab na área. -->
+            <div class="mlab-wheel-wrap">
+            <button type="button" class="btn btn-udx-primary mlab-draw" id="mlabDraw" aria-describedby="mlabSpinStatus">
+                <i class="mdi mdi-dice-multiple-outline mlab-draw__icon" aria-hidden="true"></i>
+                <span class="mlab-draw__label" id="mlabDrawLabel">Sortear combinação</span>
+                <span class="mlab-draw__caption" id="mlabCenterCaption" aria-hidden="true">Sorteie os três eixos</span>
+            </button>
             <svg id="mlabWheel" class="mlab-wheel" viewBox="0 0 820 820" role="group" aria-labelledby="mlabWheelTitle mlabWheelDesc">
                 <title id="mlabWheelTitle">Círculos de movimento</title>
                 <desc id="mlabWheelDesc">Eixo principal: pulso, balanço e caminhada. Secundário: wave, roll e fragmentação. Externo: níveis, direções, velocidade e intensidade.</desc>
@@ -279,12 +287,13 @@
                 <g id="mlabOrbitEffects" class="mlab-orbit-effects"></g>
                 <g id="mlabTrails" class="mlab-trails"></g>
                 <path id="mlabConnection" class="mlab-link"/>
-                <circle id="mlabCore" class="mlab-core" cx="410" cy="410" r="85"/>
-                <text class="mlab-core__title" x="410" y="392" text-anchor="middle">CONECTE</text>
-                <text class="mlab-core__title" x="410" y="423" text-anchor="middle">E DANCE</text>
-                <text id="mlabCenterCaption" class="mlab-core__caption" x="410" y="448" text-anchor="middle">Sorteie os três eixos</text>
+                <circle id="mlabCore" class="mlab-core" cx="410" cy="410" r="100"/>
+                <!-- Só na impressão: na tela o núcleo é ocupado pelo botão #mlabDraw -->
+                <text class="mlab-core__title" x="410" y="404" text-anchor="middle">CONECTE</text>
+                <text class="mlab-core__title" x="410" y="435" text-anchor="middle">E DANCE</text>
                 <g id="mlabNodes"></g>
             </svg>
+            </div>
 
             <!-- Ficha do fundamento tocado: ícone + nome + resumo de uma linha -->
             <div class="mlab-info is-empty" id="mlabInfo" aria-live="polite" aria-atomic="true">
@@ -297,11 +306,6 @@
                     <p class="mlab-info__summary" id="mlabInfoSummary"></p>
                 </div>
             </div>
-
-            <button type="button" class="btn btn-udx-primary mlab-draw" id="mlabDraw">
-                <i class="mdi mdi-dice-multiple-outline me-1" aria-hidden="true"></i>
-                <span id="mlabDrawLabel">Sortear combinação</span>
-            </button>
 
             <p class="mlab-spin-status" id="mlabSpinStatus" role="status">Os círculos giram por 3 segundos em sentidos alternados antes do alinhamento.</p>
         </article>
@@ -676,11 +680,12 @@
     var NODE_RADIUS = 42;
     var HIT_RADIUS  = 46;       // área de clique/toque do nó (um pouco maior que o disco)
     var ICON_SIZE   = 52;       // lado do ícone MDI (desenhado em 24 × 24), centrado no disco
+
     /* Badges ilustradas: um arquivo por fundamento, com o MESMO nome do id em
        AXES (pulso.webp, balanco.webp, …). A badge ocupa o campo do nó — disco
        mais contorno — e escala com a roda. Enquanto o arquivo não carrega, ou
        se faltar, o nó continua com o ícone MDI: a roda nunca fica vazia. */
-    var BADGE_DIR   = '/images/badges/';
+    var BADGE_DIR   = '/images/movement-lab/';
     var BADGE_EXT   = '.webp';
     var BADGE_SIZE  = 2 * (NODE_RADIUS + 2);
     var SPIN_MS     = 3000;

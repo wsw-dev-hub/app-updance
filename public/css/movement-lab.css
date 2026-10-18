@@ -243,16 +243,62 @@
 .mlab-info.is-empty .mlab-info__head    { display: none; }
 .mlab-info.is-empty .mlab-info__summary { margin: 0; white-space: normal; }
 
-/* O botão de sorteio fica dentro da área de fundamentos.
-   (0,2,0) para vencer o reset de margem de `.mlab .btn`. */
-.mlab .mlab-draw {
-    display: block;
-    width: calc(100% - 16px);
-    margin: 12px 8px 0;
-    padding-top: 13px;
-    padding-bottom: 13px;
+/* ---- Botão de sorteio no núcleo da roda ----
+   O invólucro tem a largura da roda e, como o SVG é quadrado, a mesma altura:
+   as porcentagens abaixo são, portanto, medidas do próprio viewBox 820 × 820.
+     núcleo: centro 410, raio 100  →  left/top = (410 − 100) / 820 = 37,805 %
+                                      largura/altura = 200 / 820   = 24,390 %
+   A centralização usa left/top (e não transform) porque o hover de
+   .btn-udx-primary (format.css) aplica transform: translateY(-1px).
+   O texto escala com a largura da roda (unidade cqi do container). */
+.mlab-wheel-wrap {
+    position: relative;
+    container: mlab-wheel / inline-size;
 }
-.mlab-draw:disabled { cursor: wait; }
+.mlab .mlab-draw {
+    position: absolute;
+    z-index: 2;
+    left: 37.805%;
+    top: 37.805%;
+    width: 24.39%;
+    height: 24.39%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2em;
+    padding: 0 0.5em;
+    border-radius: 50%;
+    font-size: 12px;                       /* sem suporte a cqi */
+    font-size: clamp(10px, 2.2cqi, 15px);
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+}
+.mlab-draw__icon    { font-size: 1.9em; line-height: 1; }
+.mlab-draw__label   { max-width: 6.6em; font-weight: 600; }
+.mlab-draw__caption { max-width: 8.6em; font-size: 0.72em; font-weight: 500; opacity: 0.88; }
+/* Durante o giro o botão fica desabilitado (o Bootstrap também desliga o
+   ponteiro), mas continua legível: é ele que mostra a contagem do alinhamento. */
+.mlab .mlab-draw:disabled { opacity: 1; }
+/* Mesmo degradê do FAB (--udx-primary → --udx-primary-hot), com o tom quente
+   deslocado para a borda: no círculo o texto ocupa boa parte da diagonal e,
+   com as paradas 0 % → 100 %, as pontas das linhas caíam a 4,1:1. Assim o
+   branco fica ≥ 4,5:1 em todo o texto. O hover do tema clareia o fundo
+   (brightness 1,10); aqui ele fica só com o brilho externo. */
+.mlab .mlab-draw {
+    background-image: linear-gradient(135deg, var(--udx-primary) 0%, var(--udx-primary) 22%, var(--udx-primary-hot) 118%);
+}
+.mlab .mlab-draw:hover:not(:disabled) { filter: none; }
+/* Roda estreita (celular): o núcleo comporta só ícone + rótulo */
+@container mlab-wheel (max-width: 539.98px) {
+    .mlab-draw__caption { display: none; }
+}
+/* Roda muito estreita (≤ 359px, telas de ~320px): o núcleo mede ~70px e só o
+   rótulo cabe inscrito no círculo — o dado sai; o texto continua sendo o nome. */
+@container mlab-wheel (max-width: 359.98px) {
+    .mlab-draw__icon { display: none; }
+}
 
 .mlab-spin-status {
     min-height: 32px;
@@ -286,7 +332,8 @@
 
 .mlab-core          { fill: var(--mlab-core); stroke: var(--mlab-stage-line); stroke-width: 1; }
 .mlab-core__title   { fill: var(--mlab-stage-ink);   font-size: 21px; font-weight: 700; letter-spacing: 0.04em; }
-.mlab-core__caption { fill: var(--mlab-stage-muted); font-size: 12px; font-weight: 500; }
+/* Na tela o botão de sorteio ocupa o núcleo; o título fica para a impressão */
+@media screen { .mlab-core__title { display: none; } }
 
 /* Em repouso o nó é um disco "fantasma": fundo do palco + véu da cor do eixo,
    contorno na cor do eixo e ícone na tinta do palco. Sorteado, vira disco sólido. */
@@ -382,9 +429,8 @@
 .mlab-stage.is-spinning .mlab-node          { opacity: 1; }
 .mlab-stage.is-spinning .mlab-link          { opacity: 0; }
 .mlab-stage.is-spinning .mlab-node__disc    { filter: drop-shadow(0 0 5px var(--c-line)); }
-.mlab-stage.is-spinning .mlab-core {
-    animation: mlab-core-breathe 1.4s ease-in-out infinite;
-    transform-origin: 410px 410px;
+.mlab-stage.is-spinning .mlab-draw {
+    animation: mlab-draw-breathe 1.4s ease-in-out infinite;
 }
 
 .mlab-alignment-glow { opacity: 0; transition: opacity 450ms ease; }
@@ -400,9 +446,10 @@
     animation: mlab-connect-line 0.65s ease-out both;
 }
 
-@keyframes mlab-core-breathe {
-    0%, 100% { opacity: 0.65; transform: scale(1); }
-    50%      { opacity: 1;    transform: scale(1.04); }
+/* `scale` (propriedade própria) não disputa com o `transform` do hover */
+@keyframes mlab-draw-breathe {
+    0%, 100% { scale: 1;    box-shadow: var(--udx-shadow-btn), var(--udx-ring-fab); }
+    50%      { scale: 1.04; box-shadow: var(--udx-shadow-btn), var(--udx-ring-fab), 0 0 26px rgba(244, 52, 161, 0.55); }
 }
 @keyframes mlab-arrival-halo {
     0%   { opacity: 0.8; transform: scale(1); }
