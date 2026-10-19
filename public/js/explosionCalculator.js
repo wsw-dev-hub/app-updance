@@ -2165,6 +2165,10 @@ function detectLinear(
       spinPercentage:       0
     },
     history:      [],
+    // Rodada 8 (aditivo): trajetória por frame — centro do quadril (x), escala
+    // corporal, altura do tronco e frente/costas. Consumida por drawFundamentals.js (Direções).
+    // Nenhuma métrica existente lê este campo.
+    trajectory:   [],
     totalFrames:  Math.max(1, processedFrames.length - (WARMUP_FRAMES + 1)),
     // videoDuration: intervalo temporal EFETIVAMENTE COBERTO pelas iterações do
     // loop principal. O loop começa em i = WARMUP_FRAMES + 1 e o primeiro `dt`
@@ -5702,6 +5706,20 @@ function detectLinear(
       // substituir o push que estava antes por:
       //postureAnalysis.history.push({ time: curr.time, posture });   // postura já suavizada
       postureAnalysis.history.push({ time: curr.time - analysisStartTime, posture });   // postura já suavizada
+      // Rodada 8 (aditivo) — mesmo gate de visibilidade da postura (hipCount > 0
+      // e shoulderCount > 0). facing: +1 de frente (ombro esq. à direita da tela),
+      // −1 de costas, 0 quando um dos ombros não está visível.
+      {
+        const sL = curr.stabilized[11], sR = curr.stabilized[12];
+        const facing = (sL && sR && sL.visibility > 0.5 && sR.visibility > 0.5) ? Math.sign(sL.x - sR.x) : 0;
+        postureAnalysis.trajectory.push({
+          time:      curr.time - analysisStartTime,
+          hipX:      hipX / hipCount,
+          bodyScale: curr.bodyScale ?? null,
+          torsoLen:  Math.abs(deltaY),   // altura do tronco (ombros→quadris) — não muda com o giro do tronco
+          facing
+        });
+      }
 
       // Detecção de salto
       // Detecção de salto

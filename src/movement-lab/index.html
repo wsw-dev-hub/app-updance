@@ -494,6 +494,18 @@
                 </div>
             </section>
 
+            <!-- Fundamentos do sorteio: preenchido pelo script "Fundamentos do
+                 sorteio" (fim da página) a cada vídeo processado e a cada sorteio. -->
+            <section class="analysis-result mlab-dr" id="mlabDrawReading" aria-labelledby="mlabDrawReadingTitle">
+                <div class="performance-section-head">
+                    <div><span class="performance-section-index">03</span><h3 id="mlabDrawReadingTitle">Fundamentos do sorteio no vídeo</h3></div>
+                    <span class="performance-status-pill">Conexões de movimento</span>
+                </div>
+                <p class="text-muted small mlab-dr__hint" id="mlabDrawHint" role="status">Processe um vídeo para ver os fundamentos do sorteio.</p>
+                <div class="mlab-dr__combo" id="mlabDrawCombo" hidden></div>
+                <div class="mlab-dr__all" id="mlabDrawAll"></div>
+            </section>
+
             <!-- Saídas que o motor sempre calcula (explosão e esforço) e que esta
                  seção não exibe. Mesmo bloco oculto da página Fundamentos. -->
             <div class="analysis-engine-sinks" aria-hidden="true">
@@ -949,6 +961,170 @@
                 setBusy(false, 'Não foi possível carregar o detector. Verifique a conexão e tente de novo; se persistir, recarregue a página.');
                 label.textContent = 'Tentar novamente';
             });
+    });
+}());
+
+/* ─────────────────────────────────────────────────────────────
+   Fundamentos do sorteio no vídeo
+   Junta duas fontes: o resultado do motor ('udx:analysis', disparado por
+   fpsCalculate.js) e a combinação sorteada ('mlab:draw', disparado pelo
+   sorteador). A leitura dos 10 fundamentos vem de /js/drawFundamentals.js
+   (módulo puro, carregado com o detector). Ouve desde o carregamento da
+   página: um sorteio feito antes de ativar o detector também vale.
+───────────────────────────────────────────────────────────── */
+(function () {
+    "use strict";
+
+    var hint  = document.getElementById('mlabDrawHint');
+    var combo = document.getElementById('mlabDrawCombo');
+    var all   = document.getElementById('mlabDrawAll');
+    if (!hint || !combo || !all) return;
+
+    var MODULE = '/js/drawFundamentals.js';
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    var GROUPS = [
+        ['principal', 'Principal',  ['pulso', 'balanco', 'caminhada']],
+        ['secondary', 'Secundário', ['wave', 'roll', 'fragmentacao']],
+        ['external',  'Variação',   ['niveis', 'direcoes', 'velocidade', 'intensidade']]
+    ];
+    var NAMES = { pulso: 'Pulso', balanco: 'Balanço', caminhada: 'Caminhada', wave: 'Wave', roll: 'Roll',
+                  fragmentacao: 'Fragmentação', niveis: 'Níveis', direcoes: 'Direções', velocidade: 'Velocidade', intensidade: 'Intensidade' };
+    var AXIS_LABEL = { principal: 'Principal', secondary: 'Secundário', external: 'Variação' };
+
+    var sel = null, result = null, api = null;
+
+    function el(tag, cls, text) {
+        var e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text != null) e.textContent = text;
+        return e;
+    }
+    function pct(f) { return Math.round((Number(f) || 0) * 100) + '%'; }
+
+    function bars(r, destaque) {
+        var ul = el('ul', 'mlab-dr__bars');
+        Object.keys(r.frac).forEach(function (v) {
+            var li = el('li', 'mlab-dr__bar' + (v === destaque ? ' is-drawn' : '') + (v === r.dominante ? ' is-dominant' : ''));
+            li.appendChild(el('span', 'mlab-dr__bar-label', v));
+            var track = el('span', 'mlab-dr__bar-track');
+            var fill = el('span', 'mlab-dr__bar-fill');
+            fill.style.width = (r.frac[v] * 100).toFixed(1) + '%';
+            track.appendChild(fill);
+            li.appendChild(track);
+            li.appendChild(el('span', 'mlab-dr__bar-value', pct(r.frac[v])));
+            ul.appendChild(li);
+        });
+        return ul;
+    }
+
+    // Linha de leitura de um fundamento (lista completa e cartões)
+    function reading(id, r, variante) {
+        var box = el('div', 'mlab-dr__reading');
+        if (!r || !r.ok) {
+            box.appendChild(el('p', 'mlab-dr__value is-muted', 'Sem leitura: ' + ((r && r.motivo) || '—') + '.'));
+            return box;
+        }
+        if (r.eixo === 'external') {
+            var dom = r.dominante ? 'Predomina: ' + r.dominante : 'Sem predominância';
+            if (id === 'direcoes' && r.janelas) dom += ' · sem deslocamento em ' + pct(r.semDeslocamento) + ' do trecho';
+            box.appendChild(el('p', 'mlab-dr__value', dom + '.'));
+            box.appendChild(bars(r, variante));
+        } else {
+            var st = el('p', 'mlab-dr__value');
+            var tag = el('span', 'mlab-dr__band mlab-dr__band--' + r.presenca.id, r.presenca.rotulo);
+            st.appendChild(tag);
+            st.appendChild(document.createTextNode(' ' + pct(r.density) + ' do trecho · ' + r.events + (r.events === 1 ? ' ocorrência' : ' ocorrências')));
+            box.appendChild(st);
+        }
+        return box;
+    }
+
+    function icon(it) {
+        var span = el('span', 'mlab-dr__icon');
+        span.setAttribute('aria-hidden', 'true');
+        if (it.badge) {
+            var img = el('img'); img.src = it.badge; img.alt = ''; span.appendChild(img); span.classList.add('has-badge');
+        } else {
+            var svg = document.createElementNS(SVG_NS, 'svg'); svg.setAttribute('viewBox', '0 0 24 24');
+            var p = document.createElementNS(SVG_NS, 'path'); p.setAttribute('d', it.iconPath || ''); svg.appendChild(p); span.appendChild(svg);
+        }
+        return span;
+    }
+
+    function renderCombo() {
+        combo.replaceChildren();
+        if (!sel || !result) { combo.hidden = true; return; }
+        var read = api.readDrawSelection(result, { p: sel.p.id, s: sel.s.id, e: sel.e.id, variante: sel.variante });
+        var trio = [[sel.p, read.principal], [sel.s, read.secundario], [sel.e, read.externo]];
+        combo.appendChild(el('p', 'mlab-dr__combo-title', 'Combinação sorteada: ' + sel.p.name + ' + ' + sel.s.name + ' · ' + sel.e.name + ': ' + sel.variante));
+        var grid = el('div', 'mlab-dr__combo-grid');
+        trio.forEach(function (pair) {
+            var it = pair[0], rd = pair[1];
+            var card = el('article', 'mlab-dr__card mlab-axis--' + it.axis);
+            var head = el('div', 'mlab-dr__card-head');
+            head.appendChild(icon(it));
+            var t = el('div');
+            t.appendChild(el('span', 'mlab-dr__axis', AXIS_LABEL[it.axis]));
+            t.appendChild(el('h4', 'mlab-dr__name', it.axis === 'external' ? it.name + ': ' + sel.variante : it.name));
+            head.appendChild(t);
+            var verdict;
+            if (!rd.ok) verdict = el('span', 'mlab-dr__verdict is-unknown', 'Sem leitura');
+            else if (it.axis === 'external') verdict = el('span', 'mlab-dr__verdict ' + (rd.presente ? 'is-yes' : 'is-no'),
+                rd.presente ? (rd.eDominante ? 'Predominante' : 'Presente') : 'Ausente');
+            else verdict = el('span', 'mlab-dr__verdict ' + (rd.presente ? 'is-yes' : 'is-no'), rd.presente ? 'Detectado' : 'Não detectado');
+            head.appendChild(verdict);
+            card.appendChild(head);
+            card.appendChild(reading(it.id, result.byId[it.id], it.axis === 'external' ? sel.variante : null));
+            grid.appendChild(card);
+        });
+        combo.appendChild(grid);
+        combo.hidden = false;
+    }
+
+    function renderAll() {
+        all.replaceChildren();
+        if (!result) return;
+        var ids = sel ? [sel.p.id, sel.s.id, sel.e.id] : [];
+        GROUPS.forEach(function (g) {
+            var group = el('section', 'mlab-dr__group mlab-axis--' + g[0]);
+            group.appendChild(el('h4', 'mlab-dr__group-title', g[1]));
+            var list = el('ul', 'mlab-dr__list');
+            g[2].forEach(function (id) {
+                var li = el('li', 'mlab-dr__item' + (ids.indexOf(id) !== -1 ? ' is-drawn' : ''));
+                li.appendChild(el('span', 'mlab-dr__item-name', NAMES[id]));
+                li.appendChild(reading(id, result.byId[id], sel && sel.e.id === id ? sel.variante : null));
+                list.appendChild(li);
+            });
+            group.appendChild(list);
+            all.appendChild(group);
+        });
+    }
+
+    function render() {
+        if (!result) return;
+        hint.textContent = sel
+            ? 'A combinação sorteada aparece em destaque; abaixo, a leitura dos 10 fundamentos do sorteio no trecho analisado.'
+            : 'Leitura dos 10 fundamentos do sorteio no trecho analisado. Sorteie uma combinação para destacá-la.';
+        renderCombo();
+        renderAll();
+    }
+
+    document.addEventListener('mlab:draw', function (ev) { sel = ev.detail; render(); });
+    document.addEventListener('udx:analysis', function (ev) {
+        var data = ev.detail && ev.detail.explosionData;
+        hint.textContent = 'Lendo os fundamentos do sorteio…';
+        // fora do fluxo do motor: a leitura do Roll percorre o vídeo quadro a quadro
+        setTimeout(function () {
+            import(MODULE).then(function (m) {
+                api = m;
+                result = m.detectDrawFundamentals(data);
+                if (!result.ok) { hint.textContent = 'Não foi possível ler os fundamentos do sorteio: ' + result.motivo + '.'; return; }
+                render();
+            }).catch(function (err) {
+                console.error('[mlab-draw-reading]', err);
+                hint.textContent = 'Não foi possível ler os fundamentos do sorteio.';
+            });
+        }, 0);
     });
 }());
 
@@ -1456,6 +1632,7 @@
             recent = recent.slice(0, HISTORY_MAX);
             renderHistory();
             noticeEl.textContent = 'Elementos alinhados. Sua atividade está pronta para o treino.';
+            announceDraw(current);
             spinStatus.textContent = 'Alinhados: ' + current.p.name + ' + ' + current.s.name + ' + ' + current.e.name;
         });
     }
@@ -1469,6 +1646,18 @@
                 c.duration + ' segundos, variando a forma de conectar os gestos.'
         ];
     }
+    /* Avisa o detector de fundamentos (bloco "Fundamentos do sorteio") qual
+       combinação foi sorteada: ids, nomes, ícone, insígnia já carregada e a
+       variação do eixo externo. */
+    function announceDraw(c) {
+        function item(it, axis) {
+            return { id: it.id, name: it.name, axis: axis, iconPath: MDI_PATHS[it.icon] || '', badge: badgeUrl[it.id] || '' };
+        }
+        document.dispatchEvent(new CustomEvent('mlab:draw', { detail: {
+            p: item(c.p, 'principal'), s: item(c.s, 'secondary'), e: item(c.e, 'external'), variante: c.variant[0]
+        } }));
+    }
+
     function activityTitle(c) {
         return c.p.name + ' + ' + c.s.name + ' · ' + c.e.name + ': ' + c.variant[0];
     }

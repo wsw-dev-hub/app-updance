@@ -876,6 +876,10 @@ async function processVideo() {
   // ambos devem receber o report recomputado — o mounter aceita opcionalmente
   // um report explícito via params.report (ver mountFundamentalsFeedback).
   mountFundamentalsFeedback('fundamentalsFeedback', explosionData);
+  // Rodada 8 (aditivo): avisa a página que há um resultado novo. Consumido pelo
+  // sorteador (fundamentos do sorteio); páginas sem ouvinte não são afetadas.
+  // Disparado antes dos gráficos restantes: uma falha neles não impede o aviso.
+  document.dispatchEvent(new CustomEvent('udx:analysis', { detail: { explosionData } }));
   // Depois dos outros renders:
   renderOscillationChart(explosionData, 'oscillationChart');
   // Gráfico de Intensidade de Movimentos 

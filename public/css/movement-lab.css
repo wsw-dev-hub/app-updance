@@ -731,6 +731,116 @@
     box-shadow: 0 0 0 0.2rem rgba(250, 51, 161, 0.25);
 }
 
+/* ---- Fundamentos do sorteio no vídeo (bloco 03) ----
+   Cores de eixo pelos mesmos tokens da roda (.mlab-axis--* → --c). */
+.mlab-dr__hint { margin: 0 0 14px; }
+.mlab-dr__combo { margin-bottom: 18px; }
+.mlab-dr__combo-title {
+    margin: 0 0 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--mlab-ink);
+}
+.mlab-dr__combo-grid,
+.mlab-dr__all {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 14px;
+}
+.mlab-dr__card,
+.mlab-dr__group {
+    min-width: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--c-line);
+    border-left: 4px solid var(--c);
+    border-radius: var(--udx-radius-md, 10px);
+    background: var(--c-soft);
+}
+.mlab-dr__card-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.mlab-dr__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--c);
+    color: var(--c-on);
+}
+.mlab-dr__icon svg { width: 24px; height: 24px; fill: currentColor; }
+.mlab-dr__icon.has-badge { background: none; }
+.mlab-dr__icon img { width: 100%; height: 100%; border-radius: 0; }
+.mlab-dr__axis,
+.mlab-dr__group-title {
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--mlab-muted);
+}
+.mlab-dr__group-title { margin: 0 0 8px; }
+.mlab .mlab-dr__name { margin: 1px 0 0; font-size: 15px; font-weight: 650; color: var(--mlab-ink); overflow-wrap: anywhere; }
+.mlab-dr__verdict {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.mlab-dr__verdict.is-yes     { background: var(--c); color: var(--c-on); }
+.mlab-dr__verdict.is-no,
+.mlab-dr__verdict.is-unknown { border: 1px solid var(--mlab-line); color: var(--mlab-muted); }
+.mlab-dr__list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.mlab-dr__item { padding-bottom: 10px; border-bottom: 1px solid var(--mlab-line); }
+.mlab-dr__item:last-child { padding-bottom: 0; border-bottom: 0; }
+.mlab-dr__item-name { display: block; font-size: 13.5px; font-weight: 650; color: var(--mlab-ink); }
+.mlab-dr__item.is-drawn .mlab-dr__item-name::after {
+    content: "sorteado";
+    margin-left: 8px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--c);
+    color: var(--c-on);
+    font-size: 10px;
+    font-weight: 700;
+    vertical-align: 2px;
+}
+.mlab-dr__value { margin: 3px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--mlab-muted); }
+.mlab-dr__value.is-muted { font-style: italic; }
+.mlab-dr__band {
+    display: inline-block;
+    padding: 0 7px;
+    border-radius: 6px;
+    border: 1px solid var(--c-line);
+    color: var(--mlab-ink);
+    font-weight: 600;
+}
+.mlab-dr__bars { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.mlab-dr__bar {
+    display: grid;
+    grid-template-columns: 6.5em minmax(0, 1fr) 3em;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--mlab-muted);
+}
+.mlab-dr__bar-track { height: 8px; border-radius: 999px; background: var(--mlab-line); overflow: hidden; }
+.mlab-dr__bar-fill  { display: block; height: 100%; border-radius: inherit; background: var(--c); opacity: 0.55; }
+.mlab-dr__bar.is-dominant .mlab-dr__bar-fill { opacity: 1; }
+.mlab-dr__bar.is-drawn { color: var(--mlab-ink); font-weight: 700; }
+.mlab-dr__bar.is-drawn .mlab-dr__bar-label::before { content: "▸ "; }
+.mlab-dr__bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+/* Tema claro: o fundo de eixo (--c-soft) sobre #DFE0F2 escurece o cinza
+   padrão (#5e4a55 → 3,3–3,9:1). Escurecido só neste bloco. */
+[data-bs-theme="light"] .mlab-dr { --mlab-muted: #43323d; }
+
 /* Rótulo da barra de progresso: o degradê do analisador de fundamentos vai de
    ciano (#66FFFF) a azul/médio (#430ABF) e o rótulo fica sempre no meio dele;
    em branco dava 3,6:1, em tinta escura dá 5,4:1. */
