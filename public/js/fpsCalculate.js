@@ -88,6 +88,37 @@ let preprocessReady = false; // Declaração corrigida – evita ReferenceError
 let selectedStartTime = 0;
 let selectedEndTime = null;
 
+// ── Rodada 9 — vínculo opcional com a página (sorteador) ─────────────────────
+// window.udxAnalysisGate (opcional): função da página que libera ou não a
+// análise. Sem ela (página Fundamentos) o comportamento é o original.
+// Eventos emitidos em document:
+//   'udx:range'          trecho atual na grade de quadros (mesmo snap de processVideo)
+//   'udx:analysis-start' a análise começou
+//   'udx:analysis-error' a análise falhou antes de terminar
+//   'udx:analysis'       a análise terminou ({ explosionData, range })
+let udxProcessing = false;
+function udxGateAllows() {
+  return typeof window.udxAnalysisGate !== 'function' || window.udxAnalysisGate() === true;
+}
+function udxCurrentRange() {
+  const duration = video.duration || 0;
+  let s = selectedStartTime ?? 0;
+  let e = selectedEndTime ?? duration;
+  if (s >= e || s < 0 || e > duration) { s = 0; e = duration; }   // mesma regra de processVideo
+  return {
+    startSec: Math.max(0, Math.round(s / frameDuration) * frameDuration),
+    endSec:   Math.min(duration, Math.round(e / frameDuration) * frameDuration)
+  };
+}
+function udxEmitRange() {
+  if (!video.duration) return;
+  document.dispatchEvent(new CustomEvent('udx:range', { detail: udxCurrentRange() }));
+}
+// A página chama quando a trava muda (sorteio, troca de vídeo ou de trecho).
+window.udxSyncProcessButton = () => {
+  if (preprocessReady && !udxProcessing) processBtn.disabled = !udxGateAllows();
+};
+
 // 🔴 CONTROLE DE LOOP (equivalente ao destroy do esqueleto)
 let playbackCallbackActive = false;
 let detectedConfig = {}; // ✅ CORREÇÃO 1: armazena config calibrado por FPS
@@ -266,6 +297,7 @@ function setupTimelineMarkers() {
   }
 
   updateTimelineMarkers();
+  udxEmitRange();   // rodada 9: trecho volta ao vídeo inteiro
 
   let isDragging = null;
 
@@ -301,6 +333,7 @@ function setupTimelineMarkers() {
 
   const onMouseMove = (e) => handleDragMove(e, false);
   const onMouseUp = () => {
+    if (isDragging) udxEmitRange();   // rodada 9: fim do arraste = trecho novo
     isDragging = null;
     if (startTimeIndicator) startTimeIndicator.classList.remove('dragging');
     if (endTimeIndicator) endTimeIndicator.classList.remove('dragging');
@@ -322,6 +355,7 @@ function setupTimelineMarkers() {
 
   const onTouchMove = (e) => handleDragMove(e, true);
   const onTouchEnd = () => {
+    if (isDragging) udxEmitRange();   // rodada 9: fim do arraste = trecho novo
     isDragging = null;
     if (startTimeIndicator) startTimeIndicator.classList.remove('dragging');
     if (endTimeIndicator) endTimeIndicator.classList.remove('dragging');
@@ -599,6 +633,11 @@ async function processVideo() {
     statusEl.textContent = 'Aguardando pré-processamento temporal...';
     return;
   }
+  // Rodada 9: a página pode condicionar a análise (sorteio vinculado).
+  if (!udxGateAllows()) return;
+  udxProcessing = true;
+  processBtn.disabled = true;   // sem segundo clique durante a análise
+  document.dispatchEvent(new CustomEvent('udx:analysis-start'));
   
 
   // 🔴 cancela loop anterior (destroy semântico)
@@ -879,7 +918,13 @@ async function processVideo() {
   // Rodada 8 (aditivo): avisa a página que há um resultado novo. Consumido pelo
   // sorteador (fundamentos do sorteio); páginas sem ouvinte não são afetadas.
   // Disparado antes dos gráficos restantes: uma falha neles não impede o aviso.
-  document.dispatchEvent(new CustomEvent('udx:analysis', { detail: { explosionData } }));
+  // Rodada 9: leva o trecho efetivamente analisado e devolve o botão à trava.
+  udxProcessing = false;
+  document.dispatchEvent(new CustomEvent('udx:analysis', {
+    detail: { explosionData, range: { startSec: startTime, endSec: endTime } }
+  }));
+  udxEmitRange();   // trecho selecionado agora (pode ter sido arrastado durante a análise)
+  window.udxSyncProcessButton();
   // Depois dos outros renders:
   renderOscillationChart(explosionData, 'oscillationChart');
   // Gráfico de Intensidade de Movimentos 
@@ -900,7 +945,21 @@ function preparePlayback() {
   playbackStarted = true;
   playbackCallbackActive = true;
   video.currentTime = 0;
-  video.play();
+  // Vídeo sem faixa de áudio com a aba oculta (usuário trocou de aba durante o
+  // processamento): o Chrome pausa a mídia para economizar energia e REJEITA a
+  // promessa do play() com AbortError — sem tratamento, vira "Uncaught (in
+  // promise)". O Chrome retoma sozinho ao voltar à aba; a retomada abaixo
+  // garante o mesmo comportamento nos navegadores que não retomam.
+  video.play().catch(err => {
+    if (err?.name !== 'AbortError') { console.warn('[playback] play() recusado:', err); return; }
+    if (document.visibilityState !== 'hidden') return;   // AbortError por novo vídeo/novo processamento: nada a retomar
+    const retomar = () => {
+      if (document.visibilityState !== 'visible') return;
+      document.removeEventListener('visibilitychange', retomar);
+      if (playbackCallbackActive && video.paused) video.play().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', retomar);
+  });
   video.requestVideoFrameCallback(videoFrameCallback);
 }
 
@@ -993,7 +1052,19 @@ function drawFrame(frame) {
 
 
 // ================= EVENTS =================
-processBtn.onclick = processVideo;
+// Rodada 9: falha durante a análise libera a trava da página e o botão.
+processBtn.onclick = async () => {
+  try {
+    await processVideo();
+  } catch (err) {
+    console.error('[processVideo] falha na análise:', err);
+    if (udxProcessing) {
+      udxProcessing = false;
+      document.dispatchEvent(new CustomEvent('udx:analysis-error', { detail: { message: String(err?.message ?? err) } }));
+      window.udxSyncProcessButton();
+    }
+  }
+};
 
 videoInput.onchange = async e => {
   const f = e.target.files[0];
@@ -1016,7 +1087,7 @@ video.onloadedmetadata = async () => {
   processBtn.disabled = false;*/
   const result = await preprocessVideoTimebase(video);
   detectedConfig = result?.config ?? {};  // armazena no escopo de módulo
-  processBtn.disabled = false;
+  processBtn.disabled = !udxGateAllows();   // rodada 9: trava opcional da página
 };
 
 video.onloadeddata = () => {

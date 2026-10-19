@@ -668,6 +668,12 @@
     .chart-section     { padding: 22px 18px 16px; }
     .chart-canvas-wrap { height: 300px; }
     #oscillationWrap   { height: 360px; }
+
+    /* ── Movement Lab — fundamentos do sorteio no vídeo (md): principal e
+          secundário lado a lado; a variação ocupa a largura toda, no mesmo painel ── */
+    .mlab-dr__combo-grid                { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mlab-dr__card + .mlab-dr__card     { border-top: 0; }
+    .mlab-dr__card.mlab-axis--external  { grid-column: 1 / -1; border-top: 1px solid var(--mlab-line); }
 }
 
 
@@ -909,6 +915,10 @@
         gap: 24px;
     }
     .mlab-stage { max-width: none; padding: 20px 12px 12px; }
+
+    /* ── Movement Lab — fundamentos do sorteio no vídeo (lg): os três lado a lado ── */
+    .mlab-dr__combo-grid                { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .mlab-dr__card.mlab-axis--external  { grid-column: auto; border-top: 0; }
 
 
     /* =============[ modal de análise — lg ]=================

@@ -732,30 +732,48 @@
 }
 
 /* ---- Fundamentos do sorteio no vídeo (bloco 03) ----
-   Cores de eixo pelos mesmos tokens da roda (.mlab-axis--* → --c). */
+   Rodada 9: um único painel agrupa os três fundamentos sorteados — o
+   grupo não se desfaz em nenhuma largura. Mobile-first (1 coluna, divisórias
+   horizontais); ≥ 768px e ≥ 992px em mediaQuery.css. Cores de eixo pelos
+   mesmos tokens da roda (.mlab-axis--* → --c). */
+.mlab-link-status { color: var(--mlab-muted); }
+/* Vídeo travado durante a análise (o vínculo não admite troca no meio) */
+.mlab-detector .performance-file-control:has(input:disabled) { opacity: 0.6; cursor: not-allowed; }
+.mlab-link-status.is-locked { color: var(--mlab-ink); font-weight: 600; }
 .mlab-dr__hint { margin: 0 0 14px; }
-.mlab-dr__combo { margin-bottom: 18px; }
+.mlab-dr__combo {
+    border: 1px solid var(--mlab-line);
+    border-radius: var(--udx-radius-md, 10px);
+    background: var(--mlab-well);
+    overflow: hidden;
+}
+.mlab-dr__combo-head {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--mlab-line);
+}
 .mlab-dr__combo-title {
-    margin: 0 0 10px;
+    margin: 0;
     font-size: 14px;
     font-weight: 600;
     color: var(--mlab-ink);
 }
-.mlab-dr__combo-grid,
-.mlab-dr__all {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-    gap: 14px;
+.mlab-dr__combo-meta {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--mlab-muted);
+    overflow-wrap: anywhere;
 }
-.mlab-dr__card,
-.mlab-dr__group {
+.mlab-dr__combo-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+.mlab-dr__card {
     min-width: 0;
     padding: 14px 16px;
-    border: 1px solid var(--c-line);
     border-left: 4px solid var(--c);
-    border-radius: var(--udx-radius-md, 10px);
     background: var(--c-soft);
 }
+.mlab-dr__card + .mlab-dr__card { border-top: 1px solid var(--mlab-line); }
 .mlab-dr__card-head {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -776,8 +794,7 @@
 .mlab-dr__icon svg { width: 24px; height: 24px; fill: currentColor; }
 .mlab-dr__icon.has-badge { background: none; }
 .mlab-dr__icon img { width: 100%; height: 100%; border-radius: 0; }
-.mlab-dr__axis,
-.mlab-dr__group-title {
+.mlab-dr__axis {
     display: block;
     font-size: 10px;
     font-weight: 700;
@@ -785,7 +802,6 @@
     text-transform: uppercase;
     color: var(--mlab-muted);
 }
-.mlab-dr__group-title { margin: 0 0 8px; }
 .mlab .mlab-dr__name { margin: 1px 0 0; font-size: 15px; font-weight: 650; color: var(--mlab-ink); overflow-wrap: anywhere; }
 .mlab-dr__verdict {
     padding: 3px 9px;
@@ -797,21 +813,6 @@
 .mlab-dr__verdict.is-yes     { background: var(--c); color: var(--c-on); }
 .mlab-dr__verdict.is-no,
 .mlab-dr__verdict.is-unknown { border: 1px solid var(--mlab-line); color: var(--mlab-muted); }
-.mlab-dr__list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.mlab-dr__item { padding-bottom: 10px; border-bottom: 1px solid var(--mlab-line); }
-.mlab-dr__item:last-child { padding-bottom: 0; border-bottom: 0; }
-.mlab-dr__item-name { display: block; font-size: 13.5px; font-weight: 650; color: var(--mlab-ink); }
-.mlab-dr__item.is-drawn .mlab-dr__item-name::after {
-    content: "sorteado";
-    margin-left: 8px;
-    padding: 1px 7px;
-    border-radius: 999px;
-    background: var(--c);
-    color: var(--c-on);
-    font-size: 10px;
-    font-weight: 700;
-    vertical-align: 2px;
-}
 .mlab-dr__value { margin: 3px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--mlab-muted); }
 .mlab-dr__value.is-muted { font-style: italic; }
 .mlab-dr__band {
@@ -822,7 +823,19 @@
     color: var(--mlab-ink);
     font-weight: 600;
 }
-.mlab-dr__bars { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.mlab-dr__details {
+    display: grid;
+    gap: 3px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--mlab-muted);
+}
+.mlab-dr__details li { overflow-wrap: anywhere; }
+.mlab-dr__details b  { font-weight: 600; color: var(--mlab-ink); }
+.mlab-dr__bars { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
 .mlab-dr__bar {
     display: grid;
     grid-template-columns: 6.5em minmax(0, 1fr) 3em;
@@ -837,9 +850,11 @@
 .mlab-dr__bar.is-drawn { color: var(--mlab-ink); font-weight: 700; }
 .mlab-dr__bar.is-drawn .mlab-dr__bar-label::before { content: "▸ "; }
 .mlab-dr__bar-value { text-align: right; font-variant-numeric: tabular-nums; }
-/* Tema claro: o fundo de eixo (--c-soft) sobre #DFE0F2 escurece o cinza
-   padrão (#5e4a55 → 3,3–3,9:1). Escurecido só neste bloco. */
-[data-bs-theme="light"] .mlab-dr { --mlab-muted: #43323d; }
+/* Tema claro: o fundo de eixo (--c-soft) sobre o painel e o #DFE0F2 da
+   página escurece o cinza padrão (#5e4a55 → 3,3–3,9:1; #43323d → 4,42:1 no
+   roxo do secundário). Escurecido só neste bloco e no status do vínculo. */
+[data-bs-theme="light"] .mlab-dr,
+[data-bs-theme="light"] .mlab-link-status { --mlab-muted: #3a2a35; }
 
 /* Rótulo da barra de progresso: o degradê do analisador de fundamentos vai de
    ciano (#66FFFF) a azul/médio (#430ABF) e o rótulo fica sempre no meio dele;

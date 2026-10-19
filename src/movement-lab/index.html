@@ -422,8 +422,10 @@
                             <p id="status" class="small mb-0" role="status"></p>
                         </div>
                         <div class="performance-actions mt-3">
-                            <button id="processBtn" class="btn btn-udx-primary" disabled><i class="mdi mdi-play-circle-outline me-1" aria-hidden="true"></i> Processar vídeo</button>
+                            <button id="processBtn" class="btn btn-udx-primary" disabled aria-describedby="mlabLinkStatus"><i class="mdi mdi-play-circle-outline me-1" aria-hidden="true"></i> Processar vídeo</button>
                         </div>
+                        <!-- Vínculo sorteio ↔ vídeo: preenchido pelo script "Fundamentos do sorteio" -->
+                        <p class="mlab-link-status small mt-2 mb-0" id="mlabLinkStatus" role="status">Sorteie uma combinação para liberar a análise.</p>
                         <div class="progress performance-progress mt-3"><div id="progressBar" class="progress-bar" role="progressbar" style="width:0%">0%</div></div>
                     </div>
                 </article>
@@ -495,15 +497,15 @@
             </section>
 
             <!-- Fundamentos do sorteio: preenchido pelo script "Fundamentos do
-                 sorteio" (fim da página) a cada vídeo processado e a cada sorteio. -->
+                 sorteio" (fim da página) a cada vídeo processado, só com os três
+                 fundamentos do sorteio vinculado àquela análise. -->
             <section class="analysis-result mlab-dr" id="mlabDrawReading" aria-labelledby="mlabDrawReadingTitle">
                 <div class="performance-section-head">
                     <div><span class="performance-section-index">03</span><h3 id="mlabDrawReadingTitle">Fundamentos do sorteio no vídeo</h3></div>
                     <span class="performance-status-pill">Conexões de movimento</span>
                 </div>
-                <p class="text-muted small mlab-dr__hint" id="mlabDrawHint" role="status">Processe um vídeo para ver os fundamentos do sorteio.</p>
+                <p class="text-muted small mlab-dr__hint" id="mlabDrawHint" role="status">Sorteie uma combinação e processe um vídeo para ver a leitura dos fundamentos sorteados.</p>
                 <div class="mlab-dr__combo" id="mlabDrawCombo" hidden></div>
-                <div class="mlab-dr__all" id="mlabDrawAll"></div>
             </section>
 
             <!-- Saídas que o motor sempre calcula (explosão e esforço) e que esta
@@ -965,33 +967,137 @@
 }());
 
 /* ─────────────────────────────────────────────────────────────
-   Fundamentos do sorteio no vídeo
-   Junta duas fontes: o resultado do motor ('udx:analysis', disparado por
-   fpsCalculate.js) e a combinação sorteada ('mlab:draw', disparado pelo
-   sorteador). A leitura dos 10 fundamentos vem de /js/drawFundamentals.js
-   (módulo puro, carregado com o detector). Ouve desde o carregamento da
-   página: um sorteio feito antes de ativar o detector também vale.
+   Fundamentos do sorteio no vídeo + vínculo sorteio ↔ vídeo
+   Regras (rodada 9):
+   • nenhuma análise sem sorteio prévio; cada sorteio vale para UMA análise
+     e é consumido quando ela termina (não serve para reprocessar);
+   • depois da análise, sorteio e processamento ficam travados até o aluno
+     carregar outro vídeo ou alterar o trecho selecionado — cada par
+     vídeo + trecho é analisado uma única vez;
+   • o bloco 03 mostra só os três fundamentos do sorteio vinculado à
+     análise, identificando vídeo e trecho.
+   Fontes: 'mlab:draw-start' / 'mlab:draw' (sorteador), 'change' do
+   #videoInput e 'udx:range' / 'udx:analysis-start' / 'udx:analysis' /
+   'udx:analysis-error' (fpsCalculate.js). A trava chega ao motor por
+   window.udxAnalysisGate e ao sorteador por window.mlabSetDrawLock.
+   Estado em memória: recarregar a página zera os vínculos.
 ───────────────────────────────────────────────────────────── */
 (function () {
     "use strict";
 
-    var hint  = document.getElementById('mlabDrawHint');
-    var combo = document.getElementById('mlabDrawCombo');
-    var all   = document.getElementById('mlabDrawAll');
-    if (!hint || !combo || !all) return;
+    var hint   = document.getElementById('mlabDrawHint');
+    var combo  = document.getElementById('mlabDrawCombo');
+    var status = document.getElementById('mlabLinkStatus');
+    var input  = document.getElementById('videoInput');
+    if (!hint || !combo || !status || !input) return;
 
-    var MODULE = '/js/drawFundamentals.js';
-    var SVG_NS = 'http://www.w3.org/2000/svg';
-    var GROUPS = [
-        ['principal', 'Principal',  ['pulso', 'balanco', 'caminhada']],
-        ['secondary', 'Secundário', ['wave', 'roll', 'fragmentacao']],
-        ['external',  'Variação',   ['niveis', 'direcoes', 'velocidade', 'intensidade']]
-    ];
-    var NAMES = { pulso: 'Pulso', balanco: 'Balanço', caminhada: 'Caminhada', wave: 'Wave', roll: 'Roll',
-                  fragmentacao: 'Fragmentação', niveis: 'Níveis', direcoes: 'Direções', velocidade: 'Velocidade', intensidade: 'Intensidade' };
+    var MODULE   = '/js/drawFundamentals.js';
+    var SVG_NS   = 'http://www.w3.org/2000/svg';
+    var MSG_LOCK = 'Carregue outro vídeo para desbloquear a análise e o sorteio';
     var AXIS_LABEL = { principal: 'Principal', secondary: 'Secundário', external: 'Variação' };
+    var SEG_LABEL  = {
+        shoulder_left: 'ombro esquerdo', shoulder_right: 'ombro direito', torso: 'tronco',
+        arms_left: 'braço esquerdo', arms_right: 'braço direito',
+        forearm_left: 'antebraço esquerdo', forearm_right: 'antebraço direito', hips: 'quadril'
+    };
 
-    var sel = null, result = null, api = null;
+    var draw = null;      // último sorteio concluído { p, s, e, variante, used }
+    var video = null;     // { key, name } do arquivo carregado
+    var range = null;     // { startSec, endSec } trecho atual, na grade de quadros
+    var analyzed = {};    // chave do vídeo → { 'início-fim': true }
+    var running = null;   // { draw, video } durante a análise
+    var leitura = 0;      // descarta leituras antigas que terminem fora de ordem
+
+    function rangeKey(r) { return r ? r.startSec.toFixed(3) + '-' + r.endSec.toFixed(3) : ''; }
+    function jaAnalisado() { return !!(video && range && analyzed[video.key] && analyzed[video.key][rangeKey(range)]); }
+    function podeAnalisar() { return !running && !!draw && !draw.used && !!video && !!range && !jaAnalisado(); }
+    function comboTitle(d) { return d.p.name + ' + ' + d.s.name + ' · ' + d.e.name + ': ' + d.variante; }
+    function seg(n) { return (Number(n) || 0).toFixed(2).replace('.', ',') + ' s'; }
+
+    // Consultada pelo motor antes de liberar o botão e ao iniciar a análise
+    window.udxAnalysisGate = podeAnalisar;
+
+    function sync() {
+        var travado = !running && jaAnalisado();
+        var msg;
+        if (running) msg = 'Analisando com o sorteio ' + comboTitle(running.draw) + '.';
+        else if (travado) msg = MSG_LOCK + '.';
+        else if (!draw || draw.used) {
+            if (!video) msg = 'Sorteie uma combinação e escolha um vídeo para liberar a análise.';
+            else if (analyzed[video.key]) msg = 'Trecho alterado: sorteie uma nova combinação para analisar este trecho.';
+            else msg = 'Sorteie uma combinação para liberar a análise deste vídeo.';
+        } else {
+            msg = video ? 'Sorteio vinculado a este vídeo: ' + comboTitle(draw) + '.'
+                        : 'Sorteio pronto: ' + comboTitle(draw) + '. Escolha o vídeo.';
+        }
+        status.textContent = msg;
+        status.classList.toggle('is-locked', travado);
+        input.disabled = !!running;           // trocar o vídeo no meio da análise quebraria o vínculo
+        if (typeof window.mlabSetDrawLock === 'function') {
+            window.mlabSetDrawLock(!!running || travado,
+                running ? 'Análise do vídeo em andamento com esta combinação.' : MSG_LOCK + '.');
+        }
+        if (typeof window.udxSyncProcessButton === 'function') window.udxSyncProcessButton();
+    }
+
+    /* ───── estado ───── */
+    document.addEventListener('mlab:draw-start', function () { draw = null; sync(); });
+    document.addEventListener('mlab:draw', function (ev) {
+        draw = Object.assign({}, ev.detail, { used: false });
+        sync();
+    });
+    input.addEventListener('change', function () {
+        var f = input.files && input.files[0];
+        if (!f) return;                       // diálogo cancelado: o vídeo carregado continua o mesmo
+        video = { key: [f.name, f.size, f.lastModified].join('|'), name: f.name };
+        range = null;                         // o motor anuncia o trecho (vídeo inteiro) ao carregar
+        sync();
+    });
+    document.addEventListener('udx:range', function (ev) {
+        if (!ev.detail) return;
+        range = { startSec: Number(ev.detail.startSec), endSec: Number(ev.detail.endSec) };
+        sync();
+    });
+    document.addEventListener('udx:analysis-start', function () {
+        running = { draw: draw, video: video };
+        hint.textContent = 'Análise em andamento…';
+        sync();
+    });
+    document.addEventListener('udx:analysis-error', function () {
+        running = null;                       // análise não concluída: o sorteio continua valendo
+        hint.textContent = 'A análise não foi concluída. O sorteio continua valendo para este vídeo.';
+        sync();
+    });
+    document.addEventListener('udx:analysis', function (ev) {
+        var d = ev.detail || {};
+        var run = running;
+        running = null;
+        if (!run || !run.draw) { sync(); return; }   // o motor só analisa com a trava liberada
+        run.draw.used = true;
+        // trecho EFETIVAMENTE analisado (o motor reanuncia o selecionado logo em seguida)
+        var analisado = d.range ? { startSec: Number(d.range.startSec), endSec: Number(d.range.endSec) } : range;
+        if (run.video && analisado) (analyzed[run.video.key] = analyzed[run.video.key] || {})[rangeKey(analisado)] = true;
+        sync();
+        ler(d.explosionData, run.draw, run.video, analisado);
+    });
+
+    /* ───── leitura ───── */
+    function ler(data, d, v, r) {
+        var token = ++leitura;
+        hint.textContent = 'Lendo os fundamentos sorteados…';
+        // fora do fluxo do motor: a leitura do Roll percorre o vídeo quadro a quadro
+        setTimeout(function () {
+            import(MODULE).then(function (m) {
+                if (token !== leitura) return;
+                var res = m.detectDrawFundamentals(data, { ids: [d.p.id, d.s.id, d.e.id] });
+                if (!res.ok) { hint.textContent = 'Não foi possível ler os fundamentos do sorteio: ' + res.motivo + '.'; return; }
+                render(m, res, d, v, r);
+            }).catch(function (err) {
+                console.error('[mlab-draw-reading]', err);
+                if (token === leitura) hint.textContent = 'Não foi possível ler os fundamentos do sorteio.';
+            });
+        }, 0);
+    }
 
     function el(tag, cls, text) {
         var e = document.createElement(tag);
@@ -1017,24 +1123,54 @@
         return ul;
     }
 
-    // Linha de leitura de um fundamento (lista completa e cartões)
-    function reading(id, r, variante) {
+    function detalhe(ul, rotulo, texto) {
+        var li = el('li');
+        li.appendChild(el('b', null, rotulo + ': '));
+        li.appendChild(document.createTextNode(texto));
+        ul.appendChild(li);
+    }
+
+    // Detalhes de presença: subtipos do detector, segmentos do Roll, pausas da Fragmentação
+    function detalhes(id, r) {
+        var ul = el('ul', 'mlab-dr__details');
+        if (r.subtipos) {
+            Object.keys(r.subtipos).forEach(function (k) {
+                detalhe(ul, k, r.subtipos[k] + (r.subtipos[k] === 1 ? ' ocorrência' : ' ocorrências'));
+            });
+        }
+        if (id === 'roll' && r.porSegmento) {
+            var onde = Object.keys(r.porSegmento).filter(function (s) { return r.porSegmento[s].events > 0; })
+                .map(function (s) { return (SEG_LABEL[s] || s) + ' (' + r.porSegmento[s].events + ')'; });
+            if (onde.length) detalhe(ul, 'Onde', onde.join(' · '));
+        }
+        if (id === 'fragmentacao' && Array.isArray(r.pausas) && r.pausas.length) {
+            var micro = r.pausas.filter(function (p) { return p.tipo === 'micro'; }).length;
+            detalhe(ul, 'Pausas', micro + ' curtas (até 2 s) · ' + (r.pausas.length - micro) + ' médias (2 a 5 s)');
+        }
+        return ul.children.length ? ul : null;
+    }
+
+    function corpo(it, r, variante) {
         var box = el('div', 'mlab-dr__reading');
         if (!r || !r.ok) {
             box.appendChild(el('p', 'mlab-dr__value is-muted', 'Sem leitura: ' + ((r && r.motivo) || '—') + '.'));
             return box;
         }
-        if (r.eixo === 'external') {
-            var dom = r.dominante ? 'Predomina: ' + r.dominante : 'Sem predominância';
-            if (id === 'direcoes' && r.janelas) dom += ' · sem deslocamento em ' + pct(r.semDeslocamento) + ' do trecho';
-            box.appendChild(el('p', 'mlab-dr__value', dom + '.'));
+        if (it.axis === 'external') {
+            var p = el('p', 'mlab-dr__value');
+            p.appendChild(el('span', 'mlab-dr__band', variante));
+            p.appendChild(document.createTextNode(' ' + pct(r.frac[variante]) + ' do trecho · ' +
+                (r.dominante ? (r.dominante === variante ? 'predominante' : 'predomina: ' + r.dominante) : 'sem predominância')));
+            box.appendChild(p);
+            if (it.id === 'direcoes' && r.janelas) box.appendChild(el('p', 'mlab-dr__value', 'Sem deslocamento em ' + pct(r.semDeslocamento) + ' do trecho.'));
             box.appendChild(bars(r, variante));
         } else {
             var st = el('p', 'mlab-dr__value');
-            var tag = el('span', 'mlab-dr__band mlab-dr__band--' + r.presenca.id, r.presenca.rotulo);
-            st.appendChild(tag);
+            st.appendChild(el('span', 'mlab-dr__band', r.presenca.rotulo));
             st.appendChild(document.createTextNode(' ' + pct(r.density) + ' do trecho · ' + r.events + (r.events === 1 ? ' ocorrência' : ' ocorrências')));
             box.appendChild(st);
+            var det = detalhes(it.id, r);
+            if (det) box.appendChild(det);
         }
         return box;
     }
@@ -1051,81 +1187,40 @@
         return span;
     }
 
-    function renderCombo() {
+    function render(m, res, d, v, r) {
+        var rd = m.readDrawSelection(res, { p: d.p.id, s: d.s.id, e: d.e.id, variante: d.variante });
         combo.replaceChildren();
-        if (!sel || !result) { combo.hidden = true; return; }
-        var read = api.readDrawSelection(result, { p: sel.p.id, s: sel.s.id, e: sel.e.id, variante: sel.variante });
-        var trio = [[sel.p, read.principal], [sel.s, read.secundario], [sel.e, read.externo]];
-        combo.appendChild(el('p', 'mlab-dr__combo-title', 'Combinação sorteada: ' + sel.p.name + ' + ' + sel.s.name + ' · ' + sel.e.name + ': ' + sel.variante));
+        var head = el('div', 'mlab-dr__combo-head');   // <div>, não <header>: o site estiliza header globalmente
+        head.appendChild(el('p', 'mlab-dr__combo-title', 'Combinação sorteada: ' + comboTitle(d)));
+        head.appendChild(el('p', 'mlab-dr__combo-meta', 'Vídeo: ' + (v ? v.name : '—') +
+            (r ? ' · Trecho: ' + seg(r.startSec) + ' a ' + seg(r.endSec) : '')));
+        combo.appendChild(head);
         var grid = el('div', 'mlab-dr__combo-grid');
-        trio.forEach(function (pair) {
-            var it = pair[0], rd = pair[1];
+        [[d.p, rd.principal], [d.s, rd.secundario], [d.e, rd.externo]].forEach(function (pair) {
+            var it = pair[0], sel = pair[1];
             var card = el('article', 'mlab-dr__card mlab-axis--' + it.axis);
-            var head = el('div', 'mlab-dr__card-head');
-            head.appendChild(icon(it));
+            var h = el('div', 'mlab-dr__card-head');
+            h.appendChild(icon(it));
             var t = el('div');
             t.appendChild(el('span', 'mlab-dr__axis', AXIS_LABEL[it.axis]));
-            t.appendChild(el('h4', 'mlab-dr__name', it.axis === 'external' ? it.name + ': ' + sel.variante : it.name));
-            head.appendChild(t);
+            t.appendChild(el('h4', 'mlab-dr__name', it.axis === 'external' ? it.name + ': ' + d.variante : it.name));
+            h.appendChild(t);
             var verdict;
-            if (!rd.ok) verdict = el('span', 'mlab-dr__verdict is-unknown', 'Sem leitura');
-            else if (it.axis === 'external') verdict = el('span', 'mlab-dr__verdict ' + (rd.presente ? 'is-yes' : 'is-no'),
-                rd.presente ? (rd.eDominante ? 'Predominante' : 'Presente') : 'Ausente');
-            else verdict = el('span', 'mlab-dr__verdict ' + (rd.presente ? 'is-yes' : 'is-no'), rd.presente ? 'Detectado' : 'Não detectado');
-            head.appendChild(verdict);
-            card.appendChild(head);
-            card.appendChild(reading(it.id, result.byId[it.id], it.axis === 'external' ? sel.variante : null));
+            if (!sel.ok) verdict = el('span', 'mlab-dr__verdict is-unknown', 'Sem leitura');
+            else if (it.axis === 'external') verdict = el('span', 'mlab-dr__verdict ' + (sel.presente ? 'is-yes' : 'is-no'),
+                sel.presente ? (sel.eDominante ? 'Predominante' : 'Presente') : 'Ausente');
+            else verdict = el('span', 'mlab-dr__verdict ' + (sel.presente ? 'is-yes' : 'is-no'), sel.presente ? 'Detectado' : 'Não detectado');
+            h.appendChild(verdict);
+            card.appendChild(h);
+            card.appendChild(corpo(it, res.byId[it.id], it.axis === 'external' ? d.variante : null));
             grid.appendChild(card);
         });
         combo.appendChild(grid);
         combo.hidden = false;
+        hint.textContent = 'Leitura dos fundamentos sorteados no trecho analisado.';
     }
 
-    function renderAll() {
-        all.replaceChildren();
-        if (!result) return;
-        var ids = sel ? [sel.p.id, sel.s.id, sel.e.id] : [];
-        GROUPS.forEach(function (g) {
-            var group = el('section', 'mlab-dr__group mlab-axis--' + g[0]);
-            group.appendChild(el('h4', 'mlab-dr__group-title', g[1]));
-            var list = el('ul', 'mlab-dr__list');
-            g[2].forEach(function (id) {
-                var li = el('li', 'mlab-dr__item' + (ids.indexOf(id) !== -1 ? ' is-drawn' : ''));
-                li.appendChild(el('span', 'mlab-dr__item-name', NAMES[id]));
-                li.appendChild(reading(id, result.byId[id], sel && sel.e.id === id ? sel.variante : null));
-                list.appendChild(li);
-            });
-            group.appendChild(list);
-            all.appendChild(group);
-        });
-    }
-
-    function render() {
-        if (!result) return;
-        hint.textContent = sel
-            ? 'A combinação sorteada aparece em destaque; abaixo, a leitura dos 10 fundamentos do sorteio no trecho analisado.'
-            : 'Leitura dos 10 fundamentos do sorteio no trecho analisado. Sorteie uma combinação para destacá-la.';
-        renderCombo();
-        renderAll();
-    }
-
-    document.addEventListener('mlab:draw', function (ev) { sel = ev.detail; render(); });
-    document.addEventListener('udx:analysis', function (ev) {
-        var data = ev.detail && ev.detail.explosionData;
-        hint.textContent = 'Lendo os fundamentos do sorteio…';
-        // fora do fluxo do motor: a leitura do Roll percorre o vídeo quadro a quadro
-        setTimeout(function () {
-            import(MODULE).then(function (m) {
-                api = m;
-                result = m.detectDrawFundamentals(data);
-                if (!result.ok) { hint.textContent = 'Não foi possível ler os fundamentos do sorteio: ' + result.motivo + '.'; return; }
-                render();
-            }).catch(function (err) {
-                console.error('[mlab-draw-reading]', err);
-                hint.textContent = 'Não foi possível ler os fundamentos do sorteio.';
-            });
-        }, 0);
-    });
+    sync();
 }());
 
 /* ─────────────────────────────────────────────────────────────
@@ -1295,6 +1390,9 @@
 
     /* ───────── estado ───────── */
     var current = null, previousKey = '', previousVariant = '';
+    /* Trava externa do sorteio (vínculo com o detector): ver mlabSetDrawLock */
+    var detectorLock = { locked: false };
+    var spinStatusDefault = spinStatus.textContent;
     var recent = [];
     var timerId = null, remaining = 0, running = false, spinning = false;
     var rotations = { principal: 0, secondary: 0, external: 0 };
@@ -1476,6 +1574,7 @@
         stage.classList.toggle('is-spinning', locked);
         stage.classList.toggle('is-aligned', !locked);
         drawLabel.textContent = locked ? 'Girando e alinhando…' : 'Sortear combinação';
+        if (!locked && detectorLock.locked) drawBtn.disabled = true;   // o fim do giro não destrava o sorteio
     }
 
     function spinToSelection(selection, onComplete) {
@@ -1575,7 +1674,9 @@
 
     /* ───────── sorteio ───────── */
     function draw() {
-        if (spinning) return;
+        if (spinning || detectorLock.locked) return;
+        /* O sorteio anterior deixa de valer para o detector a partir daqui */
+        document.dispatchEvent(new CustomEvent('mlab:draw-start'));
 
         var pools = AXIS_NAMES.map(function (axis) {
             var fixed = axisSelect[axis].value;
@@ -1646,6 +1747,23 @@
                 c.duration + ' segundos, variando a forma de conectar os gestos.'
         ];
     }
+    /* Trava do sorteio comandada pelo detector (vínculo sorteio ↔ vídeo):
+       travado, o botão fica desativado e a mensagem vai para a linha de
+       status do palco; ao destravar, a linha volta ao texto do sorteio. */
+    window.mlabSetDrawLock = function (locked, message) {
+        var was = detectorLock.locked;
+        detectorLock.locked = !!locked;
+        if (!spinning) drawBtn.disabled = detectorLock.locked;
+        stage.classList.toggle('is-draw-locked', detectorLock.locked);
+        if (detectorLock.locked) {
+            spinStatus.textContent = message;
+        } else if (was && !spinning) {
+            spinStatus.textContent = current
+                ? 'Alinhados: ' + current.p.name + ' + ' + current.s.name + ' + ' + current.e.name
+                : spinStatusDefault;
+        }
+    };
+
     /* Avisa o detector de fundamentos (bloco "Fundamentos do sorteio") qual
        combinação foi sorteada: ids, nomes, ícone, insígnia já carregada e a
        variação do eixo externo. */

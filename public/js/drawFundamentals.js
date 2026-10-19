@@ -290,9 +290,12 @@ function lerIntensidade(global) {
 
 /**
  * @param {object} explosionData — retorno de calculateExplosionPicos()
+ * @param {{ ids?: string[] }} [opts] — rodada 9: calcula só os fundamentos
+ *        indicados (os sorteados); ids desconhecidos são ignorados. Sem ids,
+ *        calcula os 10.
  * @returns {{ ok, meta, byId: Record<string, object> }}
  */
-export function detectDrawFundamentals(explosionData) {
+export function detectDrawFundamentals(explosionData, opts = {}) {
   const g = explosionData?.global;
   const report = g?.fundamentalsReport;
   const segments = explosionData?.segments;
@@ -300,7 +303,10 @@ export function detectDrawFundamentals(explosionData) {
   const fps = num(report.meta?.fps) || 30;
   const tempos = linhaDoTempo(segments, explosionData.postureAnalysis?.trajectory);
   const byId = {};
-  Object.entries(DRAW_FUNDAMENTALS).forEach(([id, def]) => {
+  const alvo = Array.isArray(opts?.ids) && opts.ids.length
+    ? Object.entries(DRAW_FUNDAMENTALS).filter(([id]) => opts.ids.includes(id))
+    : Object.entries(DRAW_FUNDAMENTALS);
+  alvo.forEach(([id, def]) => {
     let r;
     if (def.fonte === 'detector') r = lerDetector(report, def.fundamento);
     else if (id === 'roll') r = lerRoll(segments, fps, tempos);
