@@ -36,6 +36,9 @@
          restritas à seção #mlabDetector pelas classes .performance-shapes,
          .analysis-page e .fundamentos-page, aplicadas na própria seção. -->
     <link rel="stylesheet" href="/css/performance-app.css">
+    <!-- Rodada 14: layout do bloco 01 no modelo do analisador de performance
+         (mesma posição que lá: logo depois de performance-app.css) -->
+    <link rel="stylesheet" href="/css/performance-unified-layout.css">
     <link rel="stylesheet" href="/css/analysis-pages.css">
 
     <!-- Bootstrap inicial do tema (anti-FOUC) — idêntico ao performer-analyzer.
@@ -411,57 +414,69 @@
                         <div><span class="performance-section-index">01</span><h3 id="mlabDetectorPreviewTitle">Leitura do Movimento</h3></div>
                         <span class="performance-status-pill">Vídeo + Skeleton</span>
                     </div>
-                    <!-- Rodada 12: entrada e configuração da leitura (antes, dois cartões
-                         acima desta seção). Ficam ACIMA do vídeo, fora do
-                         #videoCanvasWrapper — o vídeo, o canvas e a linha do tempo
-                         seguem exatamente como antes. Ids intactos (o motor os procura). -->
-                    <div class="mlab-reading-controls">
-                        <div class="mlab-reading-controls__group" role="group" aria-labelledby="mlabInputTitle">
-                            <div class="performance-card-title">
-                                <span class="performance-card-icon"><i class="mdi mdi-video-plus-outline" aria-hidden="true"></i></span>
-                                <div><span class="performance-eyebrow">Entrada</span><h4 class="card-title mb-0" id="mlabInputTitle">Seu vídeo</h4></div>
-                            </div>
-                            <p class="text-muted small mt-3 mb-3">Envie um vídeo MP4 ou WebM. A análise acontece no seu navegador.</p>
-                            <label class="performance-file-control" for="videoInput">
-                                <input type="file" id="videoInput" accept="video/mp4,video/webm" aria-label="Selecionar vídeo">
-                                <span class="mdi mdi-video-plus-outline" aria-hidden="true"></span>
-                                <span class="performance-file-control__copy"><strong>Escolher vídeo</strong><small>Máx. 3 min / 500 MB</small></span>
-                            </label>
-                            <div class="performance-status-list mt-3">
-                                <p id="status" class="small mb-0" role="status"></p>
-                            </div>
-                            <div class="performance-actions mt-3">
-                                <button id="processBtn" class="btn btn-udx-primary" disabled aria-describedby="mlabLinkStatus"><i class="mdi mdi-play-circle-outline me-1" aria-hidden="true"></i> Processar vídeo</button>
+                    <!-- Rodada 14: modelo do analisador de performance — envio sobre o vídeo,
+                         painel de processamento e cartão do trecho
+                         (performance-unified-layout.css + performanceUnifiedLayout.js).
+                         Ids intactos: o motor (fpsCalculate.js) os procura. -->
+                    <div id="videoCanvasWrapper" class="video-canvas-wrapper performance-video-wrap performance-video-wrap--uploader">
+                        <video id="video" controls autoplay muted playsinline></video><canvas id="canvas"></canvas>
+                        <label class="performance-video-uploader" id="videoUploader" for="videoInput">
+                            <input type="file" id="videoInput" accept="video/mp4,video/webm" aria-label="Selecionar vídeo">
+                            <span class="performance-video-uploader__icon mdi mdi-video-plus-outline" aria-hidden="true"></span>
+                            <span class="performance-video-uploader__copy">
+                                <strong id="videoUploaderTitle">Selecionar vídeo da performance</strong>
+                                <small>MP4 ou WebM · máx. 3 min / 500 MB · mantenha o corpo inteiro visível</small>
+                            </span>
+                            <span class="performance-video-uploader__action">Escolher vídeo</span>
+                        </label>
+                    </div>
+
+                    <div class="performance-processing-panel performance-processing-panel--composition" role="group" aria-label="Controles do processamento">
+                        <div class="performance-actions performance-actions--composition">
+                            <button id="processBtn" class="btn btn-udx-primary" disabled aria-describedby="mlabLinkStatus"><i class="mdi mdi-play-circle-outline me-1" aria-hidden="true"></i> Processar vídeo</button>
+                            <!-- <label> não recebe foco: role/tabindex + Enter/Espaço no script do bloco 01 -->
+                            <label class="btn btn-outline-light performance-change-video" id="mlabChangeVideo" for="videoInput" role="button" tabindex="0" aria-disabled="false"><i class="mdi mdi-video-sync-outline me-1" aria-hidden="true"></i> Trocar vídeo</label>
+                        </div>
+                        <div class="performance-processing-info performance-processing-info--composition">
+                            <div class="progress performance-progress performance-progress--compact"><div id="progressBar" class="progress-bar" role="progressbar" aria-label="Progresso do processamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="width:0%">0%</div></div>
+                            <div class="performance-processing-meta">
+                                <div id="performanceStatusSummary" class="performance-status-summary" aria-live="polite">Aguardando um vídeo.</div>
+                                <span id="performanceFpsBadge" class="performance-status-pill performance-fps-badge" hidden><span class="mdi mdi-speedometer" aria-hidden="true"></span><span id="performanceFpsBadgeValue">—</span></span>
                             </div>
                             <!-- Vínculo sorteio ↔ vídeo: preenchido pelo script "Fundamentos do sorteio" -->
-                            <p class="mlab-link-status small mt-2 mb-0" id="mlabLinkStatus" role="status">Sorteie uma combinação para liberar a análise.</p>
-                            <div class="progress performance-progress mt-3"><div id="progressBar" class="progress-bar" role="progressbar" style="width:0%">0%</div></div>
+                            <p class="mlab-link-status small mb-0" id="mlabLinkStatus" role="status">Sorteie uma combinação para liberar a análise.</p>
+                            <!-- Fonte de estado do motor; o resumo acima a espelha -->
+                            <div class="performance-status-sources" aria-hidden="true"><p id="status" role="status"></p></div>
                         </div>
-                        <div class="mlab-reading-controls__group" role="group" aria-labelledby="mlabSettingsTitle">
-                            <div class="performance-card-title">
-                                <span class="performance-card-icon performance-card-icon--alt"><i class="mdi mdi-tune-variant" aria-hidden="true"></i></span>
-                                <div><span class="performance-eyebrow">Configuração</span><h4 class="card-title mb-0" id="mlabSettingsTitle">Leitura</h4></div>
-                            </div>
-                            <p class="text-muted small mt-3 mb-3">Depois de carregar o vídeo, arraste os marcadores da linha do tempo, abaixo do vídeo, para escolher o trecho analisado.</p>
-                            <div class="performance-options">
-                                <label class="form-check form-switch"><input class="form-check-input" type="checkbox" id="sideColorToggle"><span class="form-check-label">Destacar lados do corpo</span></label>
-                            </div>
+                        <div class="performance-options mlab-processing-options">
+                            <label class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="sideColorToggle"><span class="form-check-label">Destacar lados do corpo</span></label>
                         </div>
                     </div>
-                    <div id="videoCanvasWrapper" class="video-canvas-wrapper performance-video-wrap">
-                        <video id="video" controls autoplay muted playsinline></video><canvas id="canvas"></canvas>
-                    </div>
-                    <div class="timeline-container performance-timeline mt-3">
-                        <div class="timeline">
-                            <div id="timelineDetection" class="timeline-marker detection"></div>
-                            <div id="timelinePlayhead" class="timeline-playhead"></div>
-                            <div id="timelineStartMarker" class="timeline-marker start-marker"></div>
-                            <div id="timelineEndMarker" class="timeline-marker end-marker"></div>
-                            <div id="timelineKeyframes" class="timeline-keyframes"></div>
+
+                    <div class="timeline-container performance-timeline performance-timeline--unified mt-0">
+                        <div class="performance-timeline__head">
+                            <div>
+                                <span class="performance-eyebrow">Trecho da análise</span>
+                                <p>Arraste os marcadores para definir o ponto inicial e final do processamento.</p>
+                            </div>
+                            <span class="performance-status-pill performance-range-badge" id="performanceRangeBadge">Vídeo completo</span>
                         </div>
-                        <div class="timeline-labels mt-2">
-                            <div class="d-flex justify-content-between small">
-                                <span id="timelineStartTime">0.00s</span><span id="timelineCurrent">0.00s</span><span id="timelineEndTime">0.00s</span><span id="timelineTotal">0.00s</span>
+                        <div class="performance-timeline-shell">
+                            <div class="timeline performance-timeline-track" id="performanceTimelineTrack">
+                                <div class="performance-timeline-selection" id="performanceTimelineSelection" aria-hidden="true"></div>
+                                <div id="timelineDetection" class="timeline-marker detection"></div>
+                                <div id="timelinePlayhead" class="timeline-playhead"></div>
+                                <div id="timelineStartMarker" class="timeline-marker start-marker" role="slider" tabindex="0" aria-label="Início do processamento"></div>
+                                <div id="timelineEndMarker" class="timeline-marker end-marker" role="slider" tabindex="0" aria-label="Fim do processamento"></div>
+                                <div id="timelineKeyframes" class="timeline-keyframes"></div>
+                            </div>
+                            <div class="timeline-labels mt-2">
+                                <div class="performance-timeline-times">
+                                    <span>Início <b id="timelineStartTime">0.00s</b></span>
+                                    <span>Atual <b id="timelineCurrent">0.00s</b></span>
+                                    <span>Fim <b id="timelineEndTime">0.00s</b></span>
+                                    <span>Total <b id="timelineTotal">0.00s</b></span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -887,6 +902,7 @@
     ];
     var MEDIAPIPE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.17';
     var ENGINE    = '/js/fpsCalculate.js';
+    var LAYOUT    = '/js/performanceUnifiedLayout.js';   // rodada 14: espelhos do bloco 01
 
     var loading = false;
 
@@ -950,6 +966,11 @@
                 return import(ENGINE);
             })
             .then(function () {
+                // Rodada 14: só espelha (resumo do status, selo de FPS, faixa e
+                // selo do trecho, título do envio). Falha aqui não derruba o detector.
+                return import(LAYOUT).catch(function (err) { console.warn('[mlab-detector] layout do bloco 01', err); });
+            })
+            .then(function () {
                 gate.hidden = true;
                 setBusy(false);
                 var input = document.getElementById('videoInput');
@@ -962,6 +983,47 @@
                 label.textContent = 'Tentar novamente';
             });
     });
+}());
+
+/* ─────────────────────────────────────────────────────────────
+   Bloco 01 (rodada 14) — complementos de acessibilidade do modelo
+   • "Trocar vídeo" é um <label>: recebe foco (tabindex) e abre o seletor
+     com Enter/Espaço; depois do envio, o <input> do painel sobre o vídeo
+     fica em visibility:hidden e sai da ordem de tabulação.
+   • Enquanto o vínculo trava o #videoInput (análise em andamento), o
+     botão mostra o estado desativado (aria-disabled + .is-disabled).
+   • A barra compacta esconde o rótulo (font-size 0): o valor chega aos
+     leitores de tela por aria-valuenow, espelhado da largura.
+───────────────────────────────────────────────────────────── */
+(function () {
+    "use strict";
+
+    var input  = document.getElementById('videoInput');
+    var trocar = document.getElementById('mlabChangeVideo');
+    var bar    = document.getElementById('progressBar');
+
+    if (input && trocar) {
+        var syncTrocar = function () {
+            trocar.classList.toggle('is-disabled', input.disabled);
+            trocar.setAttribute('aria-disabled', String(input.disabled));
+        };
+        new MutationObserver(syncTrocar).observe(input, { attributes: true, attributeFilter: ['disabled'] });
+        syncTrocar();
+        trocar.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();                       // Espaço não rola a página
+            if (!input.disabled) input.click();
+        });
+    }
+
+    if (bar) {
+        var syncBar = function () {
+            var v = parseFloat(bar.style.width);
+            bar.setAttribute('aria-valuenow', String(Math.round(Number.isFinite(v) ? v : 0)));
+        };
+        new MutationObserver(syncBar).observe(bar, { attributes: true, attributeFilter: ['style'] });
+        syncBar();
+    }
 }());
 
 /* ─────────────────────────────────────────────────────────────

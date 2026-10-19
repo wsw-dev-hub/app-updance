@@ -69,6 +69,9 @@ const choreoProfileSelect = document.getElementById('choreoProfileSelect');
 // Indicadores de tempo destacados (criados dinamicamente)
 let startTimeIndicator = null;
 let endTimeIndicator = null;
+// Rodada 14: os ouvintes dos marcadores são ligados UMA vez (antes, a cada vídeo
+// carregado somava-se um novo conjunto — N vídeos = N 'udx:range' por arraste).
+let timelineMarkersBound = false;
 
 // ================= CONFIG =================
 let fps = 30;
@@ -300,6 +303,9 @@ function setupTimelineMarkers() {
   updateTimelineMarkers();
   udxEmitRange();   // rodada 9: trecho volta ao vídeo inteiro
 
+  if (timelineMarkersBound) return;   // rodada 14: ouvintes já ligados (estado é de módulo)
+  timelineMarkersBound = true;
+
   let isDragging = null;
 
   const handleDragMove = (e, isTouch = false) => {
@@ -378,6 +384,31 @@ function setupTimelineMarkers() {
     document.addEventListener('touchend', onTouchEnd);
     document.addEventListener('touchcancel', onTouchEnd);
   });
+
+  // Rodada 14: teclado nos marcadores (role="slider" no HTML). Setas = 1 quadro
+  // (Shift + seta ou PageUp/PageDown = 1 s), Home/End = extremos. Mesmos limites
+  // do arraste (início < fim − 1 quadro); cada tecla é um trecho confirmado.
+  const onMarkerKey = (which) => (e) => {
+    if (!video.duration) return;
+    let alvo = which === 'start' ? selectedStartTime : selectedEndTime;
+    const passo = e.shiftKey ? 1 : frameDuration;
+    switch (e.key) {
+      case 'ArrowLeft': case 'ArrowDown':  alvo -= passo; break;
+      case 'ArrowRight': case 'ArrowUp':   alvo += passo; break;
+      case 'PageDown': alvo -= 1; break;
+      case 'PageUp':   alvo += 1; break;
+      case 'Home':     alvo = 0; break;
+      case 'End':      alvo = video.duration; break;
+      default: return;
+    }
+    e.preventDefault();
+    if (which === 'start') selectedStartTime = Math.max(0, Math.min(alvo, selectedEndTime - frameDuration));
+    else selectedEndTime = Math.min(video.duration, Math.max(alvo, selectedStartTime + frameDuration));
+    updateTimelineMarkers();
+    udxEmitRange();
+  };
+  timelineStartMarker.addEventListener('keydown', onMarkerKey('start'));
+  timelineEndMarker.addEventListener('keydown', onMarkerKey('end'));
 }
 
 function updateTimelineMarkers() {

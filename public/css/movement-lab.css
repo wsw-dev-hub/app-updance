@@ -678,29 +678,29 @@
     font-weight: 650;
     color: var(--mlab-ink);
 }
-/* Títulos dos grupos de entrada/configuração: performance-app.css estiliza h5;
-   aqui são h4 (rodada 12: dentro da seção 01, cujo título é h3). Mesma métrica. */
-.mlab-detector .performance-card-title h4 {
-    margin: 1px 0 0;
-    font-size: 1rem;
-    font-weight: 650;
+/* Rodada 14: bloco 01 no modelo do analisador de performance
+   (performance-unified-layout.css). Aqui só o que o modelo não cobre. */
+/* "Destacar lados do corpo": linha própria, na largura toda do painel, sem a
+   moldura de cartão de .performance-options (performance-app.css) — dentro do
+   painel ela virava uma caixa dentro da caixa */
+.mlab-detector .mlab-processing-options {
+    grid-column: 1 / -1;
+    padding: 8px 0 0;
+    border: 0;
+    border-top: 1px solid var(--mlab-line);
+    border-radius: 0;
+    background: none;
 }
-/* Rodada 12: entrada + configuração dentro de "Leitura do Movimento", acima do
-   vídeo. Mobile-first em 1 coluna; 2 colunas ≥ 768px em mediaQuery.css. O
-   #videoCanvasWrapper não é tocado. */
-.mlab-reading-controls {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-    margin: 4px 0 18px;
+/* "Trocar vídeo" travado durante a análise (o vínculo não admite troca no meio) */
+.mlab-detector .performance-change-video.is-disabled { opacity: 0.55; cursor: not-allowed; }
+.mlab-detector .performance-change-video:focus-visible {
+    outline: 2px solid #66FFFF;
+    outline-offset: 3px;
 }
-.mlab-reading-controls__group {
-    min-width: 0;
-    padding: 16px;
-    border: 1px solid var(--mlab-line);
-    border-radius: 14px;
-    background: var(--mlab-well);
-}
+/* O modelo deixa os indicadores de tempo sempre visíveis (opacity .9); o fundo
+   do indicador final vem de format.css (--udx-blood-red, !important) e o texto
+   do modelo (#DFE0F2 / #270140 no claro) ficava a 4,1:1 / 3,3:1. Branco: 5,4:1. */
+.mlab-detector .performance-timeline-track .time-indicator.end-indicator { color: #fff; }
 .mlab-detector__lead {
     max-width: 720px;
     margin: 0 0 18px;
@@ -729,23 +729,6 @@
 /* performance-app.css pinta a pílula em lavanda (#c7b9f3), pensada para o
    fundo escuro: no tema claro ficava a 1,6:1 sobre o cartão branco. */
 [data-bs-theme="light"] .mlab-detector .performance-status-pill { color: #5708A6; }
-/* performance-app.css esconde o <input type="file"> com display:none: o
-   controle de arquivo some do teclado (o <label> não recebe foco). Aqui o
-   input cobre o rótulo, invisível mas focável, e o foco aparece no rótulo. */
-.mlab-detector .performance-file-control { position: relative; }
-.mlab-detector .performance-file-control > input {
-    display: block;
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    cursor: pointer;
-}
-.mlab-detector .performance-file-control:focus-within {
-    border-color: var(--udx-primary-hot);
-    box-shadow: 0 0 0 0.2rem rgba(250, 51, 161, 0.25);
-}
 
 /* ---- Fundamentos do sorteio no vídeo (bloco 03) ----
    Rodada 9: um único painel agrupa os três fundamentos sorteados — o
@@ -753,8 +736,6 @@
    horizontais); ≥ 768px e ≥ 992px em mediaQuery.css. Cores de eixo pelos
    mesmos tokens da roda (.mlab-axis--* → --c). */
 .mlab-link-status { color: var(--mlab-muted); }
-/* Vídeo travado durante a análise (o vínculo não admite troca no meio) */
-.mlab-detector .performance-file-control:has(input:disabled) { opacity: 0.6; cursor: not-allowed; }
 .mlab-link-status.is-locked { color: var(--mlab-ink); font-weight: 600; }
 .mlab-dr__hint { margin: 0 0 14px; }
 .mlab-dr__combo {
@@ -897,9 +878,21 @@
 /* os índices também ficam sobre o fundo da página (lilás claro com véu rosa) */
 [data-bs-theme="light"] .mlab-detector .performance-section-index { color: #5708A6; }                   /* 1,8:1 */
 [data-bs-theme="light"] .mlab-detector .text-muted { color: #4a3a46 !important; }                      /* 4,0–4,3:1 */
-[data-bs-theme="light"] .mlab-detector .performance-file-control__copy strong { color: #270140; }       /* 1,2:1 */
-[data-bs-theme="light"] .mlab-detector .performance-file-control__copy small,
-[data-bs-theme="light"] .mlab-detector #status { color: #5e4a55; }                                       /* 1,3–1,7:1 */
+/* Rodada 14 — bloco 01 no tema claro: performance-unified-layout.css só troca
+   os fundos; os textos continuam nas tintas do tema escuro (--udx-text #DFE0F2
+   e --udx-text-muted #b0b3cc), a 1,1–2,0:1 sobre o branco. */
+[data-bs-theme="light"] .mlab-detector .performance-video-uploader__copy strong { color: #270140; }    /* 1,2:1 */
+[data-bs-theme="light"] .mlab-detector .performance-video-uploader__copy small,
+[data-bs-theme="light"] .mlab-detector .performance-timeline__head p,
+[data-bs-theme="light"] .mlab-detector .performance-timeline-times { color: #4a3a46; }                /* 1,1–2,0:1 */
+[data-bs-theme="light"] .mlab-detector .performance-timeline-times b { color: #270140; }               /* 1,5:1 */
+/* caixas dos tempos: véu escuro do modelo vira cinza sobre o branco */
+[data-bs-theme="light"] .mlab-detector .performance-timeline-times span {
+    border-color: rgba(87, 8, 166, 0.10);
+    background: rgba(87, 8, 166, 0.04);
+}
+[data-bs-theme="light"] .mlab-detector .performance-timeline-times span:first-child  { border-color: rgba(191, 4, 73, 0.22); }
+[data-bs-theme="light"] .mlab-detector .performance-timeline-times span:nth-child(3) { border-color: rgba(87, 8, 166, 0.26); }
 [data-bs-theme="light"] .mlab-detector .btn-udx-modal {                                                  /* 1,2:1 */
     color: #270140;
     border-color: rgba(39, 1, 64, 0.45);
