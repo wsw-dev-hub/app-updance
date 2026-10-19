@@ -2873,14 +2873,17 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
                 const pair = (a, b) => secOf(a) + secOf(b);
 
                 if (row.key === 'circulares') {
+                  // Rodada 13 — tronco, quadril e antebraços passam a ter
+                  // circulares (configuração do Roll; ver drawFundamentals.js).
                   breakdown = derive([
-                    ['cabeça',  secOf('head')],
-                    ['tronco',  secOf('torso')],
-                    ['quadril', secOf('hips')],
-                    ['ombros',  pair('shoulder_left', 'shoulder_right')],
-                    ['mãos',    pair('hand_left', 'hand_right')],
-                    ['braços',  pair('arms_left', 'arms_right')],
-                    ['pernas',  pair('legs_left', 'legs_right')]
+                    ['cabeça',     secOf('head')],
+                    ['tronco',     secOf('torso')],
+                    ['quadril',    secOf('hips')],
+                    ['ombros',     pair('shoulder_left', 'shoulder_right')],
+                    ['mãos',       pair('hand_left', 'hand_right')],
+                    ['braços',     pair('arms_left', 'arms_right')],
+                    ['antebraços', pair('forearm_left', 'forearm_right')],
+                    ['pernas',     pair('legs_left', 'legs_right')]
                   ]);
                 } else if (row.key === 'rolls') {
                   // Rodada 12 — regiões do Roll (lados somados).

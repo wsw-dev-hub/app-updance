@@ -256,14 +256,15 @@ function lerRoll(segments, fps, tempos) {
     const vh = segments[seg].velocityHistory;
     const h = vh.map(f => ({ vx: num(f.vx), vy: num(f.vy), vz: num(f.vz), speed: num(f.speed) }));
     let last = -Infinity, events = 0, frames = 0;
+    const ativos = [], disparos = [];                          // rodada 13: tempos (base do vídeo)
     for (let i = maxWin - 1; i < h.length; i++) {
       const shape = DET.classifyShape(h.slice(i - maxWin + 1, i + 1), seg, fps, P, null, null);
       if (shape?.tipo !== 'circulares') continue;
       const k = idx.get(vh[i].time);
-      ativo[k] = 1; frames++;
-      if (k - last >= cooldown) { events++; last = k; }
+      ativo[k] = 1; frames++; ativos.push(vh[i].time);
+      if (k - last >= cooldown) { events++; last = k; disparos.push(vh[i].time); }
     }
-    porSegmento[seg] = { events, activeSec: r3(frames / fps) };
+    porSegmento[seg] = { events, activeSec: r3(frames / fps), ativos, disparos };
   });
   const activeFrames = ativo.reduce((a, b) => a + b, 0);
   const density = activeFrames / tempos.length;
@@ -469,6 +470,57 @@ export const FRAG_SUBTYPES = Object.freeze({
   frag_media: { tipo: 'media', rotulo: 'pausa média (2 a 5 s)' }
 });
 
+// ── Rodada 13: Circulares com a configuração de detecção do Roll ────────────
+// O Roll usa o MESMO critério de circulares do detector (classifyShape, mesmos
+// parâmetros), sobre os segmentos escolhidos pelo usuário (ombros, tronco,
+// braços, antebraços, quadril). O detector vetava tronco e quadril em
+// circulares e não tem antebraços. Aqui Circulares passa a valer sobre a
+// união: segmentos do detector + segmentos do Roll que o detector não reporta
+// (lidos de meta.excludedFromDensityByFundamental e das chaves de bySegment —
+// sem lista fixa). Nos segmentos comuns vale o próprio detector (resultado
+// idêntico ao do Roll). A presença é refeita quadro a quadro sobre a timeline
+// do detector, no mesmo trecho e com os mesmos quadros válidos de getReport.
+// Sem a timeline (ou com replay de trecho ativo) → Circulares fica como veio.
+function mesclarCircularesComRoll(report, det, roll) {
+  const c = report?.byFundamental?.circulares;
+  const rg = report?.meta?.range;
+  if (!c || !roll?.ok || !det || !Array.isArray(det.timeline) || !rg || rg.replayUsed) return null;
+  const vetados = new Set(report.meta?.excludedFromDensityByFundamental?.circulares || []);
+  const conhecidos = new Set(Object.keys(c.bySegment?.eventsBySegment || {}));
+  const extras = ROLL_SEGS.filter(sg => roll.porSegmento[sg] && (vetados.has(sg) || !conhecidos.has(sg)));
+  if (!extras.length) return null;
+  const fps = num(det.fps) || num(report.meta?.fps) || 30, tol = 0.5 / fps;
+  const usados = det.timeline.filter(e => e.t >= rg.startSec - tol && e.t <= rg.endSec + tol && !e.skipped);
+  if (!usados.length) return null;
+  const tUsados = new Set(usados.map(e => e.t));
+  const ativoExtra = new Set(), evSeg = {}, secSeg = {};
+  extras.forEach(sg => {
+    const ps = roll.porSegmento[sg];
+    const at = ps.ativos.filter(t => tUsados.has(t));
+    at.forEach(t => ativoExtra.add(t));
+    evSeg[sg] = ps.disparos.filter(t => tUsados.has(t)).length;
+    secSeg[sg] = r3(at.length / fps);
+  });
+  let total = 0;
+  usados.forEach(e => { if ((e.active?.circulares?.size || 0) > 0 || ativoExtra.has(e.t)) total++; });
+  const density = total / usados.length;
+  const floor = num(det.params?.presenceFloor);
+  const b = density < floor ? PRESENCE_BANDS[PRESENCE_BANDS.length - 1] : classifyPresence(density);
+  const eventos = num(c.events) + Object.values(evSeg).reduce((a, x) => a + x, 0);
+  return Object.freeze({
+    ...c,
+    events:    eventos,
+    activeSec: parseFloat((total / fps).toFixed(3)),
+    density:   parseFloat(density.toFixed(4)),
+    presence:  b.id, rotulo: b.rotulo,
+    bySegment: Object.freeze({
+      eventsBySegment:    Object.freeze({ ...c.bySegment.eventsBySegment, ...evSeg }),
+      activeSecBySegment: Object.freeze({ ...c.bySegment.activeSecBySegment, ...secSeg })
+    }),
+    segmentosRoll: Object.freeze(extras)          // transparência: o que veio do Roll
+  });
+}
+
 export function augmentFundamentalsReport(explosionData) {
   const report = explosionData?.global?.fundamentalsReport;
   const segments = explosionData?.segments;
@@ -482,6 +534,9 @@ export function augmentFundamentalsReport(explosionData) {
   const n = tempos.length || 1;
 
   const byFundamental = { ...report.byFundamental };
+  // Rodada 13: Circulares recebem a configuração de detecção do Roll
+  const circ = mesclarCircularesComRoll(report, explosionData.global?.fundamentalsDetector, roll);
+  if (circ) byFundamental.circulares = circ;
   if (roll.ok) {
     const ev = {}, sec = {};
     Object.entries(roll.porSegmento).forEach(([sg, v]) => { ev[sg] = v.events; sec[sg] = v.activeSec; });
