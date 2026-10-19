@@ -62,9 +62,9 @@
 }
 
 /* Cada elemento "de eixo" recebe uma destas classes e lê só --c* */
-.mlab .mlab-axis--principal { border-radius:20px; margin:10 px; --c: var(--mlab-principal); --c-on: var(--mlab-principal-on); --c-soft: var(--mlab-principal-soft); --c-line: var(--mlab-principal-line); }
-.mlab .mlab-axis--secondary { border-radius:20px; margin:10 px; --c: var(--mlab-secondary); --c-on: var(--mlab-secondary-on); --c-soft: var(--mlab-secondary-soft); --c-line: var(--mlab-secondary-line); }
-.mlab .mlab-axis--external  { border-radius:20px; margin:10 px; --c: var(--mlab-external);  --c-on: var(--mlab-external-on);  --c-soft: var(--mlab-external-soft);  --c-line: var(--mlab-external-line); }
+.mlab .mlab-axis--principal { --c: var(--mlab-principal); --c-on: var(--mlab-principal-on); --c-soft: var(--mlab-principal-soft); --c-line: var(--mlab-principal-line); }
+.mlab .mlab-axis--secondary { --c: var(--mlab-secondary); --c-on: var(--mlab-secondary-on); --c-soft: var(--mlab-secondary-soft); --c-line: var(--mlab-secondary-line); }
+.mlab .mlab-axis--external  { --c: var(--mlab-external);  --c-on: var(--mlab-external-on);  --c-soft: var(--mlab-external-soft);  --c-line: var(--mlab-external-line); }
 
 
 /* ================================================================
@@ -823,18 +823,15 @@
     color: var(--mlab-ink);
     font-weight: 600;
 }
-.mlab-dr__details {
-    display: grid;
-    gap: 3px;
-    margin: 8px 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: 12px;
-    line-height: 1.45;
+/* Rodada 10: título da distribuição de principal/secundário */
+.mlab-dr__bars-title {
+    margin: 10px 0 0;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
     color: var(--mlab-muted);
 }
-.mlab-dr__details li { overflow-wrap: anywhere; }
-.mlab-dr__details b  { font-weight: 600; color: var(--mlab-ink); }
 .mlab-dr__bars { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
 .mlab-dr__bar {
     display: grid;
@@ -850,6 +847,17 @@
 .mlab-dr__bar.is-drawn { color: var(--mlab-ink); font-weight: 700; }
 .mlab-dr__bar.is-drawn .mlab-dr__bar-label::before { content: "▸ "; }
 .mlab-dr__bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+/* Rodada 10: tipos de principal/secundário — rótulo acima da barra (nomes longos
+   como "ondulação propagante sagital"); mesma barra e mesmo valor das variantes */
+.mlab-dr__bars--tipos { gap: 6px; }
+.mlab-dr__bars--tipos .mlab-dr__bar {
+    grid-template-columns: minmax(0, 1fr) 3em;
+    grid-template-areas: "label label" "track value";
+    row-gap: 2px;
+}
+.mlab-dr__bars--tipos .mlab-dr__bar-label { grid-area: label; overflow-wrap: anywhere; }
+.mlab-dr__bars--tipos .mlab-dr__bar-track { grid-area: track; }
+.mlab-dr__bars--tipos .mlab-dr__bar-value { grid-area: value; }
 /* Tema claro: o fundo de eixo (--c-soft) sobre o painel e o #DFE0F2 da
    página escurece o cinza padrão (#5e4a55 → 3,3–3,9:1; #43323d → 4,42:1 no
    roxo do secundário). Escurecido só neste bloco e no status do vínculo. */

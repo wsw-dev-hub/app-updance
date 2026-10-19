@@ -86,6 +86,24 @@ export const DIR_WIN_SEC        = DET.DEFAULTS.walkWinSec;       // janela da ca
 export const DIR_LAT_MIN_SPEED  = DET.DEFAULTS.walkMinHipSpeed;  // quadril mínimo da caminhada (u/s)
 export const DIR_DEPTH_RATE_MIN = 0.06;                          /* CALIBRAR-R8 — variação relativa da escala por segundo */
 
+// Rodada 10 — Roll agrupado pelas regiões escolhidas pelo usuário (rodada 8),
+// lados somados; ordem da escolha: ombros, tronco, braços, antebraços, quadril.
+export const ROLL_REGIOES = Object.freeze({
+  ombros:     ['shoulder_left', 'shoulder_right'],
+  tronco:     ['torso'],
+  'braços':   ['arms_left', 'arms_right'],
+  'antebraços': ['forearm_left', 'forearm_right'],
+  quadril:    ['hips']
+});
+// Base de cada distribuição (texto exibido após o percentual)
+export const BASE_PERCENTUAL = Object.freeze({
+  niveis:      'do trecho',                      // tempo por postura
+  direcoes:    'do trecho',                      // janelas de tempo
+  velocidade:  'dos picos de velocidade',        // contagens LEVELS
+  intensidade: 'das classificações de esforço',  // contagens de effortSummary
+  tipos:       'das ocorrências'                 // principal / secundário (rodada 10)
+});
+
 // Fundamentos do sorteio: id do sorteador → leitura
 export const DRAW_FUNDAMENTALS = Object.freeze({
   pulso:        { eixo: 'principal', fonte: 'detector', fundamento: 'pulsos' },
@@ -116,13 +134,19 @@ function linhaDoTempo(segments, trajectory) {
 }
 
 // Distribuição { variação: fração } a partir de contagens; dominante = maior.
+// Rodada 10: empate no máximo (pelas contagens exatas) → dominante = null e
+// empate = [categorias empatadas]; antes valia a primeira da lista.
 function distribuicao(contagens) {
   const total = Object.values(contagens).reduce((a, b) => a + num(b), 0);
   const frac = {};
   Object.keys(contagens).forEach(k => { frac[k] = total > 0 ? r3(num(contagens[k]) / total) : 0; });
-  let dominante = null;
-  if (total > 0) dominante = Object.keys(frac).reduce((a, b) => (frac[b] > frac[a] ? b : a));
-  return { total: r3(total), frac, dominante };
+  let dominante = null, empate = null;
+  if (total > 0) {
+    const max = Math.max(...Object.values(contagens).map(num));
+    const topo = Object.keys(contagens).filter(k => num(contagens[k]) === max);
+    if (topo.length === 1) dominante = topo[0]; else empate = topo;
+  }
+  return { total: r3(total), frac, dominante, empate };
 }
 
 // ── Principal / secundário via detector ─────────────────────────────────────
@@ -130,9 +154,24 @@ function lerDetector(report, fundamento) {
   const e = report?.byFundamental?.[fundamento];
   if (!e) return { ok: false, motivo: 'fundamento ausente do relatório' };
   const density = num(e.density);
+  // Rodada 10: % das ocorrências por subtipo (todas as categorias, inclusive 0).
+  // Ocorrências sem subtipo atribuído entram em "outros (sem subtipo)".
+  let tipos = null, tiposRotulos = null;
+  if (e.bySubtype && typeof e.bySubtype === 'object') {
+    const cont = {}; tiposRotulos = {};
+    Object.entries(e.bySubtype).forEach(([k, st]) => {
+      const longo = st?.rotuloSubtipo ?? report.subtypeLabels?.[k] ?? k;
+      let curto = String(longo).split(' (')[0];
+      if (curto in cont) curto = longo;                       // colisão de rótulo curto
+      cont[curto] = num(st?.events); tiposRotulos[curto] = longo;
+    });
+    const resto = num(e.events) - Object.values(cont).reduce((a, b) => a + b, 0);
+    if (resto > 0) { cont['outros (sem subtipo)'] = resto; tiposRotulos['outros (sem subtipo)'] = 'ocorrências sem subtipo atribuído pelo detector'; }
+    tipos = distribuicao(cont);
+  }
   return {
     ok: true, density: r3(density), events: num(e.events), activeSec: r3(e.activeSec),
-    presenca: band(density),
+    presenca: band(density), tipos, tiposRotulos, tiposEixo: 'tipo',
     subtipos: e.bySubtype
       ? Object.fromEntries(Object.entries(e.bySubtype)
           .filter(([, s]) => num(s?.events) > 0)
@@ -173,10 +212,13 @@ function lerRoll(segments, fps, tempos) {
   });
   const activeFrames = ativo.reduce((a, b) => a + b, 0);
   const density = activeFrames / tempos.length;
+  const regioes = {};
+  Object.entries(ROLL_REGIOES).forEach(([reg, segs]) => { regioes[reg] = segs.reduce((a, sg) => a + num(porSegmento[sg]?.events), 0); });
   return {
     ok: true, density: r3(density), activeSec: r3(activeFrames / fps),
     events: Object.values(porSegmento).reduce((a, s) => a + s.events, 0),
-    presenca: band(density), porSegmento
+    presenca: band(density), porSegmento,
+    tipos: distribuicao(regioes), tiposEixo: 'região do corpo'          // rodada 10
   };
 }
 
@@ -206,9 +248,12 @@ function lerFragmentacao(segments, fps, tempos) {
   }
   const frames = emPausa.reduce((a, b) => a + b, 0);
   const density = frames / tempos.length;
+  const curtas = pausas.filter(p => p.tipo === 'micro').length;
   return {
     ok: true, density: r3(density), activeSec: r3(frames / fps),
-    events: pausas.length, presenca: band(density), pausas
+    events: pausas.length, presenca: band(density), pausas,
+    tipos: distribuicao({ 'curtas (até 2 s)': curtas, 'médias (2 a 5 s)': pausas.length - curtas }),   // rodada 10
+    tiposEixo: 'duração da pausa'
   };
 }
 

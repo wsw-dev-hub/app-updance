@@ -995,11 +995,7 @@
     var SVG_NS   = 'http://www.w3.org/2000/svg';
     var MSG_LOCK = 'Carregue outro vídeo para desbloquear a análise e o sorteio';
     var AXIS_LABEL = { principal: 'Principal', secondary: 'Secundário', external: 'Variação' };
-    var SEG_LABEL  = {
-        shoulder_left: 'ombro esquerdo', shoulder_right: 'ombro direito', torso: 'tronco',
-        arms_left: 'braço esquerdo', arms_right: 'braço direito',
-        forearm_left: 'antebraço esquerdo', forearm_right: 'antebraço direito', hips: 'quadril'
-    };
+    var basePct = {};     // BASE_PERCENTUAL do módulo (texto após cada percentual)
 
     var draw = null;      // último sorteio concluído { p, s, e, variante, used }
     var video = null;     // { key, name } do arquivo carregado
@@ -1089,6 +1085,7 @@
         setTimeout(function () {
             import(MODULE).then(function (m) {
                 if (token !== leitura) return;
+                basePct = m.BASE_PERCENTUAL || {};
                 var res = m.detectDrawFundamentals(data, { ids: [d.p.id, d.s.id, d.e.id] });
                 if (!res.ok) { hint.textContent = 'Não foi possível ler os fundamentos do sorteio: ' + res.motivo + '.'; return; }
                 render(m, res, d, v, r);
@@ -1107,47 +1104,45 @@
     }
     function pct(f) { return Math.round((Number(f) || 0) * 100) + '%'; }
 
-    function bars(r, destaque) {
-        var ul = el('ul', 'mlab-dr__bars');
+    // Barras de distribuição. empilhado: rótulo acima da barra (nomes de tipo longos);
+    // rotulos: nome completo do tipo no title (o rótulo exibido é o curto).
+    // Percentuais inteiros que somam 100 (maiores restos): sem 88% + 13% = 101%.
+    function inteiros(frac) {
+        var ks = Object.keys(frac), soma = 0, out = {};
+        ks.forEach(function (k) { soma += Number(frac[k]) || 0; });
+        var alvo = Math.round(soma * 100), usados = 0;
+        var restos = ks.map(function (k) {
+            var bruto = (Number(frac[k]) || 0) * 100 / (soma > 0 ? soma : 1) * (alvo / 100);
+            out[k] = Math.floor(bruto); usados += out[k];
+            return { k: k, r: bruto - out[k] };
+        }).sort(function (a, b) { return b.r - a.r; });
+        for (var i = 0; usados < alvo && i < restos.length; i++, usados++) out[restos[i].k]++;
+        return out;
+    }
+
+    function bars(r, destaque, rotulos, empilhado) {
+        var ul = el('ul', 'mlab-dr__bars' + (empilhado ? ' mlab-dr__bars--tipos' : ''));
+        var ints = inteiros(r.frac);
         Object.keys(r.frac).forEach(function (v) {
             var li = el('li', 'mlab-dr__bar' + (v === destaque ? ' is-drawn' : '') + (v === r.dominante ? ' is-dominant' : ''));
+            if (r.empate && r.empate.indexOf(v) !== -1) li.classList.add('is-dominant');   // empate: todas as líderes em destaque
+            if (rotulos && rotulos[v] && rotulos[v] !== v) li.title = rotulos[v];
             li.appendChild(el('span', 'mlab-dr__bar-label', v));
             var track = el('span', 'mlab-dr__bar-track');
             var fill = el('span', 'mlab-dr__bar-fill');
             fill.style.width = (r.frac[v] * 100).toFixed(1) + '%';
             track.appendChild(fill);
             li.appendChild(track);
-            li.appendChild(el('span', 'mlab-dr__bar-value', pct(r.frac[v])));
+            li.appendChild(el('span', 'mlab-dr__bar-value', ints[v] + '%'));
             ul.appendChild(li);
         });
         return ul;
     }
 
-    function detalhe(ul, rotulo, texto) {
-        var li = el('li');
-        li.appendChild(el('b', null, rotulo + ': '));
-        li.appendChild(document.createTextNode(texto));
-        ul.appendChild(li);
-    }
-
-    // Detalhes de presença: subtipos do detector, segmentos do Roll, pausas da Fragmentação
-    function detalhes(id, r) {
-        var ul = el('ul', 'mlab-dr__details');
-        if (r.subtipos) {
-            Object.keys(r.subtipos).forEach(function (k) {
-                detalhe(ul, k, r.subtipos[k] + (r.subtipos[k] === 1 ? ' ocorrência' : ' ocorrências'));
-            });
-        }
-        if (id === 'roll' && r.porSegmento) {
-            var onde = Object.keys(r.porSegmento).filter(function (s) { return r.porSegmento[s].events > 0; })
-                .map(function (s) { return (SEG_LABEL[s] || s) + ' (' + r.porSegmento[s].events + ')'; });
-            if (onde.length) detalhe(ul, 'Onde', onde.join(' · '));
-        }
-        if (id === 'fragmentacao' && Array.isArray(r.pausas) && r.pausas.length) {
-            var micro = r.pausas.filter(function (p) { return p.tipo === 'micro'; }).length;
-            detalhe(ul, 'Pausas', micro + ' curtas (até 2 s) · ' + (r.pausas.length - micro) + ' médias (2 a 5 s)');
-        }
-        return ul.children.length ? ul : null;
+    function predomina(r, variante) {
+        if (r.empate) return 'predomínio dividido: ' + r.empate.join(' e ');
+        if (!r.dominante) return 'sem predominância';
+        return r.dominante === variante ? 'predominante' : 'predomina: ' + r.dominante;
     }
 
     function corpo(it, r, variante) {
@@ -1159,18 +1154,21 @@
         if (it.axis === 'external') {
             var p = el('p', 'mlab-dr__value');
             p.appendChild(el('span', 'mlab-dr__band', variante));
-            p.appendChild(document.createTextNode(' ' + pct(r.frac[variante]) + ' do trecho · ' +
-                (r.dominante ? (r.dominante === variante ? 'predominante' : 'predomina: ' + r.dominante) : 'sem predominância')));
+            p.appendChild(document.createTextNode(' ' + inteiros(r.frac)[variante] + '% ' + (basePct[it.id] || 'do trecho') + ' · ' + predomina(r, variante)));
             box.appendChild(p);
             if (it.id === 'direcoes' && r.janelas) box.appendChild(el('p', 'mlab-dr__value', 'Sem deslocamento em ' + pct(r.semDeslocamento) + ' do trecho.'));
             box.appendChild(bars(r, variante));
         } else {
             var st = el('p', 'mlab-dr__value');
             st.appendChild(el('span', 'mlab-dr__band', r.presenca.rotulo));
-            st.appendChild(document.createTextNode(' ' + pct(r.density) + ' do trecho · ' + r.events + (r.events === 1 ? ' ocorrência' : ' ocorrências')));
+            st.appendChild(document.createTextNode(' ' + pct(r.density) + ' do trecho · ' + r.events + (r.events === 1 ? ' ocorrência' : ' ocorrências') +
+                (r.tipos && (r.tipos.dominante || r.tipos.empate) ? ' · ' + predomina(r.tipos, null) : '')));
             box.appendChild(st);
-            var det = detalhes(it.id, r);
-            if (det) box.appendChild(det);
+            // Rodada 10: distribuição percentual por tipo / região / duração (como as variantes)
+            if (r.tipos) {
+                box.appendChild(el('p', 'mlab-dr__bars-title', 'Por ' + r.tiposEixo + ' · % ' + (basePct.tipos || 'das ocorrências')));
+                box.appendChild(bars(r.tipos, null, r.tiposRotulos, true));
+            }
         }
         return box;
     }
