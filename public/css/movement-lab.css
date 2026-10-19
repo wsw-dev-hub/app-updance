@@ -865,10 +865,43 @@
 [data-bs-theme="light"] .mlab-dr,
 [data-bs-theme="light"] .mlab-link-status { --mlab-muted: #3a2a35; }
 
-/* Rótulo da barra de progresso: o degradê do analisador de fundamentos vai de
-   ciano (#66FFFF) a azul/médio (#430ABF) e o rótulo fica sempre no meio dele;
-   em branco dava 3,6:1, em tinta escura dá 5,4:1. */
-.mlab-detector .performance-progress .progress-bar { color: var(--udx-bg, #02021a); font-weight: 700; }
+/* ---- Barra de progresso (rodada 15) ----
+   Distorções medidas antes desta rodada:
+   • style.css (global) dá .progress-bar { height: 60px !important } → a barra
+     tinha 60px dentro de uma trilha de 12px (16px ≤ 575px): o rótulo ficava
+     no topo e era cortado na trilha;
+   • rótulo dentro da faixa preenchida: em 1,5% a 8% a faixa (5 a 47px) é mais
+     estreita que o texto e ele era cortado (overflow da barra);
+   • o modelo zera a fonte do rótulo (font-size 0) — valor oculto;
+   • a trilha mudava de altura: 12px, ou 16px ≤ 575px
+     (.performance-processing-panel .performance-progress vence o 11px do
+     modelo compacto por especificidade).
+   Agora: barra na altura da trilha; trilha fixa de 12px; o valor aparece ao
+   lado (#mlabProgressValue, espelho do texto do motor), sempre inteiro e
+   fora do degradê. */
+.mlab-detector .mlab-progress-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+.mlab-detector .mlab-progress-row > .performance-progress {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 12px;
+    min-height: 12px;
+}
+.mlab-detector .performance-progress .progress-bar { height: auto !important; }   /* anula os 60px de style.css */
+.mlab-detector .mlab-progress-value {
+    flex: 0 0 auto;
+    min-width: 6ch;                       /* "100.0%" sem empurrar a trilha */
+    text-align: right;
+    font-size: .76rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--udx-text, #DFE0F2);
+}
 
 /* ---- Tema claro ----
    performance-app.css e format_modal-trilhas.css foram calibradas para o fundo
@@ -886,6 +919,7 @@
 [data-bs-theme="light"] .mlab-detector .performance-timeline__head p,
 [data-bs-theme="light"] .mlab-detector .performance-timeline-times { color: #4a3a46; }                /* 1,1–2,0:1 */
 [data-bs-theme="light"] .mlab-detector .performance-timeline-times b { color: #270140; }               /* 1,5:1 */
+[data-bs-theme="light"] .mlab-detector .mlab-progress-value { color: #270140; }                         /* rodada 15 */
 /* caixas dos tempos: véu escuro do modelo vira cinza sobre o branco */
 [data-bs-theme="light"] .mlab-detector .performance-timeline-times span {
     border-color: rgba(87, 8, 166, 0.10);

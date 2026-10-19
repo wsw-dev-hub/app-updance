@@ -93,7 +93,6 @@ const FUND_LABELS = Object.freeze({
   caminhadas: 'Caminhadas',
   linear:     'Lineares',
   torcoes:    'Torções',
-  rolls:        'Rolls',          // rodada 12
   fragmentacao: 'Fragmentação'    // rodada 12
 });
 function fundLabel(f) {
@@ -199,14 +198,7 @@ const TRAINING_TIPS = Object.freeze({
     variedade_baixa:    'Alterne torções isoladas (escapular, pélvica, cervical) e sincronizadas (bloco, bloco cefálico, bloco axial).', /* CALIBRAR-N2 */
     solido:             'Refine a diferenciação entre torção isolada e sincronizada para explicitar a intenção do gesto.' /* CALIBRAR-N2 */
   }),
-  // Rodada 12
-  rolls: Object.freeze({
-    presenca_baixa:     'Introduza mais rolamentos circulares de ombros, tronco, braços, antebraços e quadril ao longo do trecho.', /* CALIBRAR-R12 */
-    frequencia_baixa:   'Encadeie rolls consecutivos, sem longos intervalos entre um círculo e o seguinte.', /* CALIBRAR-R12 */
-    distribuicao_baixa: 'Distribua os rolls entre regiões diferentes — ombros, tronco, braços, antebraços e quadril — em vez de repetir sempre a mesma.', /* CALIBRAR-R12 */
-    variedade_baixa:    null, // fundamento sem subtipos
-    solido:             'Trabalhe a continuidade e o diâmetro do círculo para que o roll fique nítido do início ao fim.' /* CALIBRAR-R12 */
-  }),
+  // Rodada 12 (rodada 15: dicas de 'rolls' removidas — dados contidos em circulares)
   fragmentacao: Object.freeze({
     presenca_baixa:     'Insira mais pausas curtas do gesto inteiro (braços, cabeça e tronco juntos) para recortar a frase em fragmentos.', /* CALIBRAR-R12 */
     frequencia_baixa:   'Aumente a taxa de cortes: mais pausas curtas ao longo do trecho.', /* CALIBRAR-R12 */
@@ -279,14 +271,7 @@ const TRAINING_TIPS_SIMPLIFICADO = Object.freeze({
     variedade_baixa:    'Alterne torções em uma região só (só ombros, só quadril, só cabeça) e torções em bloco (ombros+cabeça juntos, corpo inteiro girando junto).', /* CALIBRAR-N2b */
     solido:             'Deixe clara a diferença entre torcer só uma parte e torcer em bloco pra reforçar a intenção.' /* CALIBRAR-N2b */
   }),
-  // Rodada 12
-  rolls: Object.freeze({
-    presenca_baixa:     'Traga mais movimentos de rolar em círculo: ombros, tronco, braços, antebraços e quadril.', /* CALIBRAR-R12 */
-    frequencia_baixa:   'Emende um roll no outro, sem parar tanto entre eles.', /* CALIBRAR-R12 */
-    distribuicao_baixa: 'Faça rolls com partes diferentes do corpo, não só com uma.', /* CALIBRAR-R12 */
-    variedade_baixa:    null, // fundamento sem subtipos
-    solido:             'Deixe o círculo do roll bem redondo e contínuo, do começo ao fim.' /* CALIBRAR-R12 */
-  }),
+  // Rodada 12 (rodada 15: dicas de 'rolls' removidas — dados contidos em circulares)
   fragmentacao: Object.freeze({
     presenca_baixa:     'Pare o corpo todo por instantes entre os gestos — esses cortes criam os fragmentos.', /* CALIBRAR-R12 */
     frequencia_baixa:   'Faça mais cortes ao longo do trecho: gesto, pausa, gesto.', /* CALIBRAR-R12 */

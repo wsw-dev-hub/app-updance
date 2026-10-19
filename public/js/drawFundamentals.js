@@ -453,18 +453,21 @@ export function detectDrawFundamentals(explosionData, opts = {}) {
   });
 }
 
-// ── Rodada 12: Rolls e Fragmentação no relatório de fundamentos ─────────────
-// Devolve um NOVO relatório (o do detector é congelado) com 'rolls' e
-// 'fragmentacao' no mesmo contrato de byFundamental — o gráfico "Fundamentos
-// de Movimento", o scoring e o feedback passam a enxergá-los sem caminho
-// paralelo. As leituras completas ficam em drawReadings, reaproveitadas pelo
-// bloco "Fundamentos do sorteio" (mesmos números nos dois lugares).
-//   rolls        → sem subtipos; bySegment pelos segmentos do Roll (a
-//                  distribuição corporal do scoring usa eventsBySegment).
+// ── Rodada 12: Fragmentação no relatório de fundamentos ─────────────────────
+// Devolve um NOVO relatório (o do detector é congelado) com 'fragmentacao' no
+// mesmo contrato de byFundamental — o gráfico "Fundamentos de Movimento", o
+// scoring e o feedback passam a enxergá-la sem caminho paralelo. As leituras
+// completas ficam em drawReadings, reaproveitadas pelo bloco "Fundamentos do
+// sorteio" (mesmos números nos dois lugares).
 //   fragmentacao → subtipos frag_curta / frag_media (duração da pausa);
 //                  pausa é do gesto inteiro → bySegment null (distribuição
 //                  não se aplica); complementos = percurso e membros.
-export const REPORT_KEYS = Object.freeze({ roll: 'rolls', fragmentacao: 'fragmentacao' });
+// Rodada 15: 'rolls' saiu do relatório. Desde a rodada 13 Circulares contém
+// todos os dados do Roll (segmentos do Roll que o detector não via entram na
+// mescla; nos comuns o detector marca os mesmos quadros e eventos — T26), e a
+// barra Rolls repetia a mesma leitura no gráfico, no scoring e no feedback.
+// O Roll continua sorteável: drawReadings.roll alimenta o bloco 03.
+export const REPORT_KEYS = Object.freeze({ fragmentacao: 'fragmentacao' });
 export const FRAG_SUBTYPES = Object.freeze({
   frag_curta: { tipo: 'micro', rotulo: 'pausa curta (até 2 s)' },
   frag_media: { tipo: 'media', rotulo: 'pausa média (2 a 5 s)' }
@@ -525,7 +528,7 @@ export function augmentFundamentalsReport(explosionData) {
   const report = explosionData?.global?.fundamentalsReport;
   const segments = explosionData?.segments;
   if (!report?.byFundamental || !segments) return report;
-  if (report.byFundamental.rolls && report.byFundamental.fragmentacao) return report;   // já aumentado
+  if (report.drawReadings) return report;   // já aumentado
   const fps = num(report.meta?.fps) || 30;
   const traj = explosionData.postureAnalysis?.trajectory;
   const tempos = linhaDoTempo(segments, traj);
@@ -537,16 +540,6 @@ export function augmentFundamentalsReport(explosionData) {
   // Rodada 13: Circulares recebem a configuração de detecção do Roll
   const circ = mesclarCircularesComRoll(report, explosionData.global?.fundamentalsDetector, roll);
   if (circ) byFundamental.circulares = circ;
-  if (roll.ok) {
-    const ev = {}, sec = {};
-    Object.entries(roll.porSegmento).forEach(([sg, v]) => { ev[sg] = v.events; sec[sg] = v.activeSec; });
-    byFundamental.rolls = Object.freeze({
-      hasSubtypes: false, events: roll.events, activeSec: roll.activeSec, density: roll.density,
-      presence: roll.presenca.id, rotulo: roll.presenca.rotulo,
-      bySegment: Object.freeze({ eventsBySegment: Object.freeze(ev), activeSecBySegment: Object.freeze(sec) }),
-      metricas: null, bySubtype: null
-    });
-  }
   if (frag.ok) {
     const bySubtype = {};
     Object.entries(FRAG_SUBTYPES).forEach(([k, def]) => {
@@ -569,7 +562,7 @@ export function augmentFundamentalsReport(explosionData) {
       complementos: Object.freeze(complementos)
     });
   }
-  const novos = ['rolls', 'fragmentacao'].filter(k => byFundamental[k] && !report.byFundamental[k]);
+  const novos = ['fragmentacao'].filter(k => byFundamental[k] && !report.byFundamental[k]);
   return Object.freeze({
     ...report,
     byFundamental: Object.freeze(byFundamental),

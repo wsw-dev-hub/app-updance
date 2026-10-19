@@ -438,7 +438,12 @@
                             <label class="btn btn-outline-light performance-change-video" id="mlabChangeVideo" for="videoInput" role="button" tabindex="0" aria-disabled="false"><i class="mdi mdi-video-sync-outline me-1" aria-hidden="true"></i> Trocar vídeo</label>
                         </div>
                         <div class="performance-processing-info performance-processing-info--composition">
-                            <div class="progress performance-progress performance-progress--compact"><div id="progressBar" class="progress-bar" role="progressbar" aria-label="Progresso do processamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="width:0%">0%</div></div>
+                            <!-- Rodada 15: valor da barra ao lado da trilha (dentro dela, com 12px,
+                                 o rótulo era cortado ou sumia; ver movement-lab.css) -->
+                            <div class="mlab-progress-row">
+                                <div class="progress performance-progress performance-progress--compact"><div id="progressBar" class="progress-bar" role="progressbar" aria-label="Progresso do processamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0%" style="width:0%">0%</div></div>
+                                <span class="mlab-progress-value" id="mlabProgressValue" aria-hidden="true">0%</span>
+                            </div>
                             <div class="performance-processing-meta">
                                 <div id="performanceStatusSummary" class="performance-status-summary" aria-live="polite">Aguardando um vídeo.</div>
                                 <span id="performanceFpsBadge" class="performance-status-pill performance-fps-badge" hidden><span class="mdi mdi-speedometer" aria-hidden="true"></span><span id="performanceFpsBadgeValue">—</span></span>
@@ -992,8 +997,9 @@
      fica em visibility:hidden e sai da ordem de tabulação.
    • Enquanto o vínculo trava o #videoInput (análise em andamento), o
      botão mostra o estado desativado (aria-disabled + .is-disabled).
-   • A barra compacta esconde o rótulo (font-size 0): o valor chega aos
-     leitores de tela por aria-valuenow, espelhado da largura.
+   • Rodada 15: o rótulo que o motor escreve no #progressBar é mostrado
+     ao lado da trilha (#mlabProgressValue) e anunciado por
+     aria-valuenow/aria-valuetext — na trilha de 12px ele era cortado.
 ───────────────────────────────────────────────────────────── */
 (function () {
     "use strict";
@@ -1001,6 +1007,7 @@
     var input  = document.getElementById('videoInput');
     var trocar = document.getElementById('mlabChangeVideo');
     var bar    = document.getElementById('progressBar');
+    var valor  = document.getElementById('mlabProgressValue');
 
     if (input && trocar) {
         var syncTrocar = function () {
@@ -1019,9 +1026,12 @@
     if (bar) {
         var syncBar = function () {
             var v = parseFloat(bar.style.width);
+            var txt = bar.textContent.trim() || '0%';   // o motor escreve "42.3%" junto com a largura
             bar.setAttribute('aria-valuenow', String(Math.round(Number.isFinite(v) ? v : 0)));
+            bar.setAttribute('aria-valuetext', txt);
+            if (valor) valor.textContent = txt;
         };
-        new MutationObserver(syncBar).observe(bar, { attributes: true, attributeFilter: ['style'] });
+        new MutationObserver(syncBar).observe(bar, { attributes: true, attributeFilter: ['style'], childList: true, characterData: true, subtree: true });
         syncBar();
     }
 }());
