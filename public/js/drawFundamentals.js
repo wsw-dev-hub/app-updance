@@ -21,7 +21,14 @@
 //                                      e quadril em circulares e não tem
 //                                      antebraços — por isso a leitura é feita
 //                                      aqui, sem tocar no detector.
-//   Fragmentação                     → pausas curtas (micro e médias do motor:
+//   Fragmentação (rodada 11)         → além das pausas, os TRECHOS DE MOVIMENTO
+//                                      entre elas (fragmentos) são classificados
+//                                      pelo percurso dos punhos/tornozelos em
+//                                      relação ao centro do tronco (para o
+//                                      centro, para as extremidades, ambos) e
+//                                      pelos membros que o fazem (superiores,
+//                                      inferiores, ambos) — trajectory[].limbs.
+//   Fragmentação (pausas)            → pausas curtas (micro e médias do motor:
 //                                      PAUSE_MICRO_LIMIT ≤ d < PAUSE_LONG_LIMIT)
 //                                      do GESTO INTEIRO entre trechos de
 //                                      movimento: todos os segmentos do gesto
@@ -85,6 +92,9 @@ export const LEVEL_GROUPS = Object.freeze({         // postureAnalysis.timeDistr
 export const DIR_WIN_SEC        = DET.DEFAULTS.walkWinSec;       // janela da caminhada do detector (0,8 s)
 export const DIR_LAT_MIN_SPEED  = DET.DEFAULTS.walkMinHipSpeed;  // quadril mínimo da caminhada (u/s)
 export const DIR_DEPTH_RATE_MIN = 0.06;                          /* CALIBRAR-R8 — variação relativa da escala por segundo */
+// Rodada 11 — percurso dos fragmentos
+export const LIMBS = Object.freeze({ wl: 'superiores', wr: 'superiores', al: 'inferiores', ar: 'inferiores' });   // punhos e tornozelos
+export const LIMB_EXC_MIN = 0.25;   /* CALIBRAR-R11 — excursão radial mínima, em alturas de tronco (mediana do fragmento) */
 
 // Rodada 10 — Roll agrupado pelas regiões escolhidas pelo usuário (rodada 8),
 // lados somados; ordem da escolha: ombros, tronco, braços, antebraços, quadril.
@@ -101,7 +111,8 @@ export const BASE_PERCENTUAL = Object.freeze({
   direcoes:    'do trecho',                      // janelas de tempo
   velocidade:  'dos picos de velocidade',        // contagens LEVELS
   intensidade: 'das classificações de esforço',  // contagens de effortSummary
-  tipos:       'das ocorrências'                 // principal / secundário (rodada 10)
+  tipos:       'das ocorrências',                // principal / secundário (rodada 10)
+  fragmentos:  'dos fragmentos'                  // percurso e membros da Fragmentação (rodada 11)
 });
 
 // Fundamentos do sorteio: id do sorteador → leitura
@@ -126,11 +137,55 @@ const band = d => { const b = classifyPresence(d); return { id: b.id, rotulo: b.
 // velocityHistory de um segmento em pausa ou sem visibilidade, então os
 // históricos têm comprimentos distintos e só se alinham pelo tempo (o mesmo
 // curr.time em todos). União de todos os históricos + trajetória.
+// Rodada 11: a trajetória entra pelo tempo ABSOLUTO (timeAbs). Seu campo time é
+// relativo ao início da análise, enquanto o velocityHistory usa o tempo do
+// vídeo — com recorte iniciando depois de 0 s as duas bases não coincidiam,
+// o que inflava o denominador e apagava pausas do fim do trecho. Trajetória
+// sem timeAbs (motor anterior à rodada 11) fica fora da união.
 function linhaDoTempo(segments, trajectory) {
   const set = new Set();
   Object.values(segments || {}).forEach(s => (s?.velocityHistory || []).forEach(f => set.add(f.time)));
-  (trajectory || []).forEach(f => set.add(f.time));
+  (trajectory || []).forEach(f => { if (Number.isFinite(f?.timeAbs)) set.add(f.timeAbs); });
   return [...set].filter(Number.isFinite).sort((a, b) => a - b);
+}
+
+// Rodada 11 — percurso de um membro no fragmento: excursão radial em relação ao
+// centro do tronco, em alturas de tronco (mediana do fragmento). Mediana móvel de
+// 3 contra o jitter. para dentro = maior queda desde um máximo anterior; para
+// fora = maior subida desde um mínimo anterior (ida e volta contam as duas).
+function excursao(valores) {
+  const v = valores.map((x, k, a) => {
+    if (k === 0 || k === a.length - 1) return x;
+    return [a[k - 1], x, a[k + 1]].sort((p, q) => p - q)[1];
+  });
+  let min = Infinity, max = -Infinity, fora = 0, dentro = 0;
+  v.forEach(x => {
+    min = Math.min(min, x); max = Math.max(max, x);
+    fora = Math.max(fora, x - min); dentro = Math.max(dentro, max - x);
+  });
+  return { fora, dentro };
+}
+function percursoDoFragmento(traj, t0, t1) {
+  const fr = traj.filter(f => f.timeAbs >= t0 && f.timeAbs <= t1 && f.limbs && num(f.torsoLen2) > 0);
+  if (fr.length < 3) return { percurso: 'sem percurso', membros: 'sem percurso', porMembro: {} };
+  const escala = fr.map(f => num(f.torsoLen2)).sort((a, b) => a - b)[Math.floor(fr.length / 2)];
+  const porMembro = {};
+  let dentro = false, fora = false, sup = false, inf = false;
+  Object.keys(LIMBS).forEach(k => {
+    const vals = fr.map(f => f.limbs[k]).filter(Number.isFinite).map(x => x / escala);
+    if (vals.length < 3) return;
+    const e = excursao(vals);
+    const d = e.dentro >= LIMB_EXC_MIN, o = e.fora >= LIMB_EXC_MIN;
+    porMembro[k] = { dentro: r3(e.dentro), fora: r3(e.fora) };
+    if (d) dentro = true;
+    if (o) fora = true;
+    if (d || o) { if (LIMBS[k] === 'superiores') sup = true; else inf = true; }
+  });
+  return {
+    percurso: dentro && fora ? 'ambos' : dentro ? 'para o centro' : fora ? 'para as extremidades' : 'sem percurso',
+    membros: sup && inf ? 'superiores e inferiores' : sup ? 'superiores' : inf ? 'inferiores' : 'sem percurso',
+    porMembro
+  };
 }
 
 // Distribuição { variação: fração } a partir de contagens; dominante = maior.
@@ -223,7 +278,7 @@ function lerRoll(segments, fps, tempos) {
 }
 
 // ── Fragmentação: pausas curtas entre trechos de movimento ──────────────────
-function lerFragmentacao(segments, fps, tempos) {
+function lerFragmentacao(segments, fps, tempos, trajectory) {
   const series = FRAG_SEGS.filter(s => Array.isArray(segments?.[s]?.velocityHistory));
   if (series.length !== FRAG_SEGS.length || !tempos.length) return { ok: false, motivo: 'segmentos sem histórico de velocidade' };
   const veloc = series.map(seg => new Map(segments[seg].velocityHistory.map(f => [f.time, num(f.speed)])));
@@ -240,7 +295,7 @@ function lerFragmentacao(segments, fps, tempos) {
     if (i > 0 && j < tempos.length) {
       const dur = tempos[j] - tempos[i];
       if (dur >= PAUSE_MICRO_LIMIT && dur < PAUSE_LONG_LIMIT) {
-        pausas.push({ inicio: r3(tempos[i]), duracao: r3(dur), tipo: dur < PAUSE_MID_LIMIT ? 'micro' : 'media' });
+        pausas.push({ inicio: r3(tempos[i]), duracao: r3(dur), tipo: dur < PAUSE_MID_LIMIT ? 'micro' : 'media', i, j });
         for (let k = i; k < j; k++) emPausa[k] = 1;
       }
     }
@@ -249,11 +304,35 @@ function lerFragmentacao(segments, fps, tempos) {
   const frames = emPausa.reduce((a, b) => a + b, 0);
   const density = frames / tempos.length;
   const curtas = pausas.filter(p => p.tipo === 'micro').length;
+  // Rodada 11: fragmentos = trechos de movimento antes, entre e depois das pausas.
+  // Sem pausas não há fragmentos a classificar.
+  const traj = Array.isArray(trajectory) ? trajectory.filter(f => Number.isFinite(f?.timeAbs)) : [];
+  const fragmentos = [];
+  if (pausas.length) {
+    const cortes = [0, ...pausas.flatMap(p => [p.i, p.j]), tempos.length];
+    for (let k = 0; k < cortes.length; k += 2) {
+      const a = cortes[k], b = cortes[k + 1] - 1;            // [a, b] em índices de quadro
+      if (b < a) continue;
+      fragmentos.push({ inicio: r3(tempos[a]), fim: r3(tempos[b]), ...percursoDoFragmento(traj, tempos[a], tempos[b]) });
+    }
+  }
+  const contar = (campo, cats) => distribuicao(Object.fromEntries(cats.map(c => [c, fragmentos.filter(f => f[campo] === c).length])));
+  const extras = !pausas.length ? [] : !traj.some(f => f.limbs) ? null : [
+    { titulo: 'Percurso dos fragmentos', base: BASE_PERCENTUAL.fragmentos,
+      dist: contar('percurso', ['para o centro', 'para as extremidades', 'ambos', 'sem percurso']) },
+    { titulo: 'Membros no percurso', base: BASE_PERCENTUAL.fragmentos,
+      dist: contar('membros', ['superiores', 'inferiores', 'superiores e inferiores', 'sem percurso']) }
+  ];
   return {
     ok: true, density: r3(density), activeSec: r3(frames / fps),
-    events: pausas.length, presenca: band(density), pausas,
+    events: pausas.length, presenca: band(density),
+    pausas: pausas.map(p => ({ inicio: p.inicio, duracao: p.duracao, tipo: p.tipo })),
     tipos: distribuicao({ 'curtas (até 2 s)': curtas, 'médias (2 a 5 s)': pausas.length - curtas }),   // rodada 10
-    tiposEixo: 'duração da pausa'
+    tiposEixo: 'duração da pausa',
+    fragmentos,                                                   // rodada 11
+    extras,                                                       // null: motor sem trajectory[].limbs
+    nota: !pausas.length ? 'Sem pausas no trecho: não há fragmentos para classificar o percurso.'
+        : extras === null ? 'Percurso indisponível: o motor não registrou a posição dos membros.' : null
   };
 }
 
@@ -355,7 +434,7 @@ export function detectDrawFundamentals(explosionData, opts = {}) {
     let r;
     if (def.fonte === 'detector') r = lerDetector(report, def.fundamento);
     else if (id === 'roll') r = lerRoll(segments, fps, tempos);
-    else if (id === 'fragmentacao') r = lerFragmentacao(segments, fps, tempos);
+    else if (id === 'fragmentacao') r = lerFragmentacao(segments, fps, tempos, explosionData.postureAnalysis?.trajectory);
     else if (id === 'niveis') r = lerNiveis(explosionData.postureAnalysis);
     else if (id === 'direcoes') r = lerDirecoes(explosionData.postureAnalysis);
     else if (id === 'velocidade') r = lerVelocidade(segments);

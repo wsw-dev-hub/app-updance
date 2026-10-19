@@ -1169,6 +1169,14 @@
                 box.appendChild(el('p', 'mlab-dr__bars-title', 'Por ' + r.tiposEixo + ' · % ' + (basePct.tipos || 'das ocorrências')));
                 box.appendChild(bars(r.tipos, null, r.tiposRotulos, true));
             }
+            // Rodada 11: leituras complementares (Fragmentação: percurso e membros dos fragmentos)
+            if (Array.isArray(r.extras)) {
+                r.extras.forEach(function (x) {
+                    box.appendChild(el('p', 'mlab-dr__bars-title', x.titulo + ' · % ' + x.base + ' (' + x.dist.total + ')'));
+                    box.appendChild(bars(x.dist, null, null, true));
+                });
+            }
+            if (r.nota) box.appendChild(el('p', 'mlab-dr__value is-muted mlab-dr__note', r.nota));
         }
         return box;
     }

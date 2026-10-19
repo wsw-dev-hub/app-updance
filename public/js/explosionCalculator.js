@@ -5712,12 +5712,29 @@ function detectLinear(
       {
         const sL = curr.stabilized[11], sR = curr.stabilized[12];
         const facing = (sL && sR && sL.visibility > 0.5 && sR.visibility > 0.5) ? Math.sign(sL.x - sR.x) : 0;
+        // Rodada 11 (aditivo): distância de punhos e tornozelos ao centro do tronco
+        // (ponto médio entre ombros e quadris), em unidades da ALTURA da imagem —
+        // x corrigido pela proporção do vídeo (config.videoAspect, de fpsCalculate).
+        // null quando o ponto não está visível. torsoLen2: comprimento do tronco
+        // na mesma unidade, para o consumidor normalizar.
+        const ax  = (Number.isFinite(config.videoAspect) && config.videoAspect > 0) ? config.videoAspect : 1;
+        const hcx = hipX / hipCount,           hcy = hipY / hipCount;
+        const scx = shoulderX / shoulderCount, scy = shoulderY / shoulderCount;
+        const tcx = (hcx + scx) / 2,           tcy = (hcy + scy) / 2;
+        const limbDist = (idx) => {
+          const q = curr.stabilized[idx];
+          return (q && q.visibility > 0.5) ? Math.hypot((q.x - tcx) * ax, q.y - tcy) : null;
+        };
         postureAnalysis.trajectory.push({
           time:      curr.time - analysisStartTime,
           hipX:      hipX / hipCount,
           bodyScale: curr.bodyScale ?? null,
           torsoLen:  Math.abs(deltaY),   // altura do tronco (ombros→quadris) — não muda com o giro do tronco
-          facing
+          facing,
+          // Rodada 11 (aditivo)
+          timeAbs:   curr.time,          // mesma base de tempo do velocityHistory
+          torsoLen2: Math.hypot((scx - hcx) * ax, scy - hcy),
+          limbs:     { wl: limbDist(15), wr: limbDist(16), al: limbDist(27), ar: limbDist(28) }
         });
       }
 

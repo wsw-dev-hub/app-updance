@@ -766,7 +766,11 @@
 .mlab-dr__combo-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    /* Rodada 11: cada cartão com a altura do próprio conteúdo (sem esticar
+       até o mais alto da linha) */
+    align-items: start;
 }
+.mlab-dr__note { margin-top: 10px; }
 .mlab-dr__card {
     min-width: 0;
     padding: 14px 16px;

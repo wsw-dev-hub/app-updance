@@ -865,7 +865,10 @@ async function processVideo() {
     // de análise em L2704 do calculator, que exclui os primeiros
     // WARMUP_FRAMES+1 frames de processFrame(). Nenhum outro consumidor no
     // calculator lê este campo — semântica isolada, sem risco de regressão.
-    analysisRangeEndTime: endTime
+    analysisRangeEndTime: endTime,
+    // Rodada 11: proporção do vídeo — corrige x (normalizado pela largura) para
+    // a mesma escala de y nas distâncias dos membros. Só a trajetória lê.
+    videoAspect: (video.videoWidth && video.videoHeight) ? video.videoWidth / video.videoHeight : 1
     }
   );
 
