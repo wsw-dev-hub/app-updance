@@ -669,6 +669,10 @@
     .chart-canvas-wrap { height: 300px; }
     #oscillationWrap   { height: 360px; }
 
+    /* ── Movement Lab — detector (md): entrada e configuração lado a lado,
+          acima do vídeo, na seção "Leitura do Movimento" ── */
+    .mlab-reading-controls { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
+
     /* ── Movement Lab — fundamentos do sorteio no vídeo (md): principal e
           secundário lado a lado; a variação ocupa a largura toda, no mesmo painel ── */
     .mlab-dr__combo-grid                { grid-template-columns: repeat(2, minmax(0, 1fr)); }

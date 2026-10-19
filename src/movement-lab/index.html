@@ -405,50 +405,48 @@
         </div>
 
         <div class="mlab-detector__body" id="mlabDetectorBody" hidden>
-            <div class="analysis-intro-grid">
-                <article class="card udx-card analysis-upload-card">
-                    <div class="card-body">
-                        <div class="performance-card-title">
-                            <span class="performance-card-icon"><i class="mdi mdi-video-plus-outline" aria-hidden="true"></i></span>
-                            <div><span class="performance-eyebrow">Entrada</span><h3 class="card-title mb-0">Seu vídeo</h3></div>
-                        </div>
-                        <p class="text-muted small mt-3 mb-3">Envie um vídeo MP4 ou WebM. A análise acontece no seu navegador.</p>
-                        <label class="performance-file-control" for="videoInput">
-                            <input type="file" id="videoInput" accept="video/mp4,video/webm" aria-label="Selecionar vídeo">
-                            <span class="mdi mdi-video-plus-outline" aria-hidden="true"></span>
-                            <span class="performance-file-control__copy"><strong>Escolher vídeo</strong><small>Máx. 3 min / 500 MB</small></span>
-                        </label>
-                        <div class="performance-status-list mt-3">
-                            <p id="status" class="small mb-0" role="status"></p>
-                        </div>
-                        <div class="performance-actions mt-3">
-                            <button id="processBtn" class="btn btn-udx-primary" disabled aria-describedby="mlabLinkStatus"><i class="mdi mdi-play-circle-outline me-1" aria-hidden="true"></i> Processar vídeo</button>
-                        </div>
-                        <!-- Vínculo sorteio ↔ vídeo: preenchido pelo script "Fundamentos do sorteio" -->
-                        <p class="mlab-link-status small mt-2 mb-0" id="mlabLinkStatus" role="status">Sorteie uma combinação para liberar a análise.</p>
-                        <div class="progress performance-progress mt-3"><div id="progressBar" class="progress-bar" role="progressbar" style="width:0%">0%</div></div>
-                    </div>
-                </article>
-
-                <article class="card udx-card analysis-settings-card">
-                    <div class="card-body">
-                        <div class="performance-card-title">
-                            <span class="performance-card-icon performance-card-icon--alt"><i class="mdi mdi-tune-variant" aria-hidden="true"></i></span>
-                            <div><span class="performance-eyebrow">Configuração</span><h3 class="card-title mb-0">Leitura</h3></div>
-                        </div>
-                        <p class="text-muted small mt-3 mb-3">Depois de carregar o vídeo, arraste os marcadores da linha do tempo para escolher o trecho analisado.</p>
-                        <div class="performance-options">
-                            <label class="form-check form-switch"><input class="form-check-input" type="checkbox" id="sideColorToggle"><span class="form-check-label">Destacar lados do corpo</span></label>
-                        </div>
-                    </div>
-                </article>
-            </div>
-
             <section class="analysis-preview card udx-card" aria-labelledby="mlabDetectorPreviewTitle">
                 <div class="card-body">
                     <div class="performance-section-head">
                         <div><span class="performance-section-index">01</span><h3 id="mlabDetectorPreviewTitle">Leitura do Movimento</h3></div>
                         <span class="performance-status-pill">Vídeo + Skeleton</span>
+                    </div>
+                    <!-- Rodada 12: entrada e configuração da leitura (antes, dois cartões
+                         acima desta seção). Ficam ACIMA do vídeo, fora do
+                         #videoCanvasWrapper — o vídeo, o canvas e a linha do tempo
+                         seguem exatamente como antes. Ids intactos (o motor os procura). -->
+                    <div class="mlab-reading-controls">
+                        <div class="mlab-reading-controls__group" role="group" aria-labelledby="mlabInputTitle">
+                            <div class="performance-card-title">
+                                <span class="performance-card-icon"><i class="mdi mdi-video-plus-outline" aria-hidden="true"></i></span>
+                                <div><span class="performance-eyebrow">Entrada</span><h4 class="card-title mb-0" id="mlabInputTitle">Seu vídeo</h4></div>
+                            </div>
+                            <p class="text-muted small mt-3 mb-3">Envie um vídeo MP4 ou WebM. A análise acontece no seu navegador.</p>
+                            <label class="performance-file-control" for="videoInput">
+                                <input type="file" id="videoInput" accept="video/mp4,video/webm" aria-label="Selecionar vídeo">
+                                <span class="mdi mdi-video-plus-outline" aria-hidden="true"></span>
+                                <span class="performance-file-control__copy"><strong>Escolher vídeo</strong><small>Máx. 3 min / 500 MB</small></span>
+                            </label>
+                            <div class="performance-status-list mt-3">
+                                <p id="status" class="small mb-0" role="status"></p>
+                            </div>
+                            <div class="performance-actions mt-3">
+                                <button id="processBtn" class="btn btn-udx-primary" disabled aria-describedby="mlabLinkStatus"><i class="mdi mdi-play-circle-outline me-1" aria-hidden="true"></i> Processar vídeo</button>
+                            </div>
+                            <!-- Vínculo sorteio ↔ vídeo: preenchido pelo script "Fundamentos do sorteio" -->
+                            <p class="mlab-link-status small mt-2 mb-0" id="mlabLinkStatus" role="status">Sorteie uma combinação para liberar a análise.</p>
+                            <div class="progress performance-progress mt-3"><div id="progressBar" class="progress-bar" role="progressbar" style="width:0%">0%</div></div>
+                        </div>
+                        <div class="mlab-reading-controls__group" role="group" aria-labelledby="mlabSettingsTitle">
+                            <div class="performance-card-title">
+                                <span class="performance-card-icon performance-card-icon--alt"><i class="mdi mdi-tune-variant" aria-hidden="true"></i></span>
+                                <div><span class="performance-eyebrow">Configuração</span><h4 class="card-title mb-0" id="mlabSettingsTitle">Leitura</h4></div>
+                            </div>
+                            <p class="text-muted small mt-3 mb-3">Depois de carregar o vídeo, arraste os marcadores da linha do tempo, abaixo do vídeo, para escolher o trecho analisado.</p>
+                            <div class="performance-options">
+                                <label class="form-check form-switch"><input class="form-check-input" type="checkbox" id="sideColorToggle"><span class="form-check-label">Destacar lados do corpo</span></label>
+                            </div>
+                        </div>
                     </div>
                     <div id="videoCanvasWrapper" class="video-canvas-wrapper performance-video-wrap">
                         <video id="video" controls autoplay muted playsinline></video><canvas id="canvas"></canvas>

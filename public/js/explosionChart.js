@@ -2505,11 +2505,16 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
   // Rodada 5.1 — 'linear' incluído (Rodada 3 do detector: dominance ≥
   // linearDominance E ZCR ≤ linearZcrMax, opera em SEGS_LINEAR). Sem esta
   // entrada, report.byFundamental.linear era gerado mas nunca plotado.
+  // Rodada 12 — 'rolls' e 'fragmentacao' (fundamentos do sorteio, calculados
+  // em drawFundamentals.js :: augmentFundamentalsReport). Relatório sem eles
+  // (página que não aumenta o relatório) → barras zeradas como "ausente".
   const fundamentalsKeys = [
-  'pulsos', 'balancos', 'circulares', 'ondulacoes', 'isolacoes', 'caminhadas', 'linear', 'torcoes'
+  'pulsos', 'balancos', 'circulares', 'ondulacoes', 'isolacoes', 'caminhadas', 'linear', 'torcoes',
+  'rolls', 'fragmentacao'
   ];
   const fundamentalsLabels = [
-    'Pulsos', 'Balanços', 'Circulares', 'Ondulações', 'Isolações', 'Caminhadas', 'Lineares', 'Torções'
+    'Pulsos', 'Balanços', 'Circulares', 'Ondulações', 'Isolações', 'Caminhadas', 'Lineares', 'Torções',
+    'Rolls', 'Fragmentação'
   ];
 
   // Paleta própria das faixas de PRESENÇA — NÃO reutiliza levelColors do
@@ -2833,6 +2838,14 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
                     ]);
                     break;
 
+                  case 'fragmentacao':
+                    // Rodada 12 — duração das pausas do gesto inteiro.
+                    breakdown = derive([
+                      ['pausas curtas (até 2 s)',  secOf('frag_curta')],
+                      ['pausas médias (2 a 5 s)',  secOf('frag_media')]
+                    ]);
+                    break;
+
                   case 'torcoes':
                     breakdown = derive([
                       ['torção escapular (quadril parado)',
@@ -2868,6 +2881,15 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
                     ['mãos',    pair('hand_left', 'hand_right')],
                     ['braços',  pair('arms_left', 'arms_right')],
                     ['pernas',  pair('legs_left', 'legs_right')]
+                  ]);
+                } else if (row.key === 'rolls') {
+                  // Rodada 12 — regiões do Roll (lados somados).
+                  breakdown = derive([
+                    ['ombros',     pair('shoulder_left', 'shoulder_right')],
+                    ['tronco',     secOf('torso')],
+                    ['braços',     pair('arms_left', 'arms_right')],
+                    ['antebraços', pair('forearm_left', 'forearm_right')],
+                    ['quadril',    secOf('hips')]
                   ]);
                 } else if (row.key === 'linear') {
                   breakdown = derive([

@@ -678,12 +678,28 @@
     font-weight: 650;
     color: var(--mlab-ink);
 }
-/* Títulos dos cartões: performance-app.css estiliza h5; aqui são h3 (hierarquia
-   da página: h1 no hero, h2 nas seções). Mesma métrica. */
-.mlab-detector .performance-card-title h3 {
+/* Títulos dos grupos de entrada/configuração: performance-app.css estiliza h5;
+   aqui são h4 (rodada 12: dentro da seção 01, cujo título é h3). Mesma métrica. */
+.mlab-detector .performance-card-title h4 {
     margin: 1px 0 0;
     font-size: 1rem;
     font-weight: 650;
+}
+/* Rodada 12: entrada + configuração dentro de "Leitura do Movimento", acima do
+   vídeo. Mobile-first em 1 coluna; 2 colunas ≥ 768px em mediaQuery.css. O
+   #videoCanvasWrapper não é tocado. */
+.mlab-reading-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    margin: 4px 0 18px;
+}
+.mlab-reading-controls__group {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--mlab-line);
+    border-radius: 14px;
+    background: var(--mlab-well);
 }
 .mlab-detector__lead {
     max-width: 720px;

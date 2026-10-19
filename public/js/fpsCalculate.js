@@ -5,7 +5,8 @@ import { renderExplosionChart, renderEffortDoughnut, renderOverlapChart, renderE
          renderPostureEventChart/*, renderIntensityChart */, renderOscillationChart, renderFundamentalsChart } from './explosionChart.js';
 import { mountEffortFeedback } from './effortFeedback.js';   // ← NOVO         
 import { mountExplosionFeedback } from './explosionFeedback.js';   // ← feedback por segmento (par do renderExplosionChart) 
-import { mountFundamentalsFeedback } from './fundamentalsFeedback.js';   // ← NOVO (N2) feedback textual + notas dos fundamentos
+import { mountFundamentalsFeedback } from './fundamentalsFeedback.js';
+import { augmentFundamentalsReport } from './drawFundamentals.js';   // rodada 12: Rolls e Fragmentação   // ← NOVO (N2) feedback textual + notas dos fundamentos
 // scoreReport importado dentro de fundamentalsFeedback.js — mounter é a única
 // superfície pública consumida por fpsCalculate.js (paridade com effortFeedback).       
 
@@ -872,6 +873,14 @@ async function processVideo() {
     }
   );
 
+  // Rodada 12: Rolls e Fragmentação entram no relatório de fundamentos ANTES dos
+  // renders — o gráfico "Fundamentos de Movimento" e o feedback leem o mesmo
+  // objeto. Falha aqui não derruba a análise: segue o relatório do detector.
+  try {
+    explosionData.global.fundamentalsReport = augmentFundamentalsReport(explosionData);
+  } catch (err) {
+    console.error('[fundamentos] Rolls/Fragmentação indisponíveis nesta análise:', err);
+  }
   console.log('explosionData gerado: '+ explosionData.global.totalEffort);
   console.log('new explosionData gerado:', explosionData.global.effortSummary);
   

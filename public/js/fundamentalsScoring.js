@@ -108,7 +108,10 @@ export const FREQUENCY_TARGETS = Object.freeze({
   isolacoes:  0.8,  /* CALIBRAR-N1 */
   caminhadas: 1.5,  /* CALIBRAR-N1 */
   linear:     1.0,  /* CALIBRAR-N1 */
-  torcoes:    0.7   /* CALIBRAR-N1 */
+  torcoes:    0.7,  /* CALIBRAR-N1 */
+  // Rodada 12
+  rolls:        0.6,  /* CALIBRAR-R12 — mesmo alvo de circulares */
+  fragmentacao: 0.25  /* CALIBRAR-R12 — uma pausa a cada 4 s */
 });
 
 // Pesos por componente para cada fundamento. Cada linha DEVE somar 1.0 antes
@@ -124,14 +127,19 @@ export const COMPONENT_WEIGHTS = Object.freeze({
   isolacoes:  Object.freeze({ presenca: 0.25, frequencia: 0.15, distribuicao: 0.20, variedade: 0.40 }),
   caminhadas: Object.freeze({ presenca: 0.40, frequencia: 0.25, distribuicao: 0.15, variedade: 0.20 }),
   linear:     Object.freeze({ presenca: 0.50, frequencia: 0.20, distribuicao: 0.30, variedade: 0.00 }),
-  torcoes:    Object.freeze({ presenca: 0.35, frequencia: 0.15, distribuicao: 0.20, variedade: 0.30 })
+  torcoes:    Object.freeze({ presenca: 0.35, frequencia: 0.15, distribuicao: 0.20, variedade: 0.30 }),
+  // Rodada 12 — rolls: sem subtipos (como circulares). fragmentacao: pausa do
+  // gesto inteiro, sem distribuição por segmento (null → peso redistribuído).
+  rolls:        Object.freeze({ presenca: 0.55, frequencia: 0.25, distribuicao: 0.20, variedade: 0.00 }), /* CALIBRAR-R12 */
+  fragmentacao: Object.freeze({ presenca: 0.45, frequencia: 0.30, distribuicao: 0.00, variedade: 0.25 })  /* CALIBRAR-R12 */
 });
 
 // Pesos das notas globais (média ponderada). Uniformes por default.
 // Consumidores podem sobrepor via `params.overallWeights`.
 export const OVERALL_WEIGHTS_UNIFORM = Object.freeze({
   pulsos:     1, balancos: 1, circulares: 1, ondulacoes: 1,
-  isolacoes:  1, caminhadas: 1, linear: 1, torcoes: 1
+  isolacoes:  1, caminhadas: 1, linear: 1, torcoes: 1,
+  rolls:      1, fragmentacao: 1   // rodada 12
 });
 
 // Piso de presença para contar em `richness` (fração de fundamentos com
@@ -569,7 +577,10 @@ function scoreFundamentalOne({
     },
     pesos:        weights,
     feedback,
-    bySubtype
+    bySubtype,
+    // Rodada 12: leituras complementares do relatório (Fragmentação: percurso e
+    // membros dos fragmentos). Repassadas sem pontuar.
+    complementos: Array.isArray(fundEntry.complementos) ? fundEntry.complementos : null
   };
 }
 

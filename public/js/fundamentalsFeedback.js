@@ -92,7 +92,9 @@ const FUND_LABELS = Object.freeze({
   isolacoes:  'Isolações',
   caminhadas: 'Caminhadas',
   linear:     'Lineares',
-  torcoes:    'Torções'
+  torcoes:    'Torções',
+  rolls:        'Rolls',          // rodada 12
+  fragmentacao: 'Fragmentação'    // rodada 12
 });
 function fundLabel(f) {
   return FUND_LABELS[f] ?? f;
@@ -196,6 +198,21 @@ const TRAINING_TIPS = Object.freeze({
     distribuicao_baixa: 'Explore torções em regiões diferentes: escapular (ombros), pélvica (quadris), cervical (cabeça).', /* CALIBRAR-N2 */
     variedade_baixa:    'Alterne torções isoladas (escapular, pélvica, cervical) e sincronizadas (bloco, bloco cefálico, bloco axial).', /* CALIBRAR-N2 */
     solido:             'Refine a diferenciação entre torção isolada e sincronizada para explicitar a intenção do gesto.' /* CALIBRAR-N2 */
+  }),
+  // Rodada 12
+  rolls: Object.freeze({
+    presenca_baixa:     'Introduza mais rolamentos circulares de ombros, tronco, braços, antebraços e quadril ao longo do trecho.', /* CALIBRAR-R12 */
+    frequencia_baixa:   'Encadeie rolls consecutivos, sem longos intervalos entre um círculo e o seguinte.', /* CALIBRAR-R12 */
+    distribuicao_baixa: 'Distribua os rolls entre regiões diferentes — ombros, tronco, braços, antebraços e quadril — em vez de repetir sempre a mesma.', /* CALIBRAR-R12 */
+    variedade_baixa:    null, // fundamento sem subtipos
+    solido:             'Trabalhe a continuidade e o diâmetro do círculo para que o roll fique nítido do início ao fim.' /* CALIBRAR-R12 */
+  }),
+  fragmentacao: Object.freeze({
+    presenca_baixa:     'Insira mais pausas curtas do gesto inteiro (braços, cabeça e tronco juntos) para recortar a frase em fragmentos.', /* CALIBRAR-R12 */
+    frequencia_baixa:   'Aumente a taxa de cortes: mais pausas curtas ao longo do trecho.', /* CALIBRAR-R12 */
+    distribuicao_baixa: null, // pausa do gesto inteiro: distribuição por segmento não se aplica
+    variedade_baixa:    'Alterne pausas curtas (até 2 s) e médias (2 a 5 s) para variar o recorte da frase.', /* CALIBRAR-R12 */
+    solido:             'Varie o percurso entre as pausas — fragmentos para o centro do corpo, para as extremidades e com ida e volta, usando braços e pernas.' /* CALIBRAR-R12 */
   })
 });
 
@@ -261,6 +278,21 @@ const TRAINING_TIPS_SIMPLIFICADO = Object.freeze({
     distribuicao_baixa: 'Torça em regiões diferentes: ombros, quadril e cabeça — não só uma.', /* CALIBRAR-N2b */
     variedade_baixa:    'Alterne torções em uma região só (só ombros, só quadril, só cabeça) e torções em bloco (ombros+cabeça juntos, corpo inteiro girando junto).', /* CALIBRAR-N2b */
     solido:             'Deixe clara a diferença entre torcer só uma parte e torcer em bloco pra reforçar a intenção.' /* CALIBRAR-N2b */
+  }),
+  // Rodada 12
+  rolls: Object.freeze({
+    presenca_baixa:     'Traga mais movimentos de rolar em círculo: ombros, tronco, braços, antebraços e quadril.', /* CALIBRAR-R12 */
+    frequencia_baixa:   'Emende um roll no outro, sem parar tanto entre eles.', /* CALIBRAR-R12 */
+    distribuicao_baixa: 'Faça rolls com partes diferentes do corpo, não só com uma.', /* CALIBRAR-R12 */
+    variedade_baixa:    null, // fundamento sem subtipos
+    solido:             'Deixe o círculo do roll bem redondo e contínuo, do começo ao fim.' /* CALIBRAR-R12 */
+  }),
+  fragmentacao: Object.freeze({
+    presenca_baixa:     'Pare o corpo todo por instantes entre os gestos — esses cortes criam os fragmentos.', /* CALIBRAR-R12 */
+    frequencia_baixa:   'Faça mais cortes ao longo do trecho: gesto, pausa, gesto.', /* CALIBRAR-R12 */
+    distribuicao_baixa: null, // pausa do gesto inteiro: distribuição por segmento não se aplica
+    variedade_baixa:    'Varie o tamanho das pausas: umas curtinhas, outras um pouco mais longas.', /* CALIBRAR-R12 */
+    solido:             'Entre as pausas, leve braços e pernas para perto do corpo, para longe e em ida e volta.' /* CALIBRAR-R12 */
   })
 });
 
@@ -425,6 +457,16 @@ function _prose(paragrafosHtml) {
 
 // ── Renderização: relatório detalhado (<div>, HTML) ────────────────────────
 
+// Rodada 12: leituras complementares (ex.: percurso e membros dos fragmentos
+// da Fragmentação). Mesmo texto nos dois modos — já em linguagem direta.
+function renderComplementos(entry) {
+  if (!Array.isArray(entry.complementos) || entry.complementos.length === 0) return '';
+  return entry.complementos.map(c =>
+    _prose(`<strong>${escHtml(c.titulo)}</strong>`) +
+    _lista((c.itens || []).map(t => _li(escHtml(t), '•', 'nota')))
+  ).join('');
+}
+
 function renderComponentRow(components) {
   const fmt = (v) => (v === null || v === undefined ? '—' : Number(v).toFixed(1));
   // N3: linha compacta de metadados como .udx-report__prose (um parágrafo)
@@ -508,6 +550,7 @@ function renderFundamentalBlock(fund, entry, position) {
 
   // Subtipos ativos (quando houver)
   parts.push(renderSubtypesBlock(entry));
+  parts.push(renderComplementos(entry));   // rodada 12
 
   // N3 (D2=a): <details> preservado como envelope — CSS de layout/spacing/cor
   // migrada para format_modal-trilhas.css (seção "envelope colapsável para
@@ -571,6 +614,7 @@ function renderFundamentalBlockSimplificado(fund, entry, position) {
 
   // Subtipos (contagem apenas, sem nomes técnicos)
   parts.push(renderSubtypesBlockSimplificado(entry, fund));
+  parts.push(renderComplementos(entry));   // rodada 12
 
   // Summary SEM meta técnica (P7 — preservado do N2b).
   const openAttr = (position === 1) ? ' open' : '';

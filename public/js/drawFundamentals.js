@@ -304,6 +304,9 @@ function lerFragmentacao(segments, fps, tempos, trajectory) {
   const frames = emPausa.reduce((a, b) => a + b, 0);
   const density = frames / tempos.length;
   const curtas = pausas.filter(p => p.tipo === 'micro').length;
+  // Rodada 12: quadros por tipo de pausa (subtipos no relatório de fundamentos)
+  const porTipo = { micro: { events: 0, frames: 0 }, media: { events: 0, frames: 0 } };
+  pausas.forEach(p => { porTipo[p.tipo].events++; porTipo[p.tipo].frames += p.j - p.i; });
   // Rodada 11: fragmentos = trechos de movimento antes, entre e depois das pausas.
   // Sem pausas não há fragmentos a classificar.
   const traj = Array.isArray(trajectory) ? trajectory.filter(f => Number.isFinite(f?.timeAbs)) : [];
@@ -318,9 +321,9 @@ function lerFragmentacao(segments, fps, tempos, trajectory) {
   }
   const contar = (campo, cats) => distribuicao(Object.fromEntries(cats.map(c => [c, fragmentos.filter(f => f[campo] === c).length])));
   const extras = !pausas.length ? [] : !traj.some(f => f.limbs) ? null : [
-    { titulo: 'Percurso dos fragmentos', base: BASE_PERCENTUAL.fragmentos,
+    { titulo: 'Percurso dos fragmentos', campo: 'percurso', base: BASE_PERCENTUAL.fragmentos,
       dist: contar('percurso', ['para o centro', 'para as extremidades', 'ambos', 'sem percurso']) },
-    { titulo: 'Membros no percurso', base: BASE_PERCENTUAL.fragmentos,
+    { titulo: 'Membros no percurso', campo: 'membros', base: BASE_PERCENTUAL.fragmentos,
       dist: contar('membros', ['superiores', 'inferiores', 'superiores e inferiores', 'sem percurso']) }
   ];
   return {
@@ -330,6 +333,7 @@ function lerFragmentacao(segments, fps, tempos, trajectory) {
     tipos: distribuicao({ 'curtas (até 2 s)': curtas, 'médias (2 a 5 s)': pausas.length - curtas }),   // rodada 10
     tiposEixo: 'duração da pausa',
     fragmentos,                                                   // rodada 11
+    porTipo,                                                      // rodada 12
     extras,                                                       // null: motor sem trajectory[].limbs
     nota: !pausas.length ? 'Sem pausas no trecho: não há fragmentos para classificar o percurso.'
         : extras === null ? 'Percurso indisponível: o motor não registrou a posição dos membros.' : null
@@ -433,8 +437,8 @@ export function detectDrawFundamentals(explosionData, opts = {}) {
   alvo.forEach(([id, def]) => {
     let r;
     if (def.fonte === 'detector') r = lerDetector(report, def.fundamento);
-    else if (id === 'roll') r = lerRoll(segments, fps, tempos);
-    else if (id === 'fragmentacao') r = lerFragmentacao(segments, fps, tempos, explosionData.postureAnalysis?.trajectory);
+    else if (id === 'roll') r = report.drawReadings?.roll ?? lerRoll(segments, fps, tempos);
+    else if (id === 'fragmentacao') r = report.drawReadings?.fragmentacao ?? lerFragmentacao(segments, fps, tempos, explosionData.postureAnalysis?.trajectory);
     else if (id === 'niveis') r = lerNiveis(explosionData.postureAnalysis);
     else if (id === 'direcoes') r = lerDirecoes(explosionData.postureAnalysis);
     else if (id === 'velocidade') r = lerVelocidade(segments);
@@ -445,6 +449,80 @@ export function detectDrawFundamentals(explosionData, opts = {}) {
     ok: true,
     meta: Object.freeze({ fps, durationSec: r3(report.meta?.range?.durationSec ?? report.meta?.totalDurationSec), presenceBands: PRESENCE_BANDS }),
     byId: Object.freeze(byId)
+  });
+}
+
+// ── Rodada 12: Rolls e Fragmentação no relatório de fundamentos ─────────────
+// Devolve um NOVO relatório (o do detector é congelado) com 'rolls' e
+// 'fragmentacao' no mesmo contrato de byFundamental — o gráfico "Fundamentos
+// de Movimento", o scoring e o feedback passam a enxergá-los sem caminho
+// paralelo. As leituras completas ficam em drawReadings, reaproveitadas pelo
+// bloco "Fundamentos do sorteio" (mesmos números nos dois lugares).
+//   rolls        → sem subtipos; bySegment pelos segmentos do Roll (a
+//                  distribuição corporal do scoring usa eventsBySegment).
+//   fragmentacao → subtipos frag_curta / frag_media (duração da pausa);
+//                  pausa é do gesto inteiro → bySegment null (distribuição
+//                  não se aplica); complementos = percurso e membros.
+export const REPORT_KEYS = Object.freeze({ roll: 'rolls', fragmentacao: 'fragmentacao' });
+export const FRAG_SUBTYPES = Object.freeze({
+  frag_curta: { tipo: 'micro', rotulo: 'pausa curta (até 2 s)' },
+  frag_media: { tipo: 'media', rotulo: 'pausa média (2 a 5 s)' }
+});
+
+export function augmentFundamentalsReport(explosionData) {
+  const report = explosionData?.global?.fundamentalsReport;
+  const segments = explosionData?.segments;
+  if (!report?.byFundamental || !segments) return report;
+  if (report.byFundamental.rolls && report.byFundamental.fragmentacao) return report;   // já aumentado
+  const fps = num(report.meta?.fps) || 30;
+  const traj = explosionData.postureAnalysis?.trajectory;
+  const tempos = linhaDoTempo(segments, traj);
+  const roll = lerRoll(segments, fps, tempos);
+  const frag = lerFragmentacao(segments, fps, tempos, traj);
+  const n = tempos.length || 1;
+
+  const byFundamental = { ...report.byFundamental };
+  if (roll.ok) {
+    const ev = {}, sec = {};
+    Object.entries(roll.porSegmento).forEach(([sg, v]) => { ev[sg] = v.events; sec[sg] = v.activeSec; });
+    byFundamental.rolls = Object.freeze({
+      hasSubtypes: false, events: roll.events, activeSec: roll.activeSec, density: roll.density,
+      presence: roll.presenca.id, rotulo: roll.presenca.rotulo,
+      bySegment: Object.freeze({ eventsBySegment: Object.freeze(ev), activeSecBySegment: Object.freeze(sec) }),
+      metricas: null, bySubtype: null
+    });
+  }
+  if (frag.ok) {
+    const bySubtype = {};
+    Object.entries(FRAG_SUBTYPES).forEach(([k, def]) => {
+      const t = frag.porTipo[def.tipo], d = r3(t.frames / n), b = band(d);
+      bySubtype[k] = Object.freeze({ events: t.events, activeSec: r3(t.frames / fps), density: d,
+        presence: b.id, rotulo: b.rotulo, rotuloSubtipo: def.rotulo, bySegment: null, metricas: null });
+    });
+    const complementos = (frag.extras || []).map(x => ({
+      titulo: x.titulo,
+      itens: Object.keys(x.dist.frac).map(c => {
+        const q = frag.fragmentos.filter(f => f[x.campo] === c).length;
+        return `${c}: ${q} de ${frag.fragmentos.length} fragmento${frag.fragmentos.length === 1 ? '' : 's'}`;
+      })
+    }));
+    if (frag.nota) complementos.push({ titulo: 'Percurso', itens: [frag.nota] });
+    byFundamental.fragmentacao = Object.freeze({
+      hasSubtypes: true, events: frag.events, activeSec: frag.activeSec, density: frag.density,
+      presence: frag.presenca.id, rotulo: frag.presenca.rotulo,
+      bySegment: null, metricas: null, bySubtype: Object.freeze(bySubtype),
+      complementos: Object.freeze(complementos)
+    });
+  }
+  const novos = ['rolls', 'fragmentacao'].filter(k => byFundamental[k] && !report.byFundamental[k]);
+  return Object.freeze({
+    ...report,
+    byFundamental: Object.freeze(byFundamental),
+    fundamentals: Object.freeze([...(report.fundamentals || Object.keys(report.byFundamental)), ...novos]),
+    subtypes: Object.freeze({ ...(report.subtypes || {}), ...(frag.ok ? { fragmentacao: Object.keys(FRAG_SUBTYPES) } : {}) }),
+    subtypeLabels: Object.freeze({ ...(report.subtypeLabels || {}),
+      ...Object.fromEntries(Object.entries(FRAG_SUBTYPES).map(([k, d]) => [k, d.rotulo])) }),
+    drawReadings: Object.freeze({ roll, fragmentacao: frag })
   });
 }
 
