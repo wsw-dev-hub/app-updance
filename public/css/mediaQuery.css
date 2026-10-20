@@ -553,6 +553,11 @@
     #explosionFeedbackModal .modal-footer .udx-mode-switch__btn,
     #effortFeedbackModal .modal-footer .udx-mode-switch__btn,
     #fundamentalsFeedbackModal .modal-footer .udx-mode-switch__btn { flex: 0 0 auto; }
+
+    .mlab-usage__list {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
 }
 
 
