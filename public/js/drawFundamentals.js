@@ -108,7 +108,10 @@ export const ROLL_REGIOES = Object.freeze({
 // Base de cada distribuição (texto exibido após o percentual)
 export const BASE_PERCENTUAL = Object.freeze({
   niveis:      'do trecho',                      // tempo por postura
-  direcoes:    'do trecho',                      // janelas de tempo
+  // Rodada 17 (correção): a distribuição de Direções é entre as janelas COM
+  // deslocamento (as paradas ficam em semDeslocamento) — "do trecho" somava
+  // mais de 100% com o "sem deslocamento em X% do trecho" exibido ao lado.
+  direcoes:    'dos deslocamentos',              // janelas com deslocamento
   velocidade:  'dos picos de velocidade',        // contagens LEVELS
   intensidade: 'das classificações de esforço',  // contagens de effortSummary
   tipos:       'das ocorrências',                // principal / secundário (rodada 10)
@@ -201,7 +204,9 @@ function distribuicao(contagens) {
     const topo = Object.keys(contagens).filter(k => num(contagens[k]) === max);
     if (topo.length === 1) dominante = topo[0]; else empate = topo;
   }
-  return { total: r3(total), frac, dominante, empate };
+  // Rodada 17 (aditivo): contagens brutas — a presença de Direções no trecho
+  // (feedback da variação) precisa da contagem da variante sobre TODAS as janelas.
+  return { total: r3(total), frac, dominante, empate, contagens: Object.freeze({ ...contagens }) };
 }
 
 // ── Principal / secundário via detector ─────────────────────────────────────
@@ -598,43 +603,106 @@ export function readDrawSelection(result, sel) {
   return { principal: um(sel.p), secundario: um(sel.s), externo };
 }
 
-// ── Rodada 16: relatório do feedback restrito ao sorteio ────────────────────
-// Espelho do fundamentalsReport só com os fundamentos sorteados que têm fonte
-// de feedback. O relatório original não é tocado (o gráfico continua com
-// todos); a cópia vai para mountFundamentalsFeedback(…, { report }), que já
-// aceita um relatório alternativo — fundamentalsFeedback.js e
-// fundamentalsScoring.js seguem iguais para os outros apps.
+// ── Rodada 16/17: relatório do feedback e do gráfico restrito ao sorteio ────
+// Espelho do fundamentalsReport só com os fundamentos sorteados. O relatório
+// original não é tocado; a cópia vai para mountFundamentalsFeedback(…, {
+// report }) e para renderFundamentalsChart(…, { keys, labels }).
 //   Principal / secundário → chave do relatório (FEEDBACK_KEYS).
 //   Roll → circulares: desde a rodada 13 Circulares contém todos os dados do
 //          Roll (T26); o feedback próprio do Roll saiu na rodada 15.
-//   Variação (eixo externo) → sem fonte de feedback: vai em semFeedback.
-// A nota geral e a cobertura passam a ser calculadas sobre os sorteados
-// (scoreReport usa report.fundamentals).
+//   Variação (rodada 17) → entrada nova com a chave do sorteio ('niveis',
+//          'direcoes', 'velocidade', 'intensidade') e tipo 'variacao':
+//          presença = parte do trecho com a variante sorteada (Direções:
+//          sobre todas as janelas, inclusive as paradas); predominância =
+//          variante sorteada ÷ variante mais usada. Pontuada e comentada por
+//          fundamentalsScoring.js / fundamentalsFeedback.js (entradas novas,
+//          só lidas quando o relatório traz essas chaves).
+// Ordem: principal, secundário, variação (a do sorteio).
 export const FEEDBACK_KEYS = Object.freeze({
   pulso: 'pulsos', balanco: 'balancos', caminhada: 'caminhadas', wave: 'ondulacoes',
   roll: 'circulares', fragmentacao: 'fragmentacao'
 });
+export const VARIACAO_LABELS = Object.freeze({
+  niveis: 'Níveis', direcoes: 'Direções', velocidade: 'Velocidade', intensidade: 'Intensidade'
+});
 
-export function reportForDraw(report, sel) {
+// Percentuais inteiros que somam 100 (maiores restos) — o mesmo método das
+// barras do bloco 03, para os números coincidirem.
+function inteirosPct(frac) {
+  const ks = Object.keys(frac || {});
+  const soma = ks.reduce((a, k) => a + num(frac[k]), 0);
+  const alvo = Math.round(soma * 100);
+  const out = {}; let usados = 0;
+  const restos = ks.map(k => {
+    const bruto = num(frac[k]) * 100 / (soma > 0 ? soma : 1) * (alvo / 100);
+    out[k] = Math.floor(bruto); usados += out[k];
+    return { k, r: bruto - out[k] };
+  }).sort((a, b) => b.r - a.r);
+  for (let i = 0; usados < alvo && i < restos.length; i++, usados++) out[restos[i].k]++;
+  return out;
+}
+
+function entradaVariacao(id, r, variante) {
+  if (!r?.ok || !variante || !r.frac || !(variante in r.frac)) return null;
+  const share = num(r.frac[variante]);
+  const maxShare = Math.max(...Object.values(r.frac).map(num));
+  const presenca = (id === 'direcoes' && num(r.janelas) > 0)
+    ? num(r.contagens?.[variante]) / num(r.janelas)
+    : share;
+  const b = band(presenca);
+  const ints = inteirosPct(r.frac);
+  const baseDist = BASE_PERCENTUAL[id];
+  const complementos = [{ titulo: 'Distribuição entre as variantes', itens: Object.keys(r.frac).map(k => `${k}: ${ints[k]}% ${baseDist}`) }];
+  if (id === 'direcoes') complementos.push({ titulo: 'Deslocamento', itens: [`sem deslocamento em ${Math.round(num(r.semDeslocamento) * 100)}% do trecho`] });
+  const outrasNoTopo = Array.isArray(r.empate) ? r.empate.filter(k => k !== variante) : [];
+  return Object.freeze({
+    tipo: 'variacao',
+    hasSubtypes: false, bySubtype: null, bySegment: null, metricas: null,
+    events: id === 'niveis' ? 0 : num(r.contagens?.[variante]),   // níveis: tempo, não contagem
+    activeSec: 0,
+    density: r3(presenca),
+    presence: b.id, rotulo: b.rotulo,
+    predominancia: maxShare > 0 ? r3(share / maxShare) : 0,
+    variacao: Object.freeze({
+      variante,
+      base: id === 'direcoes' ? 'do trecho' : BASE_PERCENTUAL[id],
+      baseDistribuicao: baseDist,
+      dominante: r.dominante ?? null,
+      empate: r.empate ? Object.freeze([...r.empate]) : null,
+      dominanteTexto: r.dominante && r.dominante !== variante ? r.dominante : outrasNoTopo.join(' e '),
+      distribuicao: Object.freeze(ints)
+    }),
+    complementos: Object.freeze(complementos)
+  });
+}
+
+export function reportForDraw(report, sel, explosionData) {
   if (!report?.byFundamental || !sel) return null;
   const pick = (obj, ks) => Object.freeze(Object.fromEntries(Object.entries(obj || {}).filter(([k]) => ks.includes(k))));
   const pedidos = [sel.p, sel.s, sel.e].filter(Boolean);
-  const chaves = [];
-  const via = {};                 // id do sorteio → chave usada (quando o nome difere do fundamento)
-  const semFeedback = [];         // ids sorteados sem fonte nesta área
-  pedidos.forEach(id => {
+  const chaves = [], via = {}, semFeedback = [], motivos = {}, labels = {}, extras = {};
+  [sel.p, sel.s].filter(Boolean).forEach(id => {
     const k = FEEDBACK_KEYS[id];
-    if (!k || !report.byFundamental[k]) { semFeedback.push(id); return; }
+    if (!k || !report.byFundamental[k]) { semFeedback.push(id); motivos[id] = 'fundamento ausente do relatório'; return; }
     if (!chaves.includes(k)) chaves.push(k);
-    if (id === 'roll') via[id] = k;
+    if (id === 'roll') { via[id] = k; labels[k] = 'Circulares (Roll)'; }
   });
-  const lista = Array.isArray(report.fundamentals) ? report.fundamentals : Object.keys(report.byFundamental);
-  const ordem = lista.filter(k => chaves.includes(k));
+  if (sel.e) {
+    let ent = null, motivo = 'leitura indisponível';
+    if (DRAW_FUNDAMENTALS[sel.e]?.eixo === 'external' && explosionData) {
+      const r = detectDrawFundamentals(explosionData, { ids: [sel.e] }).byId?.[sel.e];
+      ent = entradaVariacao(sel.e, r, sel.variante);
+      if (!ent) motivo = r?.motivo || 'variante sem leitura no trecho';
+    } else if (!explosionData) motivo = 'dados da análise não informados';
+    if (ent) { extras[sel.e] = ent; chaves.push(sel.e); labels[sel.e] = `${VARIACAO_LABELS[sel.e]} · ${sel.variante}`; }
+    else { semFeedback.push(sel.e); motivos[sel.e] = motivo; }
+  }
   return Object.freeze({
     ...report,
-    fundamentals: Object.freeze(ordem),
-    byFundamental: pick(report.byFundamental, ordem),
-    subtypes: pick(report.subtypes, ordem),
-    drawFilter: Object.freeze({ ids: Object.freeze(pedidos), keys: Object.freeze(ordem), via: Object.freeze(via), semFeedback: Object.freeze(semFeedback) })
+    fundamentals: Object.freeze([...chaves]),
+    byFundamental: Object.freeze(Object.fromEntries(chaves.map(k => [k, report.byFundamental[k] ?? extras[k]]))),
+    subtypes: pick(report.subtypes, chaves),
+    drawFilter: Object.freeze({ ids: Object.freeze(pedidos), keys: Object.freeze([...chaves]), via: Object.freeze(via),
+      semFeedback: Object.freeze(semFeedback), motivos: Object.freeze(motivos), labels: Object.freeze(labels) })
   });
 }

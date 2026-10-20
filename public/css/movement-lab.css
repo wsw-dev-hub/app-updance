@@ -738,6 +738,12 @@
 .mlab-link-status { color: var(--mlab-muted); }
 /* Rodada 16: nota do feedback restrito ao sorteio (abaixo do resumo) */
 .mlab-feedback-note p:last-child { margin-bottom: 0; }
+/* Rodada 17: legenda do "nível de aproveitamento" (cartão e modal — o modal
+   fica fora de .mlab-detector, por isso cores próprias) */
+.mlab-feedback-legend { font-size: 12.5px; line-height: 1.5; color: #c9cbe0; }
+.mlab-feedback-legend strong { color: #DFE0F2; font-weight: 600; }
+[data-bs-theme="light"] .mlab-feedback-legend { color: #3a2a35; }
+[data-bs-theme="light"] .mlab-feedback-legend strong { color: #270140; }
 .mlab-link-status.is-locked { color: var(--mlab-ink); font-weight: 600; }
 .mlab-dr__hint { margin: 0 0 14px; }
 .mlab-dr__combo {

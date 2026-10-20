@@ -507,6 +507,8 @@
                                 <button type="button" class="udx-mode-switch__btn is-active" data-udx-fundamentals-feedback-mode="especialista" aria-pressed="true"><i class="mdi mdi-chart-box-outline" aria-hidden="true"></i> Especialista</button>
                                 <button type="button" class="udx-mode-switch__btn" data-udx-fundamentals-feedback-mode="dicas" aria-pressed="false"><i class="mdi mdi-dumbbell" aria-hidden="true"></i> Dicas de Treino</button>
                             </div>
+                            <!-- Rodada 17: o que os números significam -->
+                            <p class="mlab-feedback-legend mt-3 mb-0" id="mlabFeedbackLegend"><strong>Valores de 0 a 100 = nível de aproveitamento</strong> de cada fundamento sorteado no trecho: presença, regularidade, uso do corpo e variedade dos gestos (na variação: presença e predominância da variante sorteada). A nota geral é a média dos sorteados.</p>
                             <pre id="fundamentalsFeedback" class="p-3 mt-3 mb-2 small" style="white-space:pre-wrap;overflow:auto;"></pre>
                             <!-- Rodada 16: feedback restrito ao sorteio — o que entrou e o que não tem
                                  feedback (fora do <pre>, que é reescrito a cada troca de modo) -->
@@ -654,6 +656,8 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
       </div>
       <div class="modal-body">
+        <!-- Rodada 17: fora do corpo reescrito pelo módulo, vale para os 3 modos -->
+        <p class="mlab-feedback-legend mb-3" id="mlabFeedbackModalLegend"><strong>Valores de 0 a 100 = nível de aproveitamento</strong> de cada fundamento sorteado no trecho: presença, regularidade, uso do corpo e variedade dos gestos (na variação: presença e predominância da variante sorteada). A nota geral é a média dos sorteados.</p>
         <div id="fundamentalsFeedbackModalBody" data-render="html">
           <p class="udx-report__empty">Processe um vídeo para gerar a análise dos fundamentos.</p>
         </div>
@@ -1067,7 +1071,8 @@
     var MODULE   = '/js/drawFundamentals.js';
     var FEEDBACK = '/js/fundamentalsFeedback.js';   // rodada 16: mesmo módulo (mesma instância) que o motor usa
     var noteFb   = document.getElementById('mlabFeedbackNote');
-    var modsFb   = null;                             // { draw, fb } prontos antes do fim da análise
+    var CHART    = '/js/explosionChart.js';         // rodada 17: gráfico só com o sorteio (mesma instância do motor)
+    var modsFb   = null;                             // { draw, fb, chart } prontos antes do fim da análise
     var SVG_NS   = 'http://www.w3.org/2000/svg';
     var MSG_LOCK = 'Carregue outro vídeo para desbloquear a análise e o sorteio';
     var AXIS_LABEL = { principal: 'Principal', secondary: 'Secundário', external: 'Variação' };
@@ -1138,8 +1143,8 @@
        pontuação restrita (o módulo guarda a última montagem). */
     function prepararFeedback() {
         if (modsFb) return Promise.resolve(modsFb);
-        return Promise.all([import(MODULE), import(FEEDBACK)]).then(function (ms) {
-            modsFb = { draw: ms[0], fb: ms[1] };
+        return Promise.all([import(MODULE), import(FEEDBACK), import(CHART)]).then(function (ms) {
+            modsFb = { draw: ms[0], fb: ms[1], chart: ms[2] };
             return modsFb;
         });
     }
@@ -1147,15 +1152,14 @@
         if (!noteFb) return;
         noteFb.textContent = '';
         var linhas = [];
-        var nomes = [d.p, d.s].filter(function (it) { return filtro.semFeedback.indexOf(it.id) === -1; })
-            .map(function (it) { return it.name; });
-        if (nomes.length) linhas.push('Feedback restrito ao sorteio: ' + nomes.join(' e ') + '.');
+        var nomes = [d.p, d.s, d.e].filter(function (it) { return filtro.semFeedback.indexOf(it.id) === -1; })
+            .map(function (it) { return it === d.e ? it.name + ' (' + d.variante + ')' : it.name; });
+        if (nomes.length) linhas.push('Feedback e gráfico restritos ao sorteio: ' +
+            (nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0]) + '.');
         if (filtro.via.roll) linhas.push('Roll aparece como Circulares: Circulares contém todos os dados do Roll.');
         [d.p, d.s, d.e].forEach(function (it) {
             if (filtro.semFeedback.indexOf(it.id) === -1) return;
-            linhas.push(it === d.e
-                ? 'Variação sorteada (' + it.name + '): sem feedback de fundamentos — a leitura está no bloco 03.'
-                : it.name + ': sem feedback de fundamentos nesta análise.');
+            linhas.push(it.name + ': sem leitura neste trecho (' + (filtro.motivos[it.id] || 'indisponível') + ').');
         });
         linhas.forEach(function (t) { noteFb.appendChild(el('p', 'mb-1', t)); });
         noteFb.hidden = !noteFb.children.length;
@@ -1163,9 +1167,14 @@
     function filtrarFeedback(data, d) {
         var aplicar = function (m) {
             var rep = data && data.global && data.global.fundamentalsReport;
-            var sub = rep ? m.draw.reportForDraw(rep, { p: d.p.id, s: d.s.id, e: d.e.id }) : null;
+            var sub = rep ? m.draw.reportForDraw(rep, { p: d.p.id, s: d.s.id, e: d.e.id, variante: d.variante }, data) : null;
             if (!sub) return;
             m.fb.mountFundamentalsFeedback('fundamentalsFeedback', data, { report: sub });
+            // Rodada 17: gráfico só com os sorteados (principal, secundário, variação)
+            if (sub.drawFilter.keys.length) {
+                m.chart.renderFundamentalsChart(sub, 'fundamentalsChart', 'density',
+                    { keys: sub.drawFilter.keys, labels: sub.drawFilter.labels, title: 'Fundamentos do sorteio — Presença no trecho' });
+            }
             notaFeedback(d, sub.drawFilter);
         };
         try {

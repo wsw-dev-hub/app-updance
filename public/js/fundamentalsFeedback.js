@@ -93,10 +93,20 @@ const FUND_LABELS = Object.freeze({
   caminhadas: 'Caminhadas',
   linear:     'Lineares',
   torcoes:    'Torções',
-  fragmentacao: 'Fragmentação'    // rodada 12
+  fragmentacao: 'Fragmentação',   // rodada 12
+  // Rodada 17 — variações do sorteio (só Movement Lab)
+  niveis:      'Níveis',
+  direcoes:    'Direções',
+  velocidade:  'Velocidade',
+  intensidade: 'Intensidade'
 });
 function fundLabel(f) {
   return FUND_LABELS[f] ?? f;
+}
+// Rodada 17: rótulo com a variante sorteada (entradas de variação); demais
+// fundamentos: o mesmo fundLabel de sempre.
+function _rotulo(f, entry) {
+  return fundLabel(f) + (entry && entry.variacao ? ` · ${entry.variacao.variante}` : '');
 }
 
 // Classes Bootstrap por banda de score — mapeamento estático, sem CSS novo.
@@ -205,6 +215,42 @@ const TRAINING_TIPS = Object.freeze({
     distribuicao_baixa: null, // pausa do gesto inteiro: distribuição por segmento não se aplica
     variedade_baixa:    'Alterne pausas curtas (até 2 s) e médias (2 a 5 s) para variar o recorte da frase.', /* CALIBRAR-R12 */
     solido:             'Varie o percurso entre as pausas — fragmentos para o centro do corpo, para as extremidades e com ida e volta, usando braços e pernas.' /* CALIBRAR-R12 */
+  }),
+  // Rodada 17 — variações do sorteio (só Movement Lab). Dicas por variante
+  // (porVariante); {variante} e {dominante} são preenchidos com a leitura.
+  niveis: Object.freeze({
+    predominancia_baixa: 'O nível "{dominante}" predominou sobre o "{variante}": reorganize a frase para que o nível sorteado ocupe a maior parte do trecho.', /* CALIBRAR-R17 */
+    porVariante: Object.freeze({
+      'baixo': { presenca_baixa: 'Amplie o tempo em nível baixo: agachamentos, transições para o chão e deslocamentos com o quadril abaixo dos joelhos.', solido: 'Refine as entradas e saídas do nível baixo — descida e subida controladas, sem perder o fluxo da frase.' }, /* CALIBRAR-R17 */
+      'médio': { presenca_baixa: 'Sustente mais passagens em nível médio: tronco inclinado, pliés e bases flexionadas sem descer ao chão.', solido: 'Explore variações de inclinação no nível médio (frontal, lateral, em torção) mantendo o eixo organizado.' }, /* CALIBRAR-R17 */
+      'alto':  { presenca_baixa: 'Traga mais momentos em nível alto: base estendida, relevés, elevações de braços e impulsos verticais.', solido: 'Dê mais projeção ao nível alto: alongue o eixo e finalize as elevações com controle.' } /* CALIBRAR-R17 */
+    })
+  }),
+  direcoes: Object.freeze({
+    predominancia_baixa: 'A direção "{dominante}" predominou entre os deslocamentos: organize a frase para que "{variante}" seja a trajetória principal.', /* CALIBRAR-R17 */
+    porVariante: Object.freeze({
+      'à frente':    { presenca_baixa: 'Inclua mais deslocamentos à frente (em direção à câmera), com avanços claros e progressivos.', solido: 'Varie a dinâmica dos avanços: passos longos, curtos e com suspensões.' }, /* CALIBRAR-R17 */
+      'para trás':   { presenca_baixa: 'Inclua mais recuos (afastando-se da câmera), mantendo a orientação do corpo legível.', solido: 'Controle os recuos: peso bem transferido e trajetória clara.' }, /* CALIBRAR-R17 */
+      'à esquerda':  { presenca_baixa: 'Desloque-se mais para a sua esquerda: passos laterais, cruzados e deslizes.', solido: 'Combine os deslocamentos à esquerda com mudanças de nível ou de frente.' }, /* CALIBRAR-R17 */
+      'à direita':   { presenca_baixa: 'Desloque-se mais para a sua direita: passos laterais, cruzados e deslizes.', solido: 'Combine os deslocamentos à direita com mudanças de nível ou de frente.' }, /* CALIBRAR-R17 */
+      'em diagonal': { presenca_baixa: 'Explore trajetórias em diagonal: combine avanço ou recuo com deslocamento lateral.', solido: 'Defina melhor o ângulo das diagonais e sustente a trajetória até o fim.' } /* CALIBRAR-R17 */
+    })
+  }),
+  velocidade: Object.freeze({
+    predominancia_baixa: 'A velocidade "{dominante}" predominou nos picos: aumente a proporção de gestos em velocidade "{variante}".', /* CALIBRAR-R17 */
+    porVariante: Object.freeze({
+      'lenta':    { presenca_baixa: 'Sustente mais passagens lentas: prolongue os gestos e reduza a velocidade sem perder a continuidade.', solido: 'Explore a qualidade do movimento lento: tensão, peso e fluxo constantes.' }, /* CALIBRAR-R17 */
+      'moderada': { presenca_baixa: 'Traga mais gestos em velocidade moderada, entre o sustentado e o rápido, para dar respiração à frase.', solido: 'Use a velocidade moderada como base para contrastes pontuais.' }, /* CALIBRAR-R17 */
+      'rápida':   { presenca_baixa: 'Inclua mais acelerações: gestos rápidos, ataques curtos e mudanças de direção ágeis.', solido: 'Refine a precisão nas passagens rápidas — início e fim nítidos de cada gesto.' } /* CALIBRAR-R17 */
+    })
+  }),
+  intensidade: Object.freeze({
+    predominancia_baixa: 'A intensidade "{dominante}" predominou: aumente a proporção de gestos com intensidade "{variante}".', /* CALIBRAR-R17 */
+    porVariante: Object.freeze({
+      'suave':    { presenca_baixa: 'Amplie as passagens de esforço suave: gestos leves e fluidos, com pouca tensão muscular.', solido: 'Mantenha a leveza com controle: suavidade sem perda de forma.' }, /* CALIBRAR-R17 */
+      'moderada': { presenca_baixa: 'Inclua mais gestos de intensidade moderada (rápidos ou minimalistas), sem chegar ao explosivo.', solido: 'Use a intensidade moderada para conectar os momentos suaves e os fortes.' }, /* CALIBRAR-R17 */
+      'forte':    { presenca_baixa: 'Traga mais esforço forte: gestos explosivos e com peso, com impulso e frenagem claros.', solido: 'Controle a força: acentos fortes com recuperação rápida para o próximo gesto.' } /* CALIBRAR-R17 */
+    })
   })
 });
 
@@ -278,14 +324,67 @@ const TRAINING_TIPS_SIMPLIFICADO = Object.freeze({
     distribuicao_baixa: null, // pausa do gesto inteiro: distribuição por segmento não se aplica
     variedade_baixa:    'Varie o tamanho das pausas: umas curtinhas, outras um pouco mais longas.', /* CALIBRAR-R12 */
     solido:             'Entre as pausas, leve braços e pernas para perto do corpo, para longe e em ida e volta.' /* CALIBRAR-R12 */
+  }),
+  // Rodada 17 — variações do sorteio (só Movement Lab)
+  niveis: Object.freeze({
+    predominancia_baixa: 'Você ficou mais no nível "{dominante}" — passe mais tempo no "{variante}".', /* CALIBRAR-R17 */
+    porVariante: Object.freeze({
+      'baixo': { presenca_baixa: 'Fique mais tempo perto do chão: agache, desça e se desloque baixo.', solido: 'Capriche na descida e na subida do nível baixo, sem travar o movimento.' }, /* CALIBRAR-R17 */
+      'médio': { presenca_baixa: 'Dance mais com os joelhos dobrados e o tronco inclinado, sem ir ao chão.', solido: 'Varie as inclinações do tronco no nível médio.' }, /* CALIBRAR-R17 */
+      'alto':  { presenca_baixa: 'Dance mais "para cima": em pé, na ponta dos pés, braços no alto.', solido: 'Cresça ainda mais no nível alto e termine as subidas com controle.' } /* CALIBRAR-R17 */
+    })
+  }),
+  direcoes: Object.freeze({
+    predominancia_baixa: 'Você foi mais "{dominante}" — use mais "{variante}".', /* CALIBRAR-R17 */
+    porVariante: Object.freeze({
+      'à frente':    { presenca_baixa: 'Ande mais para a frente, em direção à câmera.', solido: 'Varie o tamanho dos passos para a frente.' }, /* CALIBRAR-R17 */
+      'para trás':   { presenca_baixa: 'Ande mais para trás, afastando-se da câmera.', solido: 'Recue passando bem o peso de um pé para o outro.' }, /* CALIBRAR-R17 */
+      'à esquerda':  { presenca_baixa: 'Vá mais para a sua esquerda: passos de lado e cruzados.', solido: 'Misture os passos para a esquerda com subidas e descidas.' }, /* CALIBRAR-R17 */
+      'à direita':   { presenca_baixa: 'Vá mais para a sua direita: passos de lado e cruzados.', solido: 'Misture os passos para a direita com subidas e descidas.' }, /* CALIBRAR-R17 */
+      'em diagonal': { presenca_baixa: 'Faça mais caminhos na diagonal: para a frente ou para trás e para o lado ao mesmo tempo.', solido: 'Deixe a diagonal bem clara, do começo ao fim.' } /* CALIBRAR-R17 */
+    })
+  }),
+  velocidade: Object.freeze({
+    predominancia_baixa: 'Seus movimentos foram mais "{dominante}" — use mais a velocidade "{variante}".', /* CALIBRAR-R17 */
+    porVariante: Object.freeze({
+      'lenta':    { presenca_baixa: 'Faça mais movimentos devagar, sem pressa e sem parar.', solido: 'Capriche no devagar: movimento contínuo do começo ao fim.' }, /* CALIBRAR-R17 */
+      'moderada': { presenca_baixa: 'Faça mais movimentos num ritmo médio, nem lento nem rápido.', solido: 'Use o ritmo médio como base e brinque com contrastes.' }, /* CALIBRAR-R17 */
+      'rápida':   { presenca_baixa: 'Faça mais movimentos rápidos, com começo e fim bem marcados.', solido: 'Deixe os movimentos rápidos ainda mais precisos.' } /* CALIBRAR-R17 */
+    })
+  }),
+  intensidade: Object.freeze({
+    predominancia_baixa: 'Seus movimentos foram mais "{dominante}" — use mais a intensidade "{variante}".', /* CALIBRAR-R17 */
+    porVariante: Object.freeze({
+      'suave':    { presenca_baixa: 'Faça mais movimentos leves e soltos.', solido: 'Seja leve sem perder o desenho do movimento.' }, /* CALIBRAR-R17 */
+      'moderada': { presenca_baixa: 'Faça mais movimentos com força média, sem exagerar.', solido: 'Use a força média para ligar os momentos leves e os fortes.' }, /* CALIBRAR-R17 */
+      'forte':    { presenca_baixa: 'Faça mais movimentos fortes e com peso, com começo marcado.', solido: 'Controle a força: marque forte e já prepare o próximo movimento.' } /* CALIBRAR-R17 */
+    })
   })
 });
+
+// Rodada 17: modelo de dicas do fundamento. Para as variações do sorteio
+// (entry.variacao), usa as dicas da variante sorteada (porVariante) e preenche
+// {variante}/{dominante}. Demais fundamentos: o próprio dicionário, como antes.
+function _tplDe(dic, fundamento, entry) {
+  const base = dic[fundamento];
+  if (!base) return null;
+  const va = entry && entry.variacao;
+  if (!va || !base.porVariante) return base;
+  const esp = base.porVariante[va.variante] || {};
+  const preencher = s => (typeof s === 'string')
+    ? s.replace(/\{variante\}/g, va.variante).replace(/\{dominante\}/g, va.dominanteTexto || '')
+    : (s ?? null);
+  const out = {};
+  ['presenca_baixa', 'frequencia_baixa', 'distribuicao_baixa', 'variedade_baixa', 'predominancia_baixa', 'solido']
+    .forEach(k => { out[k] = preencher(esp[k] ?? base[k] ?? null); });
+  return out;
+}
 
 // Gera até `maxTips` dicas de treino para um fundamento (ESPECIALISTA),
 // priorizando fraquezas detectáveis nos subscores. Se nenhuma fraqueza clara,
 // devolve a dica 'solido'.
 function generateTrainingTips(fundamento, entry, maxTips = 3) {
-  const tpl = TRAINING_TIPS[fundamento];
+  const tpl = _tplDe(TRAINING_TIPS, fundamento, entry);   // rodada 17
   if (!tpl) return [];
   const tips = [];
   const c = entry.components || {};
@@ -301,6 +400,10 @@ function generateTrainingTips(fundamento, entry, maxTips = 3) {
   }
   if (c.variedade !== null && Number.isFinite(c.variedade) && c.variedade < 50 && tpl.variedade_baixa) {
     tips.push(tpl.variedade_baixa);
+  }
+  // Rodada 17: variação do sorteio — a variante sorteada não foi a mais usada
+  if (Number.isFinite(c.predominancia) && c.predominancia < 100 && tpl.predominancia_baixa) {
+    tips.push(tpl.predominancia_baixa);
   }
 
   if (tips.length === 0 && tpl.solido) tips.push(tpl.solido);
@@ -312,7 +415,7 @@ function generateTrainingTips(fundamento, entry, maxTips = 3) {
 // Isomorfismo garantido: para os mesmos components, a QUANTIDADE e a NATUREZA
 // das dicas é idêntica; muda só o texto emitido.
 function generateTrainingTipsSimplificado(fundamento, entry, maxTips = 3) {
-  const tpl = TRAINING_TIPS_SIMPLIFICADO[fundamento];
+  const tpl = _tplDe(TRAINING_TIPS_SIMPLIFICADO, fundamento, entry);   // rodada 17
   if (!tpl) return [];
   const tips = [];
   const c = entry.components || {};
@@ -328,6 +431,10 @@ function generateTrainingTipsSimplificado(fundamento, entry, maxTips = 3) {
   }
   if (c.variedade !== null && Number.isFinite(c.variedade) && c.variedade < 50 && tpl.variedade_baixa) {
     tips.push(tpl.variedade_baixa);
+  }
+  // Rodada 17: variação do sorteio — a variante sorteada não foi a mais usada
+  if (Number.isFinite(c.predominancia) && c.predominancia < 100 && tpl.predominancia_baixa) {
+    tips.push(tpl.predominancia_baixa);
   }
 
   if (tips.length === 0 && tpl.solido) tips.push(tpl.solido);
@@ -355,11 +462,13 @@ function renderSummary(scoring) {
   lines.push('');
   lines.push('RANKING DOS FUNDAMENTOS:');
   const ranking = scoring.ranking || [];
-  const nameW = 12;
+  // Rodada 17: coluna cresce com o rótulo mais longo (variação com a variante);
+  // sem variações, o maior rótulo tem 12 caracteres e a coluna fica como antes.
+  const nameW = Math.max(12, ...(scoring.ranking || []).map(r => _rotulo(r.fundamento, (scoring.byFundamental || {})[r.fundamento]).length));
   const scoreW = 5;
   ranking.forEach((r, i) => {
     const idx  = padLeft(String(i + 1), 2);
-    const name = padRight(fundLabel(r.fundamento), nameW);
+    const name = padRight(_rotulo(r.fundamento, (scoring.byFundamental || {})[r.fundamento]), nameW);   // rodada 17
     const sc   = padLeft(r.score.toFixed(1), scoreW);
     lines.push(`  ${idx}. ${name} ${sc}  (${r.banda})`);
   });
@@ -399,11 +508,11 @@ function renderSummarySimplificado(scoring) {
   lines.push('Ordem dos fundamentos (do mais forte ao mais fraco):');
   const ranking = scoring.ranking || [];
   const byFund  = scoring.byFundamental || {};
-  const nameW  = 12;
+  const nameW  = Math.max(12, ...(scoring.ranking || []).map(r => _rotulo(r.fundamento, (scoring.byFundamental || {})[r.fundamento]).length));   // rodada 17 (ver renderSummary)
   const scoreW = 5;
   ranking.forEach((r, i) => {
     const idx  = padLeft(String(i + 1), 2);
-    const name = padRight(fundLabel(r.fundamento), nameW);
+    const name = padRight(_rotulo(r.fundamento, (scoring.byFundamental || {})[r.fundamento]), nameW);   // rodada 17
     const sc   = padLeft(r.score.toFixed(1), scoreW);
     const entry = byFund[r.fundamento];
     const rot   = (entry && entry.rotuloBandaSimplificado) ? entry.rotuloBandaSimplificado : r.banda;
@@ -454,6 +563,10 @@ function renderComplementos(entry) {
 
 function renderComponentRow(components) {
   const fmt = (v) => (v === null || v === undefined ? '—' : Number(v).toFixed(1));
+  // Rodada 17: variação do sorteio — componentes próprios
+  if (components.predominancia !== undefined) {
+    return _prose(`<strong>Presença:</strong> ${fmt(components.presenca)} · <strong>Predominância:</strong> ${fmt(components.predominancia)}`);
+  }
   // N3: linha compacta de metadados como .udx-report__prose (um parágrafo)
   // — 4 bullets .udx-report__item ficariam verbose para uma linha de header.
   const linha =
@@ -503,7 +616,7 @@ function renderSubtypesBlockSimplificado(entry, fund) {
 
 function renderFundamentalBlock(fund, entry, position) {
   const badgeCls = bandBadgeClass(entry.banda);
-  const label    = escHtml(fundLabel(fund));
+  const label    = escHtml(_rotulo(fund, entry));   // rodada 17
   const rot      = escHtml(entry.rotuloBanda ?? entry.banda ?? '');
   const scoreStr = Number(entry.score).toFixed(1);
 
@@ -549,7 +662,9 @@ function renderFundamentalBlock(fund, entry, position) {
     <span class="udx-fund-block__chevron mdi mdi-chevron-right" aria-hidden="true"></span>
     <span class="udx-fund-block__title"><strong>${position}. ${label}</strong></span>
     <span class="badge ${badgeCls}">${scoreStr} — ${rot}</span>
-    <span class="udx-fund-block__meta">${Number(entry.events)} eventos · ${(Number(entry.density) * 100).toFixed(1)}% de densidade</span>
+    <span class="udx-fund-block__meta">${entry.variacao
+      ? `variante sorteada: ${escHtml(entry.variacao.variante)} · ${(Number(entry.density) * 100).toFixed(1)}% ${escHtml(entry.variacao.base || '')}`
+      : `${Number(entry.events)} eventos · ${(Number(entry.density) * 100).toFixed(1)}% de densidade`}</span>
   </summary>
   <div class="udx-fund-block-body">
     ${parts.join('\n    ')}
@@ -566,7 +681,7 @@ function renderFundamentalBlock(fund, entry, position) {
 //   • MANTÉM renderComponentRow como está (P5: labels e números iguais)
 function renderFundamentalBlockSimplificado(fund, entry, position) {
   const badgeCls = bandBadgeClass(entry.banda);
-  const label    = escHtml(fundLabel(fund));
+  const label    = escHtml(_rotulo(fund, entry));   // rodada 17
   const rotSimp  = escHtml(entry.rotuloBandaSimplificado ?? entry.rotuloBanda ?? entry.banda ?? '');
   const scoreStr = Number(entry.score).toFixed(1);
 
@@ -729,7 +844,7 @@ function renderSummaryDicas(scoring) {
   top.forEach((r, i) => {
     const entry = byFund[r.fundamento];
     const tips = entry ? generateTrainingTipsSimplificado(r.fundamento, entry, 1) : [];
-    lines.push(`${i + 1}. ${fundLabel(r.fundamento)} — ${tips[0] || 'Refine a execução e varie o uso deste fundamento.'}`);
+    lines.push(`${i + 1}. ${_rotulo(r.fundamento, entry)} — ${tips[0] || 'Refine a execução e varie o uso deste fundamento.'}`);
   });
   lines.push('');
   lines.push('Treine uma prioridade por bloco e reavalie com um novo vídeo.');
@@ -760,7 +875,7 @@ function renderDetailedReportDicas(scoring) {
     return _bloco(
       `treino_${r.fundamento}`,
       'sugestoes',
-      `${i + 1}. ${fundLabel(r.fundamento)}`,
+      `${i + 1}. ${_rotulo(r.fundamento, entry)}`,
       'mdi-dumbbell',
       _prose([
         `Nota atual: <strong>${Number(r.score).toFixed(1)}</strong>.`,

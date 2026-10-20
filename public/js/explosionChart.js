@@ -2476,7 +2476,10 @@ const categoryLabels = [
 // Não altera renderOverlapChart nem qualquer estado pré-existente.
 let fundamentalsChartInstance = null;
 
-export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsChart', metric = 'density') {
+// Rodada 17 (aditivo): opts.keys — fundamentos a plotar, nesta ordem (sem a
+// opção: os 9 de sempre); opts.labels — rótulos por chave; opts.title —
+// título. Usado pelo Movement Lab para mostrar só os fundamentos sorteados.
+export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsChart', metric = 'density', opts = {}) {
   // Aceita tanto o payload completo (data.global.fundamentalsReport) quanto
   // o report puro. `byFundamental` é a chave inequívoca do report.
   const report = dataOrReport?.byFundamental
@@ -2530,7 +2533,10 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
   };
 
   // ── Extração de valores por fundamento ──────────────────────────────────
-  const rows = fundamentalsKeys.map((f, i) => {
+  const filtrado = Array.isArray(opts?.keys) && opts.keys.length > 0;
+  const keysUsed = filtrado ? opts.keys.filter(k => typeof k === 'string') : fundamentalsKeys;
+  const labelsUsed = keysUsed.map(k => opts?.labels?.[k] ?? fundamentalsLabels[fundamentalsKeys.indexOf(k)] ?? k);
+  const rows = keysUsed.map((f, i) => {
     const entry = report.byFundamental[f] ?? null;
     let value = 0;
     if (entry) {
@@ -2540,7 +2546,7 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
     }
         return {
       key: f,
-      label: fundamentalsLabels[i],
+      label: labelsUsed[i],
       value,
       presence: entry?.presence ?? 'ausente',
       rotulo:   entry?.rotulo   ?? 'ausente',
@@ -2553,7 +2559,8 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
       // breakdown percentual por subtipo de pulsos/caminhadas/isolações/
       // ondulações. Agora o tooltip enxerga o breakdown fino do detector.
       hasSubtypes: Boolean(entry?.hasSubtypes),
-      bySubtype:   entry?.bySubtype ?? null
+      bySubtype:   entry?.bySubtype ?? null,
+      variacao:    entry?.variacao ?? null   // rodada 17: variação do sorteio
     };
   });
 
@@ -2590,7 +2597,8 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
     hoverBorderWidth: 2,
     borderDash: [4, 3],
     borderRadius: 3,
-    borderSkipped: false
+    borderSkipped: false,
+    ...(filtrado ? { maxBarThickness: 56 } : {})   // rodada 17: poucas barras
   };
 
   // ── Responsividade UDX ───────────────────────────────────────────────────
@@ -2609,7 +2617,7 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
 
   fundamentalsChartInstance = new Chart(canvas.getContext('2d'), {
     type: 'bar',
-    data: { labels: fundamentalsLabels, datasets: [dataset] },
+    data: { labels: labelsUsed, datasets: [dataset] },
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -2663,7 +2671,7 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
         },
         title: {
           display: true,
-          text: (titleByMetric[metric] || titleByMetric.density) + rangeTag,
+          text: (opts?.title || titleByMetric[metric] || titleByMetric.density) + rangeTag,
           font: { size: _f.title, family: 'Poppins, sans-serif' },
           padding: _pad,
           color: UDX_PALETTE.text
@@ -2695,6 +2703,15 @@ export function renderFundamentalsChart(dataOrReport, canvasId = 'fundamentalsCh
             //     e linear seguem por segmento (não têm subtipos).
             afterBody: (items) => {
               const row = rows[items[0].dataIndex];
+              // Rodada 17: variação do sorteio — distribuição entre as variantes
+              if (row.variacao) {
+                const va = row.variacao;
+                const linhas = [`Variante sorteada: ${va.variante} · ${(row.density * 100).toFixed(1)}% ${va.base || ''}`.trim(),
+                  '— Distribuição entre as variantes —'];
+                Object.entries(va.distribuicao || {}).sort((a, b) => b[1] - a[1])
+                  .forEach(([k, p]) => linhas.push(`  ${k}: ${p}% ${va.baseDistribuicao || ''}`.trimEnd()));
+                return linhas;
+              }
               const parts = [
                 `Presença no trecho: ${(row.density * 100).toFixed(1)}%`,
                 `Tempo ativo: ${row.activeSec.toFixed(1)}s`,

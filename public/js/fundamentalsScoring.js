@@ -129,7 +129,14 @@ export const COMPONENT_WEIGHTS = Object.freeze({
   torcoes:    Object.freeze({ presenca: 0.35, frequencia: 0.15, distribuicao: 0.20, variedade: 0.30 }),
   // Rodada 12 — fragmentacao: pausa do gesto inteiro, sem distribuição por
   // segmento (null → peso redistribuído). Rodada 15: 'rolls' removido.
-  fragmentacao: Object.freeze({ presenca: 0.45, frequencia: 0.30, distribuicao: 0.00, variedade: 0.25 })  /* CALIBRAR-R12 */
+  fragmentacao: Object.freeze({ presenca: 0.45, frequencia: 0.30, distribuicao: 0.00, variedade: 0.25 }), /* CALIBRAR-R12 */
+  // Rodada 17 — variações do sorteio (chaves geradas só pelo Movement Lab,
+  // entradas com tipo 'variacao'): presença da variante sorteada no trecho +
+  // predominância (variante sorteada ÷ variante mais usada).
+  niveis:      Object.freeze({ presenca: 0.70, predominancia: 0.30 }), /* CALIBRAR-R17 */
+  direcoes:    Object.freeze({ presenca: 0.70, predominancia: 0.30 }), /* CALIBRAR-R17 */
+  velocidade:  Object.freeze({ presenca: 0.70, predominancia: 0.30 }), /* CALIBRAR-R17 */
+  intensidade: Object.freeze({ presenca: 0.70, predominancia: 0.30 })  /* CALIBRAR-R17 */
 });
 
 // Pesos das notas globais (média ponderada). Uniformes por default.
@@ -137,7 +144,8 @@ export const COMPONENT_WEIGHTS = Object.freeze({
 export const OVERALL_WEIGHTS_UNIFORM = Object.freeze({
   pulsos:     1, balancos: 1, circulares: 1, ondulacoes: 1,
   isolacoes:  1, caminhadas: 1, linear: 1, torcoes: 1,
-  fragmentacao: 1   // rodada 12 (rodada 15: 'rolls' removido)
+  fragmentacao: 1,  // rodada 12 (rodada 15: 'rolls' removido)
+  niveis: 1, direcoes: 1, velocidade: 1, intensidade: 1   // rodada 17 (só Movement Lab)
 });
 
 // Piso de presença para contar em `richness` (fração de fundamentos com
@@ -457,6 +465,98 @@ function buildFeedbackSimplificado({
   return { diagnostico, pontosFortes, sugestoes };
 }
 
+// ── Rodada 17: variações do sorteio (entradas com tipo 'variacao') ──────────
+// Só o Movement Lab gera essas entradas (drawFundamentals.reportForDraw); os
+// relatórios dos outros apps nunca as trazem, então nada muda para eles.
+// Componentes: presenca (âncoras de densityToPresenceScore sobre a parte do
+// trecho com a variante sorteada) e predominancia (0–100: variante sorteada ÷
+// variante mais usada). frequencia / distribuicao / variedade não se aplicam.
+const BANDA_VARIACAO = Object.freeze({
+  excelente: 'muito bem aproveitada',
+  adequado:  'bem aproveitada, com margem para refinamento',
+  modesto:   'aproveitada de forma modesta — ganharia com mais exploração',
+  pobre:     'pouco aproveitada',
+  nulo:      'praticamente não aproveitada'
+}); /* CALIBRAR-R17 */
+const BANDA_VARIACAO_SIMPLIFICADO = Object.freeze({
+  excelente: 'Você aproveitou muito bem a variação sorteada — ela marca o seu trecho.',
+  adequado:  'A variação sorteada aparece bem no seu trecho — dá pra afinar mais.',
+  modesto:   'A variação sorteada aparece um pouco — vale explorar mais.',
+  pobre:     'A variação sorteada quase não apareceu — experimente usá-la mais vezes.',
+  nulo:      'A variação sorteada praticamente não aparece nesse trecho.'
+}); /* CALIBRAR-R17 */
+
+function buildFeedbackVariacao({ score, components, fundEntry, effectiveDurationSec }) {
+  const va = fundEntry.variacao || {};
+  const v = va.variante ?? '—';
+  const q = s => `"${s}"`;
+  const dist = va.distribuicao || {};
+  const baseDist = va.baseDistribuicao || '';
+  const pct = `${((Number(fundEntry.density) || 0) * 100).toFixed(1)}% ${va.base || ''}`.trim();
+  const banda = classifyScore(score);
+  const p = components.presenca;
+  const empate = Array.isArray(va.empate) ? va.empate : null;
+  const topo = va.dominante ? [va.dominante] : (empate || []);
+
+  const pf = [], sg = [], pfS = [], sgS = [];
+  // Presença (mesmas faixas dos fundamentos)
+  if (p >= 75)      { pf.push(`presença ${fundEntry.rotulo} da variante ${q(v)} (${pct}) — marca o trecho`); pfS.push(`${q(v)} aparece o tempo todo no trecho.`); }
+  else if (p >= 45) { pf.push(`presença ${fundEntry.rotulo} da variante ${q(v)} (${pct}) — aparece de forma consistente`); pfS.push(`${q(v)} aparece de forma consistente.`); }
+  else if (p >= 15) { sg.push(`presença ${fundEntry.rotulo} da variante ${q(v)} (${pct}) — amplie o uso dela no trecho`); sgS.push(`${q(v)} aparece pouco — use mais vezes.`); }
+  else              { sg.push(`variante ${q(v)} praticamente ausente (${pct}) — inclua passagens que a explorem`); sgS.push(`${q(v)} quase não aparece — inclua momentos com ela.`); }
+  // Predominância
+  if (va.dominante === v) {
+    pf.push(`${q(v)} é a variante predominante (${dist[v]}% ${baseDist})`);
+    pfS.push(`${q(v)} foi a mais usada.`);
+  } else if (empate && empate.includes(v)) {
+    const outras = empate.filter(k => k !== v).map(q).join(' e ');
+    pf.push(`${q(v)} divide a predominância com ${outras} (${dist[v]}% ${baseDist})`);
+    pfS.push(`${q(v)} empatou com ${outras} como a mais usada.`);
+  } else if (topo.length) {
+    sg.push(`${topo.map(q).join(' e ')} ${topo.length > 1 ? 'predominam' : 'predomina'} (${dist[topo[0]]}% ${baseDist}) sobre ${q(v)} (${dist[v] ?? 0}%)`);
+    sgS.push(`${topo.map(q).join(' e ')} apareceu mais que ${q(v)}.`);
+  }
+  return {
+    diagnostico: `Variante sorteada ${q(v)} ${BANDA_VARIACAO[banda.id] ?? BANDA_VARIACAO.nulo}: ${pct} (${(Number(effectiveDurationSec) || 0).toFixed(1)}s efetivos).`,
+    pontosFortes: pf,
+    sugestoes: sg,
+    simplificado: {
+      diagnostico: BANDA_VARIACAO_SIMPLIFICADO[banda.id] ?? BANDA_VARIACAO_SIMPLIFICADO.nulo,
+      pontosFortes: pfS,
+      sugestoes: sgS
+    }
+  };
+}
+
+function scoreVariacaoOne({ fundamento, fundEntry, effectiveDurationSec, weights }) {
+  const density = Number(fundEntry.density) || 0;
+  const pred = clamp01(Number(fundEntry.predominancia)) * 100;
+  const components = { presenca: densityToPresenceScore(density), frequencia: null, distribuicao: null, variedade: null, predominancia: pred };
+  const score = combineWithWeights(components, weights);
+  const banda = classifyScore(score);
+  return {
+    fundamento,
+    score:        round(score, 1),
+    banda:        banda.id,
+    rotuloBanda:  banda.rotulo,
+    rotuloBandaSimplificado: classifyScoreSimplificado(score).rotulo,
+    presenceBand: fundEntry.presence,
+    density,
+    events:       Number(fundEntry.events) || 0,
+    ratePerSec:   null,
+    targetRate:   null,
+    components: {
+      presenca: round(components.presenca, 1), frequencia: null, distribuicao: null, variedade: null,
+      predominancia: round(pred, 1)
+    },
+    pesos:        weights,
+    feedback:     buildFeedbackVariacao({ score, components, fundEntry, effectiveDurationSec }),
+    bySubtype:    null,
+    complementos: Array.isArray(fundEntry.complementos) ? fundEntry.complementos : null,
+    variacao:     fundEntry.variacao || null
+  };
+}
+
 // ── Núcleo: scoreFundamental ────────────────────────────────────────────────
 
 function scoreFundamentalOne({
@@ -467,6 +567,10 @@ function scoreFundamentalOne({
   weights,
   targetRate
 }) {
+  // Rodada 17: variação do sorteio (só Movement Lab) — pontuação própria
+  if (fundEntry && fundEntry.tipo === 'variacao') {
+    return scoreVariacaoOne({ fundamento, fundEntry, effectiveDurationSec, weights });
+  }
   const events = Number(fundEntry.events) || 0;
   const density = Number(fundEntry.density) || 0;
 
