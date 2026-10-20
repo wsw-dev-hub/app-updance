@@ -173,6 +173,45 @@
                 quiser treinar e sorteie apenas o restante.
             </p>
 
+            <!-- Rodada 18: etapas de uso (cards). Mesmo visual do "Como funciona"
+                 dos apps (.apps-how-step, trailsFormat.css); grade em mediaQuery.css. -->
+            <div class="mlab-usage" role="region" aria-labelledby="mlabUsageTitle">
+                <h2 class="mlab-usage__title" id="mlabUsageTitle">Como usar, em 6 etapas</h2>
+                <ol class="mlab-usage__list">
+                    <li class="apps-how-step mlab-usage__step">
+                        <span class="apps-how-step__num" aria-hidden="true">1</span>
+                        <h3 class="mlab-usage__step-title"><span class="mdi mdi-shuffle-variant" aria-hidden="true"></span> Sorteie a combinação</h3>
+                        <p>Gire as roletas ou fixe o que quer treinar: Ritmo, Forma e Nuances &amp; Variações.</p>
+                    </li>
+                    <li class="apps-how-step mlab-usage__step">
+                        <span class="apps-how-step__num" aria-hidden="true">2</span>
+                        <h3 class="mlab-usage__step-title"><span class="mdi mdi-motion-play-outline" aria-hidden="true"></span> Ative o detector</h3>
+                        <p>A leitura de vídeo só carrega quando você pedir.</p>
+                    </li>
+                    <li class="apps-how-step mlab-usage__step">
+                        <span class="apps-how-step__num" aria-hidden="true">3</span>
+                        <h3 class="mlab-usage__step-title"><span class="mdi mdi-video-plus-outline" aria-hidden="true"></span> Envie seu vídeo</h3>
+                        <p>MP4 ou WebM, até 3 min, com o corpo inteiro visível.</p>
+                    </li>
+                    <li class="apps-how-step mlab-usage__step">
+                        <span class="apps-how-step__num" aria-hidden="true">4</span>
+                        <h3 class="mlab-usage__step-title"><span class="mdi mdi-ray-start-end" aria-hidden="true"></span> Escolha o trecho</h3>
+                        <p>Arraste os marcadores para analisar só uma parte. É opcional.</p>
+                    </li>
+                    <li class="apps-how-step mlab-usage__step">
+                        <span class="apps-how-step__num" aria-hidden="true">5</span>
+                        <h3 class="mlab-usage__step-title"><span class="mdi mdi-play-circle-outline" aria-hidden="true"></span> Processe o vídeo</h3>
+                        <p>A análise usa a combinação sorteada — uma por vídeo e trecho.</p>
+                    </li>
+                    <li class="apps-how-step mlab-usage__step">
+                        <span class="apps-how-step__num" aria-hidden="true">6</span>
+                        <h3 class="mlab-usage__step-title"><span class="mdi mdi-chart-box-outline" aria-hidden="true"></span> Leia os resultados</h3>
+                        <p>Gráfico, feedback por grupo e os fundamentos do sorteio no vídeo.</p>
+                    </li>
+                </ol>
+                <p class="mlab-usage__note">Para analisar de novo, troque o vídeo ou o trecho e faça um novo sorteio.</p>
+            </div>
+
             <!-- Chip de identificação (revelado quando /api/me confirma sessão) -->
             <div class="type-chip" id="userChip" hidden>
                 <span class="mdi mdi-account-check-outline" aria-hidden="true"></span>
@@ -252,16 +291,18 @@
 
         <!-- ───────── Área de fundamentos ───────── -->
         <article class="mlab-stage" id="mlabStage" aria-label="Área de fundamentos: diagrama de três círculos concêntricos">
+            <!-- Rodada 19: legenda com os nomes dos grupos; o eixo continua anunciado
+                 aos leitores de tela (visually-hidden) -->
             <ul class="mlab-legend">
-                <li class="mlab-axis--principal">Principal</li>
-                <li class="mlab-axis--secondary">Secundário</li>
-                <li class="mlab-axis--external">Variação</li>
+                <li class="mlab-axis--principal"><span class="visually-hidden">Eixo principal: </span>Raízes do Groove – Ritmo</li>
+                <li class="mlab-axis--secondary"><span class="visually-hidden">Eixo secundário: </span>Arquitetura do Movimento – Forma</li>
+                <li class="mlab-axis--external"><span class="visually-hidden">Variação: </span>Alquimia da Expressividade – Nuances &amp; Variações</li>
             </ul>
 
             <div class="mlab-spin-timers" aria-label="Contagem regressiva dos círculos">
-                <span class="mlab-spin-timer mlab-axis--principal">Principal <span id="mlabSpinDirPrincipal" aria-hidden="true">↻</span> <b id="mlabSpinTimePrincipal" role="timer" aria-label="Giro principal">3 s</b></span>
-                <span class="mlab-spin-timer mlab-axis--secondary">Secundário <span id="mlabSpinDirSecondary" aria-hidden="true">↺</span> <b id="mlabSpinTimeSecondary" role="timer" aria-label="Giro secundário">3 s</b></span>
-                <span class="mlab-spin-timer mlab-axis--external">Externo <span id="mlabSpinDirExternal" aria-hidden="true">↻</span> <b id="mlabSpinTimeExternal" role="timer" aria-label="Giro externo">3 s</b></span>
+                <span class="mlab-spin-timer mlab-axis--principal">Ritmo <span id="mlabSpinDirPrincipal" aria-hidden="true">↻</span> <b id="mlabSpinTimePrincipal" role="timer" aria-label="Giro principal">3 s</b></span>
+                <span class="mlab-spin-timer mlab-axis--secondary">Forma  <span id="mlabSpinDirSecondary" aria-hidden="true">↺</span> <b id="mlabSpinTimeSecondary" role="timer" aria-label="Giro secundário">3 s</b></span>
+                <span class="mlab-spin-timer mlab-axis--external">Variações <span id="mlabSpinDirExternal" aria-hidden="true">↻</span> <b id="mlabSpinTimeExternal" role="timer" aria-label="Giro externo">3 s</b></span>
             </div>
 
             <!-- Os nós são criados pelo script: cada um é um botão (clique, toque, Enter ou Espaço)
@@ -508,7 +549,7 @@
                                 <button type="button" class="udx-mode-switch__btn" data-udx-fundamentals-feedback-mode="dicas" aria-pressed="false"><i class="mdi mdi-dumbbell" aria-hidden="true"></i> Dicas de Treino</button>
                             </div>
                             <!-- Rodada 17: o que os números significam -->
-                            <p class="mlab-feedback-legend mt-3 mb-0" id="mlabFeedbackLegend"><strong>Valores de 0 a 100 = nível de aproveitamento</strong> de cada fundamento sorteado no trecho: presença, regularidade, uso do corpo e variedade dos gestos (na variação: presença e predominância da variante sorteada). A nota geral é a média dos sorteados.</p>
+                            <p class="mlab-feedback-legend mt-3 mb-0" id="mlabFeedbackLegend"><strong>Valores de 0 a 100 = nível de aproveitamento</strong> de cada fundamento sorteado no trecho, organizado pelos três grupos — Raízes do Groove (Ritmo), Arquitetura do Movimento (Forma) e Alquimia da Expressividade (Nuances &amp; Variações): presença, regularidade, uso do corpo e variedade dos gestos (na variação: presença e predominância da variante sorteada). A nota geral é a média dos sorteados.</p>
                             <pre id="fundamentalsFeedback" class="p-3 mt-3 mb-2 small" style="white-space:pre-wrap;overflow:auto;"></pre>
                             <!-- Rodada 16: feedback restrito ao sorteio — o que entrou e o que não tem
                                  feedback (fora do <pre>, que é reescrito a cada troca de modo) -->
@@ -657,7 +698,7 @@
       </div>
       <div class="modal-body">
         <!-- Rodada 17: fora do corpo reescrito pelo módulo, vale para os 3 modos -->
-        <p class="mlab-feedback-legend mb-3" id="mlabFeedbackModalLegend"><strong>Valores de 0 a 100 = nível de aproveitamento</strong> de cada fundamento sorteado no trecho: presença, regularidade, uso do corpo e variedade dos gestos (na variação: presença e predominância da variante sorteada). A nota geral é a média dos sorteados.</p>
+        <p class="mlab-feedback-legend mb-3" id="mlabFeedbackModalLegend"><strong>Valores de 0 a 100 = nível de aproveitamento</strong> de cada fundamento sorteado no trecho, organizado pelos três grupos — Raízes do Groove (Ritmo), Arquitetura do Movimento (Forma) e Alquimia da Expressividade (Nuances &amp; Variações): presença, regularidade, uso do corpo e variedade dos gestos (na variação: presença e predominância da variante sorteada). A nota geral é a média dos sorteados.</p>
         <div id="fundamentalsFeedbackModalBody" data-render="html">
           <p class="udx-report__empty">Processe um vídeo para gerar a análise dos fundamentos.</p>
         </div>

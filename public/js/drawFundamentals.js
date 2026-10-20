@@ -625,6 +625,14 @@ export const FEEDBACK_KEYS = Object.freeze({
 export const VARIACAO_LABELS = Object.freeze({
   niveis: 'Níveis', direcoes: 'Direções', velocidade: 'Velocidade', intensidade: 'Intensidade'
 });
+// Rodada 18: os três grupos do sorteio (eixo → grupo). Organizam o feedback
+// (entry.grupo, só no relatório restrito). Rodada 19: os nomes também estão na
+// legenda da área de sorteio (index.html); o título do gráfico voltou ao da rodada 17.
+export const GRUPOS_SORTEIO = Object.freeze({
+  principal: Object.freeze({ id: 'principal', nome: 'Raízes do Groove', foco: 'Ritmo', titulo: 'Raízes do Groove – Ritmo', ordem: 1 }),
+  secondary: Object.freeze({ id: 'secondary', nome: 'Arquitetura do Movimento', foco: 'Forma', titulo: 'Arquitetura do Movimento – Forma', ordem: 2 }),
+  external:  Object.freeze({ id: 'external', nome: 'Alquimia da Expressividade', foco: 'Nuances & Variações', titulo: 'Alquimia da Expressividade – Nuances & Variações', ordem: 3 })
+});
 
 // Percentuais inteiros que somam 100 (maiores restos) — o mesmo método das
 // barras do bloco 03, para os números coincidirem.
@@ -680,11 +688,12 @@ export function reportForDraw(report, sel, explosionData) {
   if (!report?.byFundamental || !sel) return null;
   const pick = (obj, ks) => Object.freeze(Object.fromEntries(Object.entries(obj || {}).filter(([k]) => ks.includes(k))));
   const pedidos = [sel.p, sel.s, sel.e].filter(Boolean);
-  const chaves = [], via = {}, semFeedback = [], motivos = {}, labels = {}, extras = {};
-  [sel.p, sel.s].filter(Boolean).forEach(id => {
+  const chaves = [], via = {}, semFeedback = [], motivos = {}, labels = {}, extras = {}, grupoDe = {};
+  [[sel.p, 'principal'], [sel.s, 'secondary']].filter(([id]) => id).forEach(([id, eixo]) => {
     const k = FEEDBACK_KEYS[id];
     if (!k || !report.byFundamental[k]) { semFeedback.push(id); motivos[id] = 'fundamento ausente do relatório'; return; }
     if (!chaves.includes(k)) chaves.push(k);
+    grupoDe[k] = eixo;
     if (id === 'roll') { via[id] = k; labels[k] = 'Circulares (Roll)'; }
   });
   if (sel.e) {
@@ -694,15 +703,18 @@ export function reportForDraw(report, sel, explosionData) {
       ent = entradaVariacao(sel.e, r, sel.variante);
       if (!ent) motivo = r?.motivo || 'variante sem leitura no trecho';
     } else if (!explosionData) motivo = 'dados da análise não informados';
-    if (ent) { extras[sel.e] = ent; chaves.push(sel.e); labels[sel.e] = `${VARIACAO_LABELS[sel.e]} · ${sel.variante}`; }
+    if (ent) { extras[sel.e] = ent; chaves.push(sel.e); grupoDe[sel.e] = 'external'; labels[sel.e] = `${VARIACAO_LABELS[sel.e]} · ${sel.variante}`; }
     else { semFeedback.push(sel.e); motivos[sel.e] = motivo; }
   }
+  // Cópia de cada entrada com o grupo (as do motor são congeladas e compartilhadas)
+  const comGrupo = k => Object.freeze({ ...(report.byFundamental[k] ?? extras[k]), grupo: GRUPOS_SORTEIO[grupoDe[k]] });
   return Object.freeze({
     ...report,
     fundamentals: Object.freeze([...chaves]),
-    byFundamental: Object.freeze(Object.fromEntries(chaves.map(k => [k, report.byFundamental[k] ?? extras[k]]))),
+    byFundamental: Object.freeze(Object.fromEntries(chaves.map(k => [k, comGrupo(k)]))),
     subtypes: pick(report.subtypes, chaves),
     drawFilter: Object.freeze({ ids: Object.freeze(pedidos), keys: Object.freeze([...chaves]), via: Object.freeze(via),
-      semFeedback: Object.freeze(semFeedback), motivos: Object.freeze(motivos), labels: Object.freeze(labels) })
+      semFeedback: Object.freeze(semFeedback), motivos: Object.freeze(motivos), labels: Object.freeze(labels),
+      grupos: Object.freeze({ ...grupoDe }) })
   });
 }
