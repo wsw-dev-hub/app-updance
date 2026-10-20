@@ -597,3 +597,44 @@ export function readDrawSelection(result, sel) {
   }
   return { principal: um(sel.p), secundario: um(sel.s), externo };
 }
+
+// ── Rodada 16: relatório do feedback restrito ao sorteio ────────────────────
+// Espelho do fundamentalsReport só com os fundamentos sorteados que têm fonte
+// de feedback. O relatório original não é tocado (o gráfico continua com
+// todos); a cópia vai para mountFundamentalsFeedback(…, { report }), que já
+// aceita um relatório alternativo — fundamentalsFeedback.js e
+// fundamentalsScoring.js seguem iguais para os outros apps.
+//   Principal / secundário → chave do relatório (FEEDBACK_KEYS).
+//   Roll → circulares: desde a rodada 13 Circulares contém todos os dados do
+//          Roll (T26); o feedback próprio do Roll saiu na rodada 15.
+//   Variação (eixo externo) → sem fonte de feedback: vai em semFeedback.
+// A nota geral e a cobertura passam a ser calculadas sobre os sorteados
+// (scoreReport usa report.fundamentals).
+export const FEEDBACK_KEYS = Object.freeze({
+  pulso: 'pulsos', balanco: 'balancos', caminhada: 'caminhadas', wave: 'ondulacoes',
+  roll: 'circulares', fragmentacao: 'fragmentacao'
+});
+
+export function reportForDraw(report, sel) {
+  if (!report?.byFundamental || !sel) return null;
+  const pick = (obj, ks) => Object.freeze(Object.fromEntries(Object.entries(obj || {}).filter(([k]) => ks.includes(k))));
+  const pedidos = [sel.p, sel.s, sel.e].filter(Boolean);
+  const chaves = [];
+  const via = {};                 // id do sorteio → chave usada (quando o nome difere do fundamento)
+  const semFeedback = [];         // ids sorteados sem fonte nesta área
+  pedidos.forEach(id => {
+    const k = FEEDBACK_KEYS[id];
+    if (!k || !report.byFundamental[k]) { semFeedback.push(id); return; }
+    if (!chaves.includes(k)) chaves.push(k);
+    if (id === 'roll') via[id] = k;
+  });
+  const lista = Array.isArray(report.fundamentals) ? report.fundamentals : Object.keys(report.byFundamental);
+  const ordem = lista.filter(k => chaves.includes(k));
+  return Object.freeze({
+    ...report,
+    fundamentals: Object.freeze(ordem),
+    byFundamental: pick(report.byFundamental, ordem),
+    subtypes: pick(report.subtypes, ordem),
+    drawFilter: Object.freeze({ ids: Object.freeze(pedidos), keys: Object.freeze(ordem), via: Object.freeze(via), semFeedback: Object.freeze(semFeedback) })
+  });
+}
