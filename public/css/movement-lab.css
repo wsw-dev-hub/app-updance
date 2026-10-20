@@ -62,9 +62,9 @@
 }
 
 /* Cada elemento "de eixo" recebe uma destas classes e lê só --c* */
-.mlab .mlab-axis--principal { --c: var(--mlab-principal); --c-on: var(--mlab-principal-on); --c-soft: var(--mlab-principal-soft); --c-line: var(--mlab-principal-line); }
-.mlab .mlab-axis--secondary { --c: var(--mlab-secondary); --c-on: var(--mlab-secondary-on); --c-soft: var(--mlab-secondary-soft); --c-line: var(--mlab-secondary-line); }
-.mlab .mlab-axis--external  { --c: var(--mlab-external);  --c-on: var(--mlab-external-on);  --c-soft: var(--mlab-external-soft);  --c-line: var(--mlab-external-line); }
+.mlab .mlab-axis--principal { border-radius:15px; margin: 5px; --c: var(--mlab-principal); --c-on: var(--mlab-principal-on); --c-soft: var(--mlab-principal-soft); --c-line: var(--mlab-principal-line); }
+.mlab .mlab-axis--secondary { border-radius:15px; margin: 5px; --c: var(--mlab-secondary); --c-on: var(--mlab-secondary-on); --c-soft: var(--mlab-secondary-soft); --c-line: var(--mlab-secondary-line); }
+.mlab .mlab-axis--external  { border-radius:15px; margin: 5px; --c: var(--mlab-external);  --c-on: var(--mlab-external-on);  --c-soft: var(--mlab-external-soft);  --c-line: var(--mlab-external-line); }
 
 
 /* ================================================================
