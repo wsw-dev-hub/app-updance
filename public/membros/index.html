@@ -218,8 +218,14 @@
                 <span class="mdi mdi-alert-outline" aria-hidden="true"></span>
                 <span>
                     Não foi possível confirmar sua sessão automaticamente.
-                    <a id="loopLink" href="https://blog.updance.workers.dev/api/session/bridge">Fazer login</a>.
+                    <a id="loopLink" href="/entrar/">Fazer login</a>.
                 </span>
+            </div>
+
+            <!-- Rodada 22: aviso de acesso negado (?erro=sem_acesso vindo do servidor) -->
+            <div class="type-chip type-chip--warn" id="acessoNegado" hidden role="alert">
+                <span class="mdi mdi-lock-outline" aria-hidden="true"></span>
+                <span>O conteúdo que você tentou abrir não está liberado no seu plano.</span>
             </div>
 
             <div class="apps-hero__ctas">
@@ -648,18 +654,16 @@
         try { sessionStorage.removeItem(LOOP_KEY); } catch (e) {}
     }
 
-    // Origin do blog: destino do handoff/bridge. Constante interna
-    // do IIFE — cross-worker exige URL absoluta (app.* e blog.*
-    // são sites distintos sob a Public Suffix List de workers.dev).
-    var BLOG_ORIGIN = 'https://blog.updance.workers.dev';
+    // Rodada 22: a bridge mora no hub (academy-updance). URL absoluta:
+    // é outro worker. Deve coincidir com UDX_ENVS.academy.origin.
+    var HUB_ORIGIN = 'https://academy.updance.workers.dev';
 
     function irParaLogin(motivo) {
         console.warn('[udx-apps-guard] sem sessão válida (' + motivo + ') → bridge');
         marcarSentinela();
-        // Bridge decide: se blog.* tiver sessão, faz handoff via KV
-        // compartilhado e retorna a esta mesma URL com cookie em app.*;
-        // se não tiver, redireciona para /entrar/ em blog.*.
-        location.href = BLOG_ORIGIN
+        // Bridge decide: com sessão no hub, faz o handoff e volta a esta
+        // mesma URL com cookie em app.*; sem sessão, abre o login do hub.
+        location.href = HUB_ORIGIN
             + '/api/session/bridge?next='
             + encodeURIComponent(location.href);
     }
@@ -689,6 +693,11 @@
 
             userEmail.textContent = u.email;
             userChip.hidden = false;
+
+            var acessoNegado = document.getElementById('acessoNegado');
+            try {
+                if (acessoNegado && new URLSearchParams(location.search).get('erro') === 'sem_acesso') acessoNegado.hidden = false;
+            } catch (e) {}
         })
         .catch(function (err) {
             console.error('[udx-apps-guard] falha em /api/me:', err);
@@ -696,20 +705,17 @@
             irParaLogin('exceção no fetch/parse');
         });
 
-    /* Rodada 21 — "Sair": encerra a sessão de app.* (POST /api/member/logout)
-       e abre o login do blog com ?sair=1; lá a página encerra também a sessão
-       de blog.* antes de liberar o formulário (sem isso, a bridge reconectaria
-       o usuário sozinha no próximo acesso). `next` mantém o retorno à vitrine
-       num novo login. location.replace: o "Voltar" não reabre a página do app. */
+    /* Rodada 22 — "Sair": encerra a sessão (POST /api/member/logout apaga
+       msess:<sid>, compartilhada por todos os ambientes) e abre o login DESTE
+       ambiente (/entrar/ → login do hub com next = vitrine; ?sair=1 remove
+       também o cookie do hub). location.replace: o "Voltar" não reabre a página. */
     if (btnSair) {
         btnSair.addEventListener('click', function () {
             btnSair.disabled = true;
             limparSentinela();
             fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
                 .catch(function () {})
-                .finally(function () {
-                    location.replace(BLOG_ORIGIN + '/entrar/?sair=1&next=' + encodeURIComponent('https://app.updance.workers.dev/'));
-                });
+                .finally(function () { location.replace('/entrar/?sair=1'); });
         });
     }
 }());
