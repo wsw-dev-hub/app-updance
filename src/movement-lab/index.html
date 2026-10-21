@@ -2087,10 +2087,10 @@
 /* ─────────────────────────────────────────────────────────────
    Guard de sessão + identificação de membro
    Mesma lógica do performer-analyzer:
-     • GET /api/me            → sem email → bridge do blog (rodada 20;
+     • GET /api/me            → sem email → bridge do hub academy (rodada 22;
                                  após login → vitrine de apps)
      • Multi-tipo             → types.join(' · ') no #typeBadge
-     • POST /api/member/logout → location.href = '/'
+     • POST /api/member/logout → /entrar/?sair=1 (login deste ambiente)
    A proteção real é server-side (isProtectedAppPath em index.js);
    este guard é defesa em profundidade e preenche a identidade.
 ───────────────────────────────────────────────────────────── */
@@ -2103,15 +2103,13 @@
     var userEmail      = document.getElementById('userEmail');
     var btnSair        = document.getElementById('sair');
 
-    /* Rodada 20 — sem sessão em app.*, o guard abre a bridge do blog (e não
-       /entrar/ direto): com sessão no blog, o handoff devolve a esta mesma
-       página sem novo login; sem sessão, a bridge abre /entrar/?next=… e,
-       depois do login, o usuário segue para a vitrine
-       (https://app.updance.workers.dev/). A sentinela (10 s, sessionStorage
-       de app.*) evita o ciclo página → bridge → adopt → página quando o
-       cookie de app.* não é gravado: na 2ª tentativa seguida vai ao login. */
-    var UDX_BLOG_ORIGIN = 'https://blog.updance.workers.dev';
-    var UDX_APPS_HOME   = 'https://app.updance.workers.dev/';
+    /* Rodadas 20/22 — sem sessão em app.*, o guard abre a bridge do hub
+       (academy): com sessão no hub, o handoff devolve a esta mesma página sem
+       novo login; sem sessão, a bridge abre o login do hub e, depois dele, o
+       usuário segue para a vitrine. A sentinela (10 s, sessionStorage de app.*)
+       evita o ciclo página → bridge → adopt → página quando o cookie de app.*
+       não é gravado: na 2ª tentativa seguida vai ao login deste ambiente. */
+    var UDX_HUB_ORIGIN  = 'https://academy.updance.workers.dev';   // = UDX_ENVS.academy.origin
     var UDX_GUARD_KEY   = 'udx-app-guard-bridge';
     function irParaAcesso() {
         var recente = false;
@@ -2121,8 +2119,8 @@
             sessionStorage.setItem(UDX_GUARD_KEY, String(Date.now()));
         } catch (e) {}
         location.href = recente
-            ? UDX_BLOG_ORIGIN + '/entrar/?next=' + encodeURIComponent(UDX_APPS_HOME)
-            : UDX_BLOG_ORIGIN + '/api/session/bridge?next=' + encodeURIComponent(location.href);
+            ? '/entrar/'
+            : UDX_HUB_ORIGIN + '/api/session/bridge?next=' + encodeURIComponent(location.href);
     }
 
     fetch('/api/me', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
@@ -2146,20 +2144,17 @@
             /* silencia — server-side já protege; página segue utilizável */
         });
 
-    /* Rodada 21 — "Sair": encerra a sessão de app.* (POST /api/member/logout)
-       e abre o login do blog com ?sair=1; lá a página encerra também a sessão
-       de blog.* antes de liberar o formulário (sem isso, a bridge reconectaria
-       o usuário sozinha no próximo acesso). `next` mantém o retorno à vitrine
-       num novo login. location.replace: o "Voltar" não reabre a página do app. */
+    /* Rodada 22 — "Sair": encerra a sessão (apaga msess:<sid>, compartilhada
+       por todos os ambientes) e abre o login DESTE ambiente; o worker monta o
+       next (vitrine) e repassa ?sair=1, que remove também o cookie do hub.
+       location.replace: o "Voltar" não reabre a página do app. */
     if (btnSair) {
         btnSair.addEventListener('click', function () {
             btnSair.disabled = true;
             try { sessionStorage.removeItem(UDX_GUARD_KEY); } catch (e) {}
             fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
                 .catch(function () {})
-                .finally(function () {
-                    location.replace(UDX_BLOG_ORIGIN + '/entrar/?sair=1&next=' + encodeURIComponent(UDX_APPS_HOME));
-                });
+                .finally(function () { location.replace('/entrar/?sair=1'); });
         });
     }
 }());
