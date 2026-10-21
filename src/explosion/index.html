@@ -845,11 +845,19 @@
             /* silencia — server-side já protege; página segue utilizável */
         });
 
+    /* Rodada 21 — "Sair": encerra a sessão de app.* (POST /api/member/logout)
+       e abre o login do blog com ?sair=1; lá a página encerra também a sessão
+       de blog.* antes de liberar o formulário (sem isso, a bridge reconectaria
+       o usuário sozinha no próximo acesso). `next` mantém o retorno à vitrine
+       num novo login. location.replace: o "Voltar" não reabre a página do app. */
     if (btnSair) {
         btnSair.addEventListener('click', function () {
+            btnSair.disabled = true;
             fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
                 .catch(function () {})
-                //.finally(function () { location.href = '/'; });
+                .finally(function () {
+                    location.replace('https://blog.updance.workers.dev/entrar/?sair=1&next=' + encodeURIComponent('https://app.updance.workers.dev/'));
+                });
         });
     }
 }());

@@ -1185,6 +1185,51 @@ function setEstado(campo, estado){
 }
 function emailValido(e){ return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e); }
 
+/* ---------- destino pós-login (rodada 20) ----------
+   A bridge (/api/session/bridge) traz para cá, com ?next=<url de app.*>, quem
+   tentou abrir um app sem sessão. Nesse caso, depois do login o usuário vai
+   para a vitrine de apps passando de novo pela bridge, que transfere a sessão
+   para app.* (handoff → /api/session/adopt). `next` só indica a origem: o
+   destino é fixo (sem open-redirect). Sem `next` válido, segue /membros/. */
+var udxDestinoPosLogin = (function(){
+  var APPS_ORIGIN = 'https://app.updance.workers.dev';
+  var APPS_HOME   = APPS_ORIGIN + '/';   // barra final exigida pela whitelist da bridge e do adopt
+  var veioDosApps = false;
+  try {
+    var n = new URLSearchParams(location.search).get('next');
+    veioDosApps = typeof n === 'string' && n.indexOf(APPS_ORIGIN + '/') === 0;
+  } catch (e) { veioDosApps = false; }
+  return function(){
+    return veioDosApps
+      ? '/api/session/bridge?next=' + encodeURIComponent(APPS_HOME)
+      : '/membros/';
+  };
+}());
+
+/* ---------- saída vinda dos apps (rodada 21) ----------
+   "Sair" nos apps encerra a sessão de app.* e abre esta página com ?sair=1.
+   Aqui a sessão de blog.* também é encerrada (o cookie é deste domínio: só
+   esta página consegue removê-lo); sem isso, a bridge reconectaria o usuário
+   no próximo acesso aos apps. O login fica travado até a resposta chegar,
+   para que a limpeza do cookie não alcance uma sessão nova. */
+var udxSaindo = false;
+(function(){
+  var qs;
+  try { qs = new URLSearchParams(location.search); } catch (e) { return; }
+  if (qs.get('sair') !== '1') return;
+  udxSaindo = true;
+  qs.delete('sair');
+  try { history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs.toString() : '') + location.hash); } catch (e) {}
+  fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
+    .catch(function(){})
+    .finally(function(){
+      udxSaindo = false;
+      var lm = document.getElementById('lmsg');
+      if (lm && !lm.textContent) { lm.className = 'msg ok'; lm.textContent = 'Você saiu da sua conta.'; }
+      if (typeof verificarLogin === 'function') verificarLogin();
+    });
+}());
+
 /* ---------- tabs ---------- */
 function tab(name){
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t===name));
@@ -1220,7 +1265,7 @@ function verificarLogin(){
   var s = lpass.value;
   setEstado(lcEmail, !e ? '' : (emailValido(e) ? 'ok' : 'err'));
   setEstado(lcPass,  !s ? '' : (s.length >= 8 ? 'ok' : 'err'));
-  lbtn.disabled = !(emailValido(e) && s.length >= 8);
+  lbtn.disabled = udxSaindo || !(emailValido(e) && s.length >= 8);   // rodada 21: travado até a saída concluir
 }
 lemail.addEventListener('input', verificarLogin);
 lpass .addEventListener('input', verificarLogin);
@@ -1231,7 +1276,7 @@ lbtn.addEventListener('click', function(){
   lbtn.disabled = true;
   post('/api/member/login', { email: lemail.value.trim(), password: lpass.value })
     .then(d => {
-      if (d.ok) { location.href = '/membros/'; }
+      if (d.ok) { location.href = udxDestinoPosLogin(); }   // rodada 20: vitrine de apps quando veio dos apps
       else      { setMsg(lmsg,'err', d.erro || 'Falha no login.'); verificarLogin(); }
     })
     .catch(() => { setMsg(lmsg,'err','Falha de conexão.'); verificarLogin(); });

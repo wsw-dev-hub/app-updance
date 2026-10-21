@@ -873,13 +873,8 @@
             console.error('[udx-prisma-guard] falha em /api/me:', err);
         });
 
-    if (btnSair) {
-        btnSair.addEventListener('click', function () {
-            fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
-                .catch(function () {})
-                //.finally(function () { location.href = '/'; });
-        });
-    }
+    /* Rodada 21: o "Sair" é tratado só pelo 2º guard desta página (antes os dois
+       guards ligavam o mesmo botão: dois logouts por clique). */
 }());
 
 /* ─────────────────────────────────────────────────────────────
@@ -1654,11 +1649,20 @@
             /* silencia — server-side já protege; página segue utilizável */
         });
 
+    /* Rodada 21 — "Sair": encerra a sessão de app.* (POST /api/member/logout)
+       e abre o login do blog com ?sair=1; lá a página encerra também a sessão
+       de blog.* antes de liberar o formulário (sem isso, a bridge reconectaria
+       o usuário sozinha no próximo acesso). `next` mantém o retorno à vitrine
+       num novo login. location.replace: o "Voltar" não reabre a página do app. */
     if (btnSair) {
         btnSair.addEventListener('click', function () {
+            btnSair.disabled = true;
+            try { sessionStorage.removeItem(UDX_GUARD_KEY); } catch (e) {}
             fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
                 .catch(function () {})
-                .finally(function () { location.href = '/'; });
+                .finally(function () {
+                    location.replace(UDX_BLOG_ORIGIN + '/entrar/?sair=1&next=' + encodeURIComponent(UDX_APPS_HOME));
+                });
         });
     }
 }());
