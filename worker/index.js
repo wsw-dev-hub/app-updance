@@ -1,5 +1,5 @@
 /**
- * Worker do blog Up Dance.
+ * Worker do Apps Up Dance.
  *
  * MEMBROS (login principal: e-mail + senha; alternativa: magic link):
  *   POST /api/member/register   → cria conta (email, senha, telefone? nome?) e envia confirmação
@@ -19,10 +19,16 @@
  * NEWSLETTER (e-mail + telefone opcional, double opt-in):
  *   POST /api/newsletter/subscribe / GET /api/newsletter/confirm
  *
- * Páginas protegidas: /membros/*, /apps/*, /src/performer-analyzer/*,
- * /src/rhythm-analyzer/* e /src/rhythm-pedagogico/* (sessão de membro); /admin/* (admin).
- * /src/movement-lab/* (sessão de membro); /admin/* (admin).
+ * Páginas protegidas (sessão de membro): / e /index.html (vitrine), /membros/*,
+ * /apps/*, /src/performer-analyzer/*, /src/rhythm-analyzer/*, /src/ritmo/*,
+ * /src/rhythm-pedagogico/* e /src/movement-lab/*; /admin/* (admin).
  * Sessões e cookies SEPARADOS: m_session (membro) e a_session (admin).
+ *
+ * SSO DO ECOSSISTEMA (rodada 22) — este worker é o ambiente "app":
+ *   GET /api/session/adopt?t=<tok> → recebe a sessão entregue pela bridge do hub.
+ *   GET /entrar/                   → login deste ambiente = login do hub
+ *                                    (academy) com next = vitrine; repassa ?sair=1.
+ *   Registro dos ambientes: bloco ECOSSISTEMA UDX (idêntico no worker academy).
  *
  * Bindings: KV, DB (D1), ASSETS. Vars: GMAIL_USER. Secrets: GMAIL_APP_PASSWORD, ADMIN_SETUP_KEY.
  * ESTE ARQUIVO RODA NO SERVIDOR — não use document/window.
@@ -35,14 +41,44 @@ const SESSION_TTL  = 60 * 60 * 24 * 7;
 const MAGIC_TTL    = 60 * 15;
 const COOLDOWN_TTL = 60;
 const RESET_TTL    = 60 * 30;   // 30 minutos para o link de redefinição
-/* ─────────────────────────────────────────────────────────────
-   Handoff cross-subdomain (apps ↔ blog sob *.workers.dev)
-   BLOG_ORIGIN: destino canônico dos redirects que saem do worker
-   de apps para autenticação (bridge) e fallback (/entrar/).
-   O handoff em si é MINTADO pelo blog; o apps apenas consome
-   (adopt), portanto HANDOFF_TTL não precisa existir aqui.
-───────────────────────────────────────────────────────────── */
-const BLOG_ORIGIN = 'https://blog.updance.workers.dev';
+/* ═════════════════════════════════════════════════════════════
+   ECOSSISTEMA UDX — registro único dos ambientes (rodada 22)
+   Bloco IDÊNTICO nos workers academy-updance e app-updance
+   (o harness da rodada confere os dois byte a byte).
+   • Base comum: os workers usam os MESMOS bindings DB (D1) e KV,
+     então a sessão msess:<sid> é uma só e vale em qualquer ambiente.
+   • Cookies continuam host-only (m_session em cada host). O 1º acesso
+     a um ambiente sem cookie passa pela bridge do hub, que copia o
+     MESMO sid para o host pedido (handoff de uso único, 60 s).
+   • Logout em qualquer ambiente apaga msess:<sid> → saída global.
+   • Hub = único ambiente com formulário de login e bridge.
+   • sso:false → ambiente ainda sem /api/session/adopt: a bridge não
+     entrega sessão para ele (club e blog, nesta rodada).
+   • home/login null → ainda não definidos (ambiente futuro).
+═════════════════════════════════════════════════════════════ */
+const UDX_ENVS = {
+  academy: { origin: 'https://academy.updance.workers.dev', home: '/membros/', login: '/entrar/', sso: true  },
+  app:     { origin: 'https://app.updance.workers.dev',     home: '/membros/', login: '/entrar/', sso: true  },
+  club:    { origin: 'https://club.updance.workers.dev',    home: null,        login: null,       sso: false },
+  blog:    { origin: 'https://blog.updance.workers.dev',    home: null,        login: null,       sso: false },
+};
+const UDX_HUB     = 'academy';
+const HANDOFF_TTL = 60;   // segundos — janela do adopt (uso único)
+
+/* Ambiente (sso:true) dono da URL absoluta recebida, ou null.
+   Compara a ORIGEM exata (protocolo + host + porta), não um prefixo de
+   texto: "https://app.updance.workers.dev.evil.com/" não passa. */
+function udxAmbienteDe(raw) {
+  let u;
+  try { u = new URL(String(raw || '')); } catch (_) { return null; }
+  for (const chave of Object.keys(UDX_ENVS)) {
+    const amb = UDX_ENVS[chave];
+    if (amb.sso && u.origin === amb.origin) return { chave, amb, url: u };
+  }
+  return null;
+}
+/* ═════════════════ fim do bloco ECOSSISTEMA UDX ═════════════════ */
+const UDX_SELF = 'app';   // chave deste worker em UDX_ENVS
 //const MEMBER_TYPES = ['Premium','Professor(a)','Monitor(a)','Assistente','Estagiário(a)','Intermediário','Iniciante','Aluno','Free'];
 //const MEMBER_TYPES = ['Premium','Professor(a)','Assistente','Monitor(a)','Estagiário(a)','Intermediário','Básico','Iniciante','Free'];
 
@@ -147,6 +183,8 @@ export default {
       }
 
       if (pathname === '/api/session/adopt')                                return sessionAdopt(request, url, env);
+      // ---- rodada 22: login/saída deste ambiente → login do hub (academy) ----
+      if (pathname === '/entrar' || pathname === '/entrar/')                return loginDoHub(url);
 
       // ---- ÁRVORE DE TALENTOS (membro) ----
       if (pathname === '/api/talentos/estado')                                return talentosEstado(request, env);
@@ -290,6 +328,8 @@ export default {
       // Proteção real é server-side. O guard no HTML apenas complementa a UX.
       // Inclui o Ritmo Pedagógico e mantém compatibilidade com rotas legadas.
       const isProtectedAppPath =
+        pathname === '/' ||                       // rodada 22: vitrine (home do ambiente)
+        pathname === '/index.html' ||
         pathname === '/apps' ||
         pathname.startsWith('/apps/') ||
         pathname.startsWith('/src/performer-analyzer/') ||
@@ -303,8 +343,10 @@ export default {
         const m = await getMember(request, env);
 
         if (!m) {
+          // Sem sessão neste host → bridge do hub (login automático se o hub
+          // tiver sessão; senão, formulário do hub com retorno a este ambiente).
           return Response.redirect(
-            BLOG_ORIGIN + '/api/session/bridge?next=' + encodeURIComponent(url.toString()),
+            UDX_ENVS[UDX_HUB].origin + '/api/session/bridge?next=' + encodeURIComponent(url.toString()),
             302
           );
         }
@@ -327,8 +369,13 @@ export default {
 
           const ok = await podeAcessar(env, types, recurso.key);
           if (!ok) {
+            // Rodada 22: sem acesso → área de membros DESTE ambiente (vitrine).
+            // Se a própria vitrine for o recurso negado, vai à área do hub
+            // (evita laço de redirecionamento).
+            const home   = UDX_ENVS[UDX_SELF].home;
+            const ehHome = pathname === home || pathname === '/index.html';
             return Response.redirect(
-              BLOG_ORIGIN + '/membros/?erro=sem_acesso',
+              (ehHome ? UDX_ENVS[UDX_HUB].origin + UDX_ENVS[UDX_HUB].home : url.origin + home) + '?erro=sem_acesso',
               302
             );
           }
@@ -425,18 +472,32 @@ async function quemSouEu(request, env) {
   return m ? json(m) : json(null, 401);
 }
 /* ─────────────────────────────────────────────────────────────
+   loginDoHub — GET /entrar/ (rodada 22)
+   O formulário de login existe só no hub. Este ambiente expõe a
+   própria URL de login e a redireciona para o hub com next = home
+   deste ambiente (o next recebido é ignorado: sem open-redirect).
+   Os demais parâmetros seguem intactos (sair=1, status=…).
+───────────────────────────────────────────────────────────── */
+function loginDoHub(url) {
+  const hub  = UDX_ENVS[UDX_HUB];
+  const alvo = new URL(hub.origin + hub.login);
+  url.searchParams.forEach((v, k) => { if (k !== 'next') alvo.searchParams.append(k, v); });
+  alvo.searchParams.set('next', url.origin + UDX_ENVS[UDX_SELF].home);
+  return Response.redirect(alvo.toString(), 302);
+}
+/* ─────────────────────────────────────────────────────────────
    sessionAdopt — GET /api/session/adopt?t=<token>
-   Consumido após o 302 emitido por blog.* /api/session/bridge.
+   Consumido após o 302 emitido pela bridge do hub (academy).
    Semântica:
-     1) Lê `t` da URL. Ausente → 302 → blog/entrar/.
-     2) KV.get('handoff:' + t). Nulo (expirado/inexistente) → 302 → blog/entrar/.
+     1) Lê `t` da URL. Ausente → 302 → login do hub (next = vitrine).
+     2) KV.get('handoff:' + t). Nulo (expirado/inexistente) → idem.
      3) KV.delete('handoff:' + t) IMEDIATAMENTE — uso único,
         antes de qualquer outra operação, para fechar a janela
         de replay mesmo em concorrência.
      4) Valida sid: lerSessao(env, 'msess', sid). Se a sessão foi
         revogada entre bridge e adopt, 302 → blog/entrar/.
      5) Valida `next` armazenado NO KV (nunca lido da URL): precisa
-        começar com o próprio origin de apps; default '/apps/'.
+        começar com o próprio origin; default = home deste ambiente.
      6) Emite Set-Cookie m_session=<sid> HOST-ONLY em app.* (o
         helper cookie() já produz Path=/; HttpOnly; Secure; SameSite=Lax;
         Max-Age=SESSION_TTL) e 302 → next.
@@ -448,7 +509,9 @@ async function quemSouEu(request, env) {
        apontando para o mesmo msess:<sid> no KV compartilhado.
 ───────────────────────────────────────────────────────────── */
 async function sessionAdopt(request, url, env) {
-  const FALLBACK = BLOG_ORIGIN + '/entrar/';
+  const HOME     = url.origin + UDX_ENVS[UDX_SELF].home;
+  const hub      = UDX_ENVS[UDX_HUB];
+  const FALLBACK = hub.origin + hub.login + '?next=' + encodeURIComponent(HOME);
   const tok = url.searchParams.get('t');
   if (!tok) return Response.redirect(FALLBACK, 302);
 
@@ -469,11 +532,10 @@ async function sessionAdopt(request, url, env) {
   if (!m) return Response.redirect(FALLBACK, 302);
 
   // Whitelist do next armazenado (defesa em profundidade).
-  const APPS_ORIGIN_LOCAL = url.origin;
   const next = (typeof payload.next === 'string'
-                && payload.next.startsWith(APPS_ORIGIN_LOCAL + '/'))
+                && payload.next.startsWith(url.origin + '/'))
     ? payload.next
-    : (APPS_ORIGIN_LOCAL + '/apps/');
+    : HOME;
 
   return new Response(null, {
     status: 302,
