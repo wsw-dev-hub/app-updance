@@ -179,7 +179,7 @@
 <header class="members-topbar" aria-label="Identificação do membro">
     <img src="/images/icons/udx-icon.png" alt="">
     <span class="marca">Up Dance</span>
-    <span class="type-badge" id="typeBadge">
+    <span class="type-badge" id="typeBadge" hidden>
         <span class="mdi mdi-shield-star" aria-hidden="false"></span>
         <span id="typeBadgeLabel">—</span>
     </span>
@@ -218,8 +218,14 @@
                 <span class="mdi mdi-alert-outline" aria-hidden="true"></span>
                 <span>
                     Não foi possível confirmar sua sessão automaticamente.
-                    <a id="loopLink" href="https://blog.updance.workers.dev/api/session/bridge">Fazer login</a>.
+                    <a id="loopLink" href="/entrar/">Fazer login</a>.
                 </span>
+            </div>
+
+            <!-- Rodada 22: aviso de acesso negado (?erro=sem_acesso vindo do servidor) -->
+            <div class="type-chip type-chip--warn" id="acessoNegado" hidden role="alert">
+                <span class="mdi mdi-lock-outline" aria-hidden="true"></span>
+                <span>O conteúdo que você tentou abrir não está liberado no seu plano.</span>
             </div>
 
             <div class="apps-hero__ctas">
@@ -463,7 +469,7 @@
                 <div class="app-card__top">
                     <div class="app-card__icon"><span class="mdi mdi-consolidate" aria-hidden="true"></span></div>
                     <div>
-                        <span class="app-card__num">App 06 &middot; Prática guiada</span>
+                        <span class="app-card__num">App 05 &middot; Prática guiada</span>
                         <h3>Guia de Treinos</h3>
                     </div>
                 </div>
@@ -641,16 +647,17 @@
      • GET /api/me     → sem email → location.href = '/entrar/'
      • Multi-tipo      → types.join(' · ') no badge
      • POST /api/member/logout → location.href = '/'
-   Sentinela em sessionStorage impede que o guard dispare dois
-   redirects consecutivos sem uma sessão válida no meio — o que
-   quebra qualquer ciclo /apps/ ↔ /entrar/ (ex.: /entrar/ com
-   auto-redirect para /apps/ quando detecta cookie).
+   Rodada 22b — contador de tentativas sem sessão (sessionStorage):
+   1ª → bridge do hub; 2ª seguida → /entrar/ deste ambiente;
+   3ª seguida → aviso (laço real: cookie de app.* não gravado).
+   Redirecionamentos usam location.replace e a sessão é revalidada
+   quando a página volta pelo cache do navegador (pageshow).
 ───────────────────────────────────────────────────────────── */
 (function () {
     'use strict';
 
     var LOOP_KEY  = 'udx-apps-guard-loop';
-    var LOOP_TTL  = 10000; // ms: sentinela expira em 10s (proteção contra travas antigas)
+    var LOOP_TTL  = 30000; // ms: tentativas dentro desta janela contam como o mesmo ciclo
 
     var typeBadge      = document.getElementById('typeBadge');
     var typeBadgeLabel = document.getElementById('typeBadgeLabel');
@@ -659,52 +666,49 @@
     var btnSair        = document.getElementById('sair');
     var loopFallback   = document.getElementById('loopFallback');
 
-    function lerSentinela() {
+    /* Rodada 22b — nº da tentativa sem sessão dentro de LOOP_TTL.
+       Valor antigo (só o timestamp) é lido como 1ª tentativa. */
+    function registrarTentativa() {
+        var n = 1;
         try {
-            var v = sessionStorage.getItem(LOOP_KEY);
-            if (!v) return false;
-            var t = parseInt(v, 10);
-            if (isNaN(t) || (Date.now() - t) > LOOP_TTL) {
-                sessionStorage.removeItem(LOOP_KEY);
-                return false;
-            }
-            return true;
-        } catch (e) { return false; }
-    }
-    function marcarSentinela() {
-        try { sessionStorage.setItem(LOOP_KEY, String(Date.now())); } catch (e) {}
+            var v = JSON.parse(sessionStorage.getItem(LOOP_KEY) || 'null');
+            if (v && typeof v.t === 'number' && (Date.now() - v.t) <= LOOP_TTL) n = (v.n || 1) + 1;
+            sessionStorage.setItem(LOOP_KEY, JSON.stringify({ t: Date.now(), n: n }));
+        } catch (e) {}
+        return n;
     }
     function limparSentinela() {
         try { sessionStorage.removeItem(LOOP_KEY); } catch (e) {}
     }
 
-    // Origin do blog: destino do handoff/bridge. Constante interna
-    // do IIFE — cross-worker exige URL absoluta (app.* e blog.*
-    // são sites distintos sob a Public Suffix List de workers.dev).
-    var BLOG_ORIGIN = 'https://blog.updance.workers.dev';
-    
-    function irParaLogin(motivo) {
-        console.warn('[udx-apps-guard] sem sessão válida (' + motivo + ') → bridge');
-        marcarSentinela();
-        // Bridge decide: se blog.* tiver sessão, faz handoff via KV
-        // compartilhado e retorna a esta mesma URL com cookie em app.*;
-        // se não tiver, redireciona para /entrar/ em blog.*.
-        location.href = BLOG_ORIGIN
-            + '/api/session/bridge?next='
-            + encodeURIComponent(location.href);
-    }
-    function mostrarFallback(motivo) {
-        console.error('[udx-apps-guard] loop detectado (' + motivo + ') — exibindo fallback');
-        limparSentinela();
-        if (loopFallback) loopFallback.hidden = false;
+    // Rodada 22: a bridge mora no hub (academy-updance). URL absoluta:
+    // é outro worker. Deve coincidir com UDX_ENVS.academy.origin.
+    var HUB_ORIGIN = 'https://academy.updance.workers.dev';
+
+    /* Sem sessão: 1ª tentativa → bridge do hub (com sessão no hub, handoff e
+       volta a esta URL; sem sessão, login do hub); 2ª seguida → login deste
+       ambiente, que sempre mostra o formulário a quem não tem sessão; 3ª
+       seguida → aviso. replace: a página sem sessão não fica no histórico. */
+    function semSessao(motivo) {
+        var n = registrarTentativa();
+        if (n >= 3) {
+            console.error('[udx-apps-guard] laço detectado (' + motivo + ') — exibindo aviso');
+            limparSentinela();
+            if (loopFallback) loopFallback.hidden = false;
+            return;
+        }
+        console.warn('[udx-apps-guard] sem sessão válida (' + motivo + ') → ' + (n === 1 ? 'bridge' : 'login'));
+        location.replace(n === 1
+            ? HUB_ORIGIN + '/api/session/bridge?next=' + encodeURIComponent(location.href)
+            : '/entrar/');
     }
 
+    function verificarSessao() {
     fetch('/api/me', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (u) {
             if (!u || !u.email) {
-                if (lerSentinela()) { mostrarFallback('retorno sem sessão'); return; }
-                irParaLogin('sem email no payload');
+                semSessao('sem email no payload');
                 return;
             }
             // Sessão confirmada — limpa qualquer sentinela residual.
@@ -719,19 +723,34 @@
 
             userEmail.textContent = u.email;
             userChip.hidden = false;
+
+            var acessoNegado = document.getElementById('acessoNegado');
+            try {
+                if (acessoNegado && new URLSearchParams(location.search).get('erro') === 'sem_acesso') acessoNegado.hidden = false;
+            } catch (e) {}
         })
         .catch(function (err) {
             console.error('[udx-apps-guard] falha em /api/me:', err);
-            if (lerSentinela()) { mostrarFallback('erro persistente'); return; }
-            irParaLogin('exceção no fetch/parse');
+            semSessao('exceção no fetch/parse');
         });
+    }
 
+    verificarSessao();
+    // Voltar/avançar pelo cache do navegador (bfcache) não reexecuta este
+    // script: a sessão é revalidada sempre que a página é restaurada.
+    window.addEventListener('pageshow', function (ev) { if (ev.persisted) verificarSessao(); });
+
+    /* Rodada 22 — "Sair": encerra a sessão (POST /api/member/logout apaga
+       msess:<sid>, compartilhada por todos os ambientes) e abre o login DESTE
+       ambiente (/entrar/ → login do hub com next = vitrine; ?sair=1 remove
+       também o cookie do hub). location.replace: o "Voltar" não reabre a página. */
     if (btnSair) {
         btnSair.addEventListener('click', function () {
+            btnSair.disabled = true;
             limparSentinela();
             fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
                 .catch(function () {})
-                .finally(function () { location.href = '/'; });
+                .finally(function () { location.replace('/entrar/?sair=1'); });
         });
     }
 }());
