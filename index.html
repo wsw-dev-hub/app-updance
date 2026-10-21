@@ -218,7 +218,8 @@
                 <span class="mdi mdi-alert-outline" aria-hidden="true"></span>
                 <span>
                     Não foi possível confirmar sua sessão automaticamente.
-                    <a id="loopLink" href="https://blog.updance.workers.dev/api/session/bridge">Fazer login</a>.
+                    <!--<a id="loopLink" href="https://blog.updance.workers.dev/api/session/bridge">Fazer login</a>.-->
+                    <a id="loopLink" href="https://app.updance.workers.dev/api/session/bridge">Fazer login</a>.
                 </span>
             </div>
 
@@ -682,6 +683,8 @@
     // do IIFE — cross-worker exige URL absoluta (app.* e blog.*
     // são sites distintos sob a Public Suffix List de workers.dev).
     var BLOG_ORIGIN = 'https://blog.updance.workers.dev';
+    var ACADEMY_ORIGIN = 'https://academy.updance.workers.dev';
+    var APP_ORIGIN = 'https://app.updance.workers.dev';
 
     function irParaLogin(motivo) {
         console.warn('[udx-apps-guard] sem sessão válida (' + motivo + ') → bridge');
