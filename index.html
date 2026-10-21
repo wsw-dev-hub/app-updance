@@ -1,1390 +1,941 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Entrar — Up Dance</title>
-<link rel="icon" type="image/x-icon" href="/images/icons/udx-icon.ico">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Playfair+Display:ital@1&family=Bebas+Neue&family=DM+Mono:wght@400;500&display=swap">
+<title>Up Dance Xperience | Apps da Plataforma</title>
+<meta name="description" content="Os cinco apps da Up Dance Xperience: Composicao Coreografica, Performance, Ritmo, Percepcao e Guia do Movimento. Ferramentas que analisam, avaliam e refinam a sua danca.">
 
+<!-- Favicon -->
+<link rel="icon" type="image/png" href="/public/images/icons/udx-icon.ico">
+<link rel="shortcut icon" type="image/png" href="/public/images/icons/udx-icon.ico">
+
+<!-- Bootstrap 5 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css">
 <!-- Material Design Icons -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@6.9.96/css/materialdesignicons.min.css">
+<!-- Tipografia -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,500&family=Playfair+Display:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
+
+<!-- Folhas de estilo do projeto -->
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/css/blog.css">
+<link rel="stylesheet" href="/css/trailsFormat.css">
+<link rel="stylesheet" href="/css/mediaQuery.css">
+<link rel="stylesheet" href="/css/format.css">
+
+<!-- ==========================================================
+     Identificação de membro na vitrine /apps/
+     Espelha o padrão visual de /membros/index.html:
+       .members-topbar → barra sticky com marca + badge + Sair
+       .type-badge     → badge multi-tipo (types.join(' · '))
+       .type-chip      → chip "Conectado como email" no hero
+     Elementos internos usam o atributo HTML nativo `hidden`,
+     revelados por JS quando o guard confirma sessão.
+========================================================== -->
 <style>
-  /* ══════════════════════════════════════════════════════════════
-     UDX · Página de acesso — layout duas colunas (ref. Cipher)
-     Tokens preservam identidade visual UpDance (--udx-*)
-  ══════════════════════════════════════════════════════════════ */
-  :root{
-    --udx-bg:            #02021a;
-    --udx-bg-mid:        #110273;
-    --udx-deep:          #110273;
-    --udx-primary:       #BF0449;
-    --udx-primary-hot:   #FA33A1;
-    --udx-primary-orange:#F27405;
-    --udx-accent:        #5708A6;
-    --udx-accent-blue:   #430ABF;
-    --udx-text:          #DFE0F2;
-    --udx-text-muted:    #b0b3cc;
-    --udx-muted:         #8a86b0;
-    --udx-border:        rgba(223,224,242,0.12);
-    --udx-line:          #221f3e;
-    --udx-card:          #0c0b22;
+    /*.page-apps{
+        --m-grad:      linear-gradient(135deg, #F434A1 0%, #ff8442 100%);
+        --m-grad-soft: linear-gradient(135deg, rgba(244,52,161,.18) 0%, rgba(255,132,66,.22) 100%);
+        --m-glow:      rgba(244, 52, 161, 0.32);
+        --seg-grad:    var(--m-grad);
+        --seg-glow:    var(--m-glow);
+    }*/
 
-    --udx-grad-hot:      linear-gradient(135deg,#FA33A1 0%,#F27405 100%);
-    --udx-grad-cool:     linear-gradient(135deg,#5708A6 0%,#110273 100%);
-    --udx-grad-brand:    linear-gradient(to right,#F434A1,#ff8442);
-    --udx-grad-stance:   linear-gradient(135deg,#BF0449 0%,#5708A6 100%);
-
-    --udx-shadow-btn:    0 4px 16px rgba(191,4,73,0.38);
-    --udx-shadow-card:   0 4px 28px rgba(0,0,0,0.42);
-
-    --udx-radius-sm:     6px;
-    --udx-radius-md:     10px;
-    --udx-radius-lg:     16px;
-
-    --udx-font:          'Poppins', sans-serif;
-    --udx-display:       'Playfair Display', serif;
-  }
-
-  /* ── RESET ── */
-  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
-  html,body{height:100%;}
-  body{
-    background:var(--udx-bg);
-    background-image:
-      radial-gradient(1200px 700px at 88% -10%, rgba(87,8,166,0.55) 0%, rgba(87,8,166,0) 62%),
-      radial-gradient(950px 580px at -8% 8%, rgba(191,4,73,0.42) 0%, rgba(191,4,73,0) 60%),
-      linear-gradient(180deg,#02021a 0%,#050329 50%,#02021a 100%);
-    background-attachment:fixed;
-    color:var(--udx-text);
-    font-family:var(--udx-font);
-    font-size:15px;
-    line-height:1.6;
-    overflow-x:hidden;
-    -webkit-font-smoothing:antialiased;
-  }
-  :focus-visible{outline:2px solid var(--udx-primary-hot);outline-offset:3px;}
-
-  /* ══ CONTAINER PRINCIPAL — duas colunas ══ */
-  #auth-screen{
-    min-height:100vh;
-    display:flex;
-    align-items:stretch;
-    position:relative;
-    z-index:1;
-  }
-
-  /* ══ PAINEL ESQUERDO — decorativo/institucional ══ */
-  .auth-left{
-    flex:1;
-    display:flex;
-    flex-direction:column;
-    justify-content:space-between;
-    gap:40px;
-    padding:48px;
-    background:
-      radial-gradient(120% 90% at 30% 20%, rgba(250,51,161,0.20), transparent 55%),
-      radial-gradient(110% 100% at 85% 90%, rgba(67,10,191,0.35), transparent 60%),
-      linear-gradient(160deg,#1a0033 0%,#02021a 50%,#0a0140 100%);
-    border-right:1px solid var(--udx-border);
-    position:relative;
-    overflow:hidden;
-  }
-  .auth-left::before{
-    content:'';
-    position:absolute;
-    top:-120px;right:-120px;
-    width:500px;height:500px;
-    background:radial-gradient(circle,rgba(250,51,161,0.10) 0%,transparent 65%);
-    pointer-events:none;
-  }
-  .auth-left::after{
-    content:'UPDANCE';
-    position:absolute;
-    bottom:-30px;left:-10px;
-    font-family:var(--udx-display);
-    font-style:italic;
-    font-size:160px;
-    letter-spacing:6px;
-    color:rgba(250,51,161,0.04);
-    pointer-events:none;
-    white-space:nowrap;
-  }
-
-  /* Brand */
-    /* ══ Brand — versão neutra (padrão CipherAcademy) ══ */
-  .auth-brand{
-    display:flex;
-    align-items:stretch;      /* ícone estica para acompanhar a altura do texto */
-    gap:14px;
-    position:relative;
-    z-index:1;
-  }
-
-  /* Wrapper do texto — define a ALTURA de referência que o ícone acompanha */
-  .auth-brand-text{
-    display:flex;
-    flex-direction:column;
-    justify-content:center;
-    line-height:1;
-    min-width:0;
-  }
-
-  /* "Up Dance" — display neutro (Bebas Neue), sem cursiva/contorno/3D */
-  .auth-brand-text .l1{
-    font-family:'Bebas Neue', sans-serif;
-    /*font-weight:400;*/
-    font-size:24px;
-    line-height:1;
-    /*text-transform: uppercase;*/
-    letter-spacing:1.6px;
-    /*text-transform:none;*/      /* preserva "Up Dance" como escrito no HTML */
-    /*color:var(--udx-text);*/
-    color:var(--udx-grad-stance);
-  }
-  .auth-brand-text .l1 span{
-    color:var(--udx-primary-hot); /* destaque sutil para "Dance", igual ao Cipher */
-  }
-
-  /* "Xperience" — mono (DM Mono), tag institucional discreta */
-  .auth-brand-text .l2{
-    font-family:'DM Mono', monospace;
-    font-weight:400;
-    font-size:10px;
-    line-height:1;
-    letter-spacing:2px;
-    text-transform:uppercase;
-    color:var(--udx-text-muted);
-    margin-top:4px;
-  }
-
-  /* ══ Ícone — acompanha automaticamente a altura do bloco de texto ══ */
-  .auth-brand-mark{
-    /* align-items:stretch (no pai) faz o height = altura de .auth-brand-text */
-    aspect-ratio:1 / 1;       /* mantém quadrado independente da altura calculada */
-    height:auto;              /* deixa o flexbox definir via stretch */
-    align-self:stretch;       /* explícito: acompanha o texto verticalmente */
-    border-radius:12px;
-    /*background:var(--udx-grad-hot);*/
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    flex-shrink:0;
-    /*box-shadow:var(--udx-shadow-btn);*/
-    /*padding:6px;*/              /* respiro interno para a imagem */
-  }
-  .auth-brand-mark img{
-    width:auto;
-    height:60px;              /* imagem preenche a altura interna do container */
-    max-width:100%;
-    object-fit:contain;
-    border-radius:0;
-    display:block;
-  }
-
-  /* Hero conteúdo */
-  .auth-hero-content{position:relative;z-index:1;}
-  .auth-hero-tag{
-    display:inline-flex;
-    align-items:center;
-    gap:10px;
-    font-size:11px;
-    font-weight:700;
-    letter-spacing:0.18em;
-    text-transform:uppercase;
-    color:var(--udx-primary-hot);
-    margin-bottom:14px;
-  }
-  .auth-hero-tag::before{
-    content:'';
-    width:28px;height:2px;
-    background:linear-gradient(to right,var(--udx-primary),var(--udx-primary-hot));
-  }
-  .auth-hero-title{
-    font-family:var(--udx-font);
-    font-weight:700;
-    font-size:clamp(2rem,3.5vw,3rem);
-    line-height:1.12;
-    letter-spacing:-0.01em;
-    margin-bottom:16px;
-    color:var(--udx-text);
-  }
-  .auth-hero-title em{
-    font-family:var(--udx-display);
-    font-style:italic;
-    font-weight:600;
-    background:linear-gradient(to top,#fb8460,#f13aa1);
-    -webkit-background-clip:text;background-clip:text;
-    -webkit-text-fill-color:transparent;color:transparent;
-  }
-  .auth-hero-sub{
-    font-size:14px;
-    color:var(--udx-text-muted);
-    max-width:420px;
-    line-height:1.7;
-    margin-bottom:28px;
-  }
-  .auth-feature-list{
-    display:flex;flex-direction:column;
-    gap:10px;
-  }
-    /* ══ Features expansíveis (Trilhas / Aulas / Artigos / Perfil) ══ */
-  .auth-feature{
-    background:rgba(255,255,255,0.03);
-    border:1px solid var(--udx-border);
-    border-radius:var(--udx-radius-md);
-    overflow:hidden;
-    transition:border-color 260ms ease, background-color 260ms ease;
-  }
-  .auth-feature:hover{
-    border-color:rgba(250,51,161,0.30);
-    background:rgba(250,51,161,0.04);
-  }
-  .auth-feature.is-open{
-    border-color:rgba(250,51,161,0.45);
-    background:rgba(250,51,161,0.06);
-  }
-
-  .auth-feature-head{
-    width:100%;
-    display:flex;
-    align-items:center;
-    gap:12px;
-    padding:12px 14px;
-    background:none;
-    border:0;
-    color:var(--udx-text);
-    font-family:var(--udx-font);
-    font-size:13px;
-    font-weight:500;
-    text-align:left;
-    cursor:pointer;
-    -webkit-tap-highlight-color:transparent;
-    touch-action:manipulation;
-  }
-  .auth-feature-ico{
-    width:32px;height:32px;
-    flex-shrink:0;
-    border-radius:8px;
-    display:inline-flex;align-items:center;justify-content:center;
-    background:rgba(250,51,161,0.12);
-    border:1px solid rgba(250,51,161,0.24);
-    color:var(--udx-primary-hot);
-    font-size:18px;
-  }
-  .auth-feature-label{
-    flex:1;
-    min-width:0;
-    line-height:1.4;
-  }
-  .auth-feature-chev{
-    flex-shrink:0;
-    font-size:20px;
-    color:var(--udx-text-muted);
-    transition:transform .28s ease, color .2s ease;
-  }
-  .auth-feature.is-open .auth-feature-chev{
-    transform:rotate(180deg);
-    color:var(--udx-primary-hot);
-  }
-
-  /* Sublista com transição de altura via grid-template-rows */
-  .auth-feature-sub{
-    display:grid;
-    grid-template-rows:0fr;
-    transition:grid-template-rows .32s ease;
-  }
-  .auth-feature.is-open .auth-feature-sub{
-    grid-template-rows:1fr;
-  }
-  .auth-feature-sub-inner{
-    overflow:hidden;
-    min-height:0;
-  }
-    .auth-feature-sub ul{
-    list-style:none;
-    padding:4px 14px 12px 58px;
-    margin:0;
-    display:flex;
-    flex-direction:column;
-    gap:8px;
-  }
-  .auth-feature-sub li{
-    display:grid;
-    grid-template-columns:auto 1fr;
-    column-gap:10px;
-    row-gap:2px;
-    align-items:start;
-    padding:8px 10px;
-    border-radius:6px;
-    border:1px solid transparent;
-    transition:color .2s, background-color .2s, border-color .2s;
-  }
-  .auth-feature-sub li::before{
-    content:'';
-    width:5px;height:5px;
-    border-radius:50%;
-    background:var(--udx-primary-hot);
-    flex-shrink:0;
-    margin-top:6px;           /* alinha o bullet à linha do título */
-    grid-row:1 / span 2;      /* bullet ocupa as duas linhas */
-    align-self:start;
-  }
-  .auth-feature-sub li strong{
-    grid-column:2;
-    grid-row:1;
-    font-family:var(--udx-font);
-    font-size:12px;
-    font-weight:600;
-    color:var(--udx-text);
-    line-height:1.35;
-    letter-spacing:0.02em;
-  }
-  .auth-feature-sub li em{
-    grid-column:2;
-    grid-row:2;
-    font-style:normal;
-    font-size:11px;
-    line-height:1.5;
-    color:var(--udx-text-muted);
-  }
-  .auth-feature-sub li:hover{
-    background:rgba(255,255,255,0.03);
-    border-color:var(--udx-border);
-  }
-  .auth-feature-sub li:hover strong{
-    color:#fff;
-  }
-  .auth-feature-sub li:hover em{
-    color:var(--udx-text);
-  }
-
-  /* ══ PAINEL DIREITO — formulário ══ */
-  .auth-right{
-    width:480px;
-    flex-shrink:0;
-    display:flex;
-    flex-direction:column;
-    justify-content:flex-start;
-    align-items:center;
-    padding:56px 40px 48px;
-    background:var(--udx-card);
-    border-left:1px solid var(--udx-border);
-    position:relative;
-    overflow-y:auto;
-    min-height:100vh;
-  }
-  .auth-form-wrap{
-    width:100%;
-    max-width:380px;
-  }
-
-    /* Card cabeçalho (marca compacta no topo do formulário) */
-  .card{
-    background:transparent;
-    border:0;
-    border-radius:0;
-    overflow:visible;
-  }
-
-  /* ══ Head — marca compacta do formulário (ícone dimensionado por em) ══ */
-  .head{
-    display:flex;
-    align-items:center;       /* centraliza verticalmente ícone e texto */
-    gap:14px;                 /* espaçamento proporcional ao ícone */
-    padding:0 0 1.2rem;
-    border-bottom:1px solid var(--udx-border);
-    margin-bottom:1.4rem;
-    min-width:0;
-    font-size:24px;           /* referência para o em do .head img */
-  }
-
-  /* Wrapper do texto — define a ALTURA de referência que o ícone acompanha */
-  .head-text{
-    display:flex;
-    flex-direction:column;
-    justify-content:center;
-    line-height:1;
-    min-width:0;
-  }
-
-  /* "Up Dance Xperience" — display neutro (Bebas Neue), espelha .auth-brand-text .l1 */
-  .head h1{
-    margin:0;
-    font-family:'Bebas Neue', sans-serif;
-    font-weight:400;
-    font-size:19px;
-    line-height:1;
-    letter-spacing:1.6px;
-    color:var(--udx-text);
-    /* Reset das propriedades herdadas do Playfair italic anterior */
-    font-style:normal;
-    background:none;
-    -webkit-background-clip:border-box;
-            background-clip:border-box;
-    -webkit-text-fill-color:currentColor;
-  }
-  .head h2{
-    font-family: 'DM Mono', monospace;
-    font-weight: 400;
-    font-size: 10px;
-    line-height: 1;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    color: var(--udx-text-muted);
-    margin-top: 4px;
-  }
-
-  .head h1 span{
-    color:var(--udx-primary-hot); /* destaque para "Dance", igual ao .auth-brand */
-  }
-
-  /* Subtítulo — mono (DM Mono), espelha .auth-brand-text .l2 */
-  .head-sub{
-    font-family:'DM Mono', monospace;
-    font-weight:400;
-    font-size:10px;
-    line-height:1;
-    letter-spacing:2px;
-    text-transform:uppercase;
-    color:var(--udx-text-muted);
-    margin-top:4px;
-  }
-
-  /* Ícone — dimensão relativa ao tamanho do texto (via em no font-size do container) */
-  .head img{
-    width:2.4em;              /* ≈ 58px quando .head h1 = 24px; escala com o texto */
-    height:2.4em;
-    aspect-ratio:1 / 1;
-    object-fit:contain;
-    border-radius:0;
-    display:block;
-    flex-shrink:0;
-    align-self:center;        /* alinha ao centro vertical do texto */
-    /* Referência em: o em aqui deve resolver contra o font-size do .head-text .h1
-       Por isso definimos font-size explícito no .head abaixo */
-  }
-
-  .head h1 span{
-    color:var(--udx-primary-hot); /* destaque para "Dance", igual ao .auth-brand */
-  }
-
-  /* Subtítulo — mono (DM Mono), espelha .auth-brand-text .l2 */
-  .head-sub{
-    font-family:'DM Mono', monospace;
-    font-weight:400;
-    font-size:10px;
-    line-height:1;
-    letter-spacing:2px;
-    text-transform:uppercase;
-    color:var(--udx-text-muted);
-    margin-top:4px;
-  }
-
-  /* Ícone — acompanha automaticamente a altura do bloco de texto */
-  
-
-  /* Tabs */
-  .tabs{
-    display:grid;
-    grid-template-columns:1fr 1fr;
-    gap:4px;
-    background:rgba(255,255,255,0.04);
-    border:1px solid var(--udx-border);
-    border-radius:10px;
-    padding:4px;
-    margin-bottom:22px;
-  }
-  .tab{
-    padding:10px;
-    border-radius:7px;
-    text-align:center;
-    background:none;
-    border:1px solid transparent;
-    color:var(--udx-text-muted);
-    font-family:var(--udx-font);
-    font-size:12px;
-    font-weight:600;
-    letter-spacing:0.08em;
-    text-transform:uppercase;
-    cursor:pointer;
-    transition:background-color .2s, color .2s, border-color .2s;
-    user-select:none;
-  }
-  .tab:hover:not(.on){color:var(--udx-text);}
-  .tab.on{
-    background:rgba(250,51,161,0.12);
-    color:var(--udx-primary-hot);
-    border-color:rgba(250,51,161,0.28);
-  }
-
-  /* Painéis */
-  .panel{display:none;padding:0;}
-  .panel.on{display:block;animation:udxFadeIn .28s ease;}
-  .panel p{
-    margin:0 0 1rem;
-    color:var(--udx-text-muted);
-    font-size:.88rem;
-    line-height:1.5;
-  }
-
-  @keyframes udxFadeIn{
-    from{opacity:0;transform:translateY(6px);}
-    to  {opacity:1;transform:translateY(0);}
-  }
-
-  /* Labels */
-  label{
-    display:block;
-    font-size:.78rem;
-    color:var(--udx-text-muted);
-    margin:.2rem 0 .35rem;
-    font-weight:500;
-  }
-
-  /* Campos */
-  .campo{
-    position:relative;
-    margin:0 0 .7rem;
-    transition:margin .2s;
-  }
-  .campo > .mdi{
-    position:absolute;
-    left:.85rem;
-    top:50%;
-    transform:translateY(-50%);
-    color:var(--udx-text-muted);
-    font-size:1.05rem;
-    transition:color .2s;
-    pointer-events:none;
-    z-index:2;
-  }
-  .campo .olho{
-    position:absolute;
-    right:.55rem;
-    top:50%;
-    transform:translateY(-50%);
-    background:none;
-    border:0;
-    color:var(--udx-text-muted);
-    cursor:pointer;
-    padding:.3rem;
-    border-radius:6px;
-    font-size:1.05rem;
-    transition:color .15s, background .15s;
-    z-index:2;
-  }
-  .campo .olho:hover{color:#fff;background:rgba(255,255,255,0.06);}
-  .campo .olho[aria-pressed="true"]{color:#fff;}
-  .campo .olho[aria-pressed="true"] .mdi{
-    background:var(--udx-grad-brand);
-    -webkit-background-clip:text;background-clip:text;
-    -webkit-text-fill-color:transparent;color:transparent;
-  }
-
-  .inp{
-    width:100%;
-    padding:.78rem .9rem;
-    border-radius:9px;
-    border:1px solid rgba(223,224,242,0.18);
-    background:rgba(255,255,255,0.04);
-    color:#fff;
-    font-size:.95rem;
-    font-family:var(--udx-font);
-    transition:border-color .2s, background-color .2s;
-  }
-  .inp:focus{
-    outline:none;
-    border-color:var(--udx-primary);
-    background:rgba(255,255,255,0.06);
-    box-shadow:0 0 0 3px rgba(191,4,73,0.14);
-  }
-  .inp::placeholder{color:rgba(223,224,242,0.35);}
-
-  .campo.tem-icone .inp{padding-left:2.4rem;}
-  .campo.tem-olho  .inp{padding-right:2.3rem;}
-
-  /* Estados de validação */
-  .campo.is-ok  .inp{border-color:#5fe0a4;}
-  .campo.is-ok  > .mdi{color:#5fe0a4;}
-  .campo.is-err .inp{border-color:#ff7591;}
-  .campo.is-err > .mdi{color:#ff7591;}
-
-  /* Medidor de força */
-  .forca{display:flex;gap:4px;margin:-.2rem 0 .7rem;}
-  .forca span{
-    flex:1;height:4px;
-    border-radius:2px;
-    background:rgba(255,255,255,0.08);
-    transition:background .2s;
-  }
-  .forca.n1 span:nth-child(-n+1){background:#ff7591;}
-  .forca.n2 span:nth-child(-n+2){background:#f0b64a;}
-  .forca.n3 span:nth-child(-n+3){background:#5fe0a4;}
-  .forca.n4 span{background:#5fe0a4;}
-
-  /* Dica em tempo real */
-  .dica{
-    display:flex;align-items:center;gap:.4rem;
-    margin:-.3rem 0 .7rem;
-    font-size:.78rem;
-    color:var(--udx-text-muted);
-    min-height:1.05em;
-    transition:color .2s;
-  }
-  .dica .mdi{font-size:.95rem;}
-  .dica.is-ok{color:#5fe0a4;}
-  .dica.is-err{color:#ff7591;}
-
-  .opc{
-    font-size:.7rem;
-    color:rgba(223,224,242,0.45);
-    font-weight:400;
-    text-transform:none;
-  }
-
-  /* Botão principal */
-  .btn{
-    width:100%;
-    padding:.9rem;
-    border-radius:9px;
-    border:0;
-    cursor:pointer;
-    background:var(--udx-primary);
-    color:#fff;
-    font-weight:600;
-    font-size:.95rem;
-    font-family:var(--udx-font);
-    letter-spacing:0.02em;
-    box-shadow:var(--udx-shadow-btn);
-    transition:background-color .25s, background-image .25s, box-shadow .25s, opacity .2s, transform .15s;
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
-    gap:8px;
-  }
-  .btn:hover:not(:disabled){
-    background-image:var(--udx-grad-brand);
-    box-shadow:0 6px 20px rgba(250,51,161,0.42);
-    transform:translateY(-1px);
-  }
-  .btn:disabled{
-    opacity:.5;
-    cursor:not-allowed;
-    background-image:none;
-    box-shadow:none;
-    transform:none;
-  }
-
-    /* ══ Botões de autenticação social (visual apenas, sem handlers) ══ */
-  .social-auth{
-    display:flex;
-    flex-direction:column;
-    gap:10px;
-    margin:0 0 1.1rem;
-  }
-  .btn-social{
-    width:100%;
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
-    gap:10px;
-    padding:.72rem .9rem;
-    border-radius:9px;
-    border:1px solid rgba(223,224,242,0.18);
-    background:rgba(255,255,255,0.04);
-    color:var(--udx-text);
-    font-family:var(--udx-font);
-    font-size:.9rem;
-    font-weight:600;
-    cursor:pointer;
-    transition:border-color .2s, background-color .2s, transform .15s;
-  }
-  .btn-social:hover{
-    border-color:rgba(223,224,242,0.35);
-    background:rgba(255,255,255,0.07);
-    transform:translateY(-1px);
-  }
-  .btn-social:active{transform:translateY(0);}
-  .btn-social .social-ico{
-    width:20px;height:20px;
-    flex-shrink:0;
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
-  }
-  .btn-social .social-ico svg{width:100%;height:100%;display:block;}
-  .btn-social--google{
-    background:#fff;
-    color:#1f1f1f;
-    border-color:#fff;
-  }
-  .btn-social--google:hover{
-    background:#f4f4f4;
-    border-color:#f4f4f4;
-  }
-  .btn-social--gram{
-    background:rgba(0,152,234,0.10);
-    border-color:rgba(0,152,234,0.28);
-    color:#dff0ff;
-  }
-  .btn-social--gram:hover{
-    background:rgba(0,152,234,0.18);
-    border-color:rgba(0,152,234,0.45);
-  }
-
-  /* Divisor "ou com e-mail" */
-  .auth-divider{
-    display:flex;
-    align-items:center;
-    gap:12px;
-    margin:0 0 1rem;
-  }
-  .auth-divider::before,
-  .auth-divider::after{
-    content:'';
-    flex:1;
-    height:1px;
-    background:var(--udx-border);
-  }
-  .auth-divider span{
-    font-size:10px;
-    letter-spacing:2px;
-    text-transform:uppercase;
-    color:var(--udx-text-muted);
-    font-weight:500;
-  }
-
-  /* Mensagem de status */
-  .msg{
-    margin-top:.9rem;
-    font-size:.85rem;
-    min-height:1.1em;
-    line-height:1.4;
-  }
-  .msg.ok{color:#5fe0a4;}
-  .msg.err{color:#ff7591;}
-
-  /* Alt / footer do formulário */
-  .alt{
-    margin-top:1.1rem;
-    text-align:center;
-    font-size:.82rem;
-    color:var(--udx-text-muted);
-  }
-  .alt a{
-    color:var(--udx-primary-hot);
-    cursor:pointer;
-    text-decoration:none;
-    font-weight:600;
-    transition:color .2s;
-  }
-  .alt a:hover{color:#fff;text-decoration:underline;}
-
-  .voltar{
-    display:block;
-    text-align:center;
-    margin-top:1.4rem;
-    padding-top:1.2rem;
-    border-top:1px solid var(--udx-border);
-    color:var(--udx-text-muted);
-    font-size:.82rem;
-    text-decoration:none;
-    transition:color .2s;
-  }
-  .voltar:hover{color:var(--udx-primary-hot);}
-
-  /* ══════════════════════════════════════════════════════════════
-     RESPONSIVIDADE
-  ══════════════════════════════════════════════════════════════ */
-
-  /* ≥ 1440px — widescreen */
-  @media (min-width:1440px){
-    .auth-left{padding:56px;gap:48px;}
-    .auth-right{width:520px;padding:64px 48px 56px;}
-    .auth-form-wrap{max-width:400px;}
-  }
-
-  /* ≤ 1200px */
-  @media (max-width:1200px){
-    .auth-left{padding:40px;gap:36px;}
-    .auth-right{width:440px;padding:48px 32px 40px;}
-  }
-
-  /* ≤ 1024px */
-  @media (max-width:1024px){
-    .auth-left{padding:36px;gap:32px;}
-    .auth-hero-sub{font-size:13px;}
-    .auth-right{width:400px;padding:44px 28px 36px;}
-  }
-
-  /* ≤ 992px */
-  @media (max-width:992px){
-    .auth-left{padding:32px;gap:28px;}
-    .auth-right{width:380px;padding:40px 24px 32px;}
-    .auth-form-wrap{max-width:340px;}
-  }
-
-  /* ≤ 900px — oculta painel esquerdo */
-  @media (max-width:900px){
-    .auth-left{display:none;}
-    .auth-right{
-      width:100%;
-      border-left:0;
-      padding:48px 32px 40px;
+    .members-topbar{
+        position: sticky; top: 0; z-index: 300;
+        display: flex; align-items: center; gap: .8rem;
+        padding: 12px 22px;
+        background: rgba(2, 2, 26, 0.96);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--udx-border, rgba(255,255,255,.10));
+        box-shadow: 0 2px 24px rgba(0, 0, 0, 0.50);
+        flex-wrap: wrap;
     }
-    .auth-form-wrap{max-width:420px;margin:0 auto;}
-  }
+    .members-topbar img{ width: 34px; height: 34px; }
+    .members-topbar .marca{
+        font-family: 'Playfair Display', serif;
+        font-style: italic; font-size: 1.25rem;
+        background: linear-gradient(to top, #fb8460, #f13aa1);
+        -webkit-background-clip: text; background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    .members-topbar .type-badge{
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 4px 12px; border-radius: 50px;
+        font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+        background: var(--seg-grad); color: #fff;
+        box-shadow: 0 6px 18px var(--seg-glow);
+        max-width: 60vw; white-space: normal; line-height: 1.15;
+        font-size: 10.5px;
+    }
+    .members-topbar .type-badge .mdi{ font-size: 14px; }
+    .members-topbar .spacer{ flex: 1; }
+    .members-topbar .btn-sair{
+        background: transparent;
+        color: var(--udx-text, #DFE0F2);
+        border: 1.5px solid rgba(223, 224, 242, 0.40);
+        padding: 8px 16px; border-radius: var(--udx-radius-sm, 8px);
+        font-family: var(--udx-font, 'Poppins', sans-serif);
+        font-size: .88rem; font-weight: 500; cursor: pointer;
+        transition: background-color 280ms ease, border-color 280ms ease, color 280ms ease;
+    }
+    .members-topbar .btn-sair:hover{
+        background-color: rgba(223, 224, 242, 0.08);
+        border-color: var(--udx-primary-hot, #F434A1);
+        color: #fff;
+    }
 
-  /* ≤ 768px */
-  @media (max-width:768px){
-    .auth-right{padding:44px 24px 36px;}
-    .auth-form-wrap{max-width:100%;}
-    .head h1{font-size:1.2rem;}
-    .tabs{margin-bottom:20px;}
-  }
+    /* Chip "Conectado como email" no hero da vitrine */
+    .apps-hero .type-chip{
+        display: inline-flex; align-items: center; gap: 8px;
+        margin-top: 10px; margin-bottom:29px; padding: 6px 14px; border-radius: 50px;
+        background: rgba(2, 2, 26, 0.55);
+        border: 1px solid var(--udx-border, rgba(255,255,255,.10));
+        color: var(--udx-text, #DFE0F2);
+        font-size: 12px; font-weight: 600;
+    }
+    .apps-hero .type-chip .mdi{ font-size: 15px; color: #F434A1; }
+    .apps-hero .type-chip b{ font-weight: 700; }
+    .apps-hero .type-chip--warn{
+        border-color: rgba(255, 132, 66, .55);
+        background: rgba(255, 132, 66, .12);
+    }
+    .apps-hero .type-chip--warn .mdi{ color: #ff8442; }
+    .apps-hero .type-chip--warn a{
+        color: #fff; text-decoration: underline; font-weight: 700; margin-left: 4px;
+    }
 
-  /* ≤ 640px */
-  @media (max-width:640px){
-    .auth-right{padding:36px 18px 28px;}
-    .tab{font-size:11px;padding:9px 6px;}
-    .inp{font-size:.9rem;padding:.72rem .85rem;}
-    label{font-size:.75rem;}
-  }
+    /* O atributo HTML nativo `hidden` já rege a visibilidade dos internos
+       (#typeBadge, #userChip). O browser aplica display:none automaticamente
+       enquanto o atributo estiver presente — padrão idêntico ao /membros/. */
 
-  /* ≤ 480px */
-  @media (max-width:480px){
-    .auth-right{padding:28px 16px 22px;}
-    .head{padding-bottom:1rem;margin-bottom:1.1rem;font-size:22px;}
-    .head h1{font-size:22px;letter-spacing:1.5px;}
-    .btn{padding:.85rem;font-size:.9rem;}
-    .tabs{padding:3px;gap:3px;}
-    .tab{font-size:10px;padding:8px 4px;letter-spacing:0.05em;}
-  }
+    .members-topbar .btn-voltar,
+    .members-topbar .btn-sair{ transition: none; margin-bottom:12px; }
 
-  /* ≤ 400px */
-  @media (max-width:400px){
-    .auth-right{padding:22px 14px 18px;}
-    .inp{font-size:.88rem;padding:.68rem .78rem;}
-    .campo.tem-icone .inp{padding-left:2.2rem;}
-    .campo.tem-olho  .inp{padding-right:2.1rem;}
-    .btn{padding:.8rem;border-radius:8px;}
-  }
-
-  /* ≤ 360px */
-  @media (max-width:360px){
-    .auth-right{padding:20px 12px 16px;}
-    .head{font-size:20px;}
-    .head h1{font-size:20px;letter-spacing:1.4px;}
-    .btn{font-size:.85rem;}
-    .voltar{margin-top:1.1rem;padding-top:1rem;}
-  }
-
-  /* ≤ 320px — mínimo */
-  @media (max-width:320px){
-    .auth-right{padding:18px 10px 14px;}
-    .inp{font-size:.85rem;padding:.62rem .72rem;}
-    .tab{font-size:9px;padding:7px 3px;}
-    .campo{margin-bottom:.6rem;}
-  }
+    /*@media (prefers-reduced-motion: reduce){
+        .members-topbar .btn-sair{ transition: none; }
+    }*/
 </style>
 </head>
-<body>
-    <script src="/js/loader.js"></script>
-  <div id="auth-screen">
 
-  <!-- ══ PAINEL ESQUERDO — decorativo/institucional ══ -->
-  <aside class="auth-left" aria-hidden="true">
-    <div class="auth-brand">
-      <div class="auth-brand-mark">
-        <img src="/images/icons/udx-icon.png" alt="">
-      </div>
-      <div class="auth-brand-text">
-        <div class="l1"><span>Up Dance</span> Xperience </div>
-        <div class="l2">sua jornada na dança começa aqui.</div>
-      </div>
+<!-- .page-apps injeta os tokens da camada rosa-vinho → roxo lavanda
+     (definidos em blog.css). Espelha o FAB [data-pane="destaques"]. -->
+<body class="page-apps">
+<script src="/js/loader.js"></script>
+
+<!-- ======================================================
+     HEADER (padrão do projeto)
+====================================================== -->
+<!--<div class="container-fluid p-0">
+    <header class="row g-0 blog-header">
+
+        <div class="col-4 col-md-3 col-lg-2">
+            <a href="/index.html" class="blog-logo-link">
+                <img src="/images/icons/udx-icon.png"
+                     alt="Up Dance — voltar para Destaques"
+                     class="blog-logo-img">
+            </a>
+        </div>
+
+        <div class="col-8 col-md-9 col-lg-10 d-flex justify-content-end align-items-center pe-0">
+            <ul class="menu-list d-none d-lg-inline-flex" role="menubar">
+                <li role="none">
+                    <a id="btnAcessar" class="fa-submit" href="/entrar/" role="menuitem">
+                        <span class="blog-menu-icon mdi mdi-account-outline" aria-hidden="true"></span>Acessar
+                    </a>
+                </li>
+                <li role="none">
+                    <a id="btnCadastrar" class="fa-submit" href="/cadastro/" role="menuitem">Newsletter</a>
+                </li>
+            </ul>
+
+            <button class="btn-mobile-menu d-flex d-lg-none" id="btnMobileMenu"
+                    aria-label="Abrir menu" aria-expanded="false" aria-controls="mobileNav">
+                <span class="mdi mdi-menu" aria-hidden="true"></span>
+            </button>
+        </div>
+
+        <nav class="mobile-nav col-12 d-lg-none" id="mobileNav" aria-label="Menu principal">
+            <ul>
+                <li><a href="#como"><span class="mdi mdi-information-outline" aria-hidden="true"></span> Como funciona</a></li>
+                <li><a href="#apps"><span class="mdi mdi-apps" aria-hidden="true"></span> Os apps</a></li>
+                <li><a href="/trilhas.html"><span class="mdi mdi-compass-outline" aria-hidden="true"></span> Trilhas</a></li>
+                <li><a href="/index.html"><span class="mdi mdi-home-outline" aria-hidden="true"></span> Voltar ao blog</a></li>
+                <li><a href="/entrar/"><span class="mdi mdi-account-outline" aria-hidden="true"></span> Acessar</a></li>
+                <li><a href="/cadastro/">Receba Nossa Newsletter</a></li>
+            </ul>
+        </nav>
+    </header>
+</div>-->
+
+<!-- ==========================================================
+     Topbar de identificação do membro (paridade com /membros/).
+     Preenchida por JS após GET /api/me confirmar sessão.
+========================================================== -->
+<header class="members-topbar" aria-label="Identificação do membro">
+    <img src="/images/icons/udx-icon.png" alt="">
+    <span class="marca">Up Dance</span>
+    <span class="type-badge" id="typeBadge">
+        <span class="mdi mdi-shield-star" aria-hidden="false"></span>
+        <span id="typeBadgeLabel">—</span>
+    </span>
+    <span class="spacer"></span>
+    <button class="btn-sair" id="sair" type="button">Sair</button>
+</header>
+
+<a id="topo"></a>
+
+<!-- ======================================================
+     HERO — Segmento Apps
+====================================================== -->
+<section class="apps-hero" aria-label="Apps da plataforma">
+    <div class="auto-container">
+        <div class="apps-hero__inner">
+            <span class="apps-hero__chip">
+                <b>02</b> Segmento Apps
+            </span>
+            <h1>Cinco <em>ferramentas</em> &mdash; uma só inteligência analítica para a sua dança.</h1>
+            <p class="lead">
+                Os Apps são o núcleo analítico da plataforma: cada um observa uma dimensão diferente da
+                prática &mdash; composição, performance, ritmo, percepção e consciência do movimento &mdash;
+                e devolve ao usuário uma leitura clara do que está sendo feito, do que pode ser refinado e
+                de como evoluir a partir daí.
+            </p>
+
+            <!-- Chip de identificação (revelado quando /api/me confirma sessão) -->
+            <div class="type-chip" id="userChip" hidden>
+                <span class="mdi mdi-account-check-outline" aria-hidden="true"></span>
+                <span>Conectado como <b id="userEmail">—</b></span>
+            </div>
+
+            <!-- Fallback anti-loop: revelado se o guard detectar retorno consecutivo
+                 sem sessão válida (evita ping-pong /apps/ ↔ /entrar/) -->
+            <div class="type-chip type-chip--warn" id="loopFallback" hidden role="alert">
+                <span class="mdi mdi-alert-outline" aria-hidden="true"></span>
+                <span>
+                    Não foi possível confirmar sua sessão automaticamente.
+                    <a id="loopLink" href="https://blog.updance.workers.dev/api/session/bridge">Fazer login</a>.
+                </span>
+            </div>
+
+            <div class="apps-hero__ctas">
+                <a href="#apps" class="home-cta home-cta--solid apps-hero__cta-solid">
+                    <span class="mdi mdi-apps" aria-hidden="true"></span>
+                    Ver os 5 apps
+                </a>
+                <a href="#como" class="home-cta home-cta--ghost">
+                    <span class="mdi mdi-information-outline" aria-hidden="true"></span>
+                    Como funciona
+                </a>
+            </div>
+
+            <div class="apps-stats">
+                <div class="apps-stats__item"><b>5</b><span>Apps integrados</span></div>
+                <div class="apps-stats__item"><b>4</b><span>Eixos de análise</span></div>
+                <div class="apps-stats__item"><b>100%</b><span>Adaptativo</span></div>
+                <div class="apps-stats__item"><b>Exclusivo</b><span>Por nível e estudo</span></div>
+            </div>
+        </div>
     </div>
+</section>
 
-    <div class="auth-hero-content">
-      <div class="auth-hero-tag">Sua área de membros</div>
-      <h2 class="auth-hero-title">
-        Dance.<br>
-        Aprenda.<br>
-        <em>Evolua.</em>
-      </h2>
-      <p class="auth-hero-sub">
-        Acesse trilhas guiadas, aulas do Clube do Groove e o acervo de conteúdos exclusivos que só quem faz parte da comunidade Up Dance tem.
-      </p>
-
-            <div class="auth-feature-list" role="list">
-
-                <div class="auth-feature" role="listitem" data-topic="trilhas">
-          <button type="button" class="auth-feature-head" aria-expanded="false" aria-controls="sub-trilhas">
-            <span class="auth-feature-ico"><span class="mdi mdi-compass-outline"></span></span>
-            <span class="auth-feature-label">Trilhas por objetivo</span>
-            <span class="auth-feature-chev mdi mdi-chevron-down" aria-hidden="true"></span>
-          </button>
-          <div class="auth-feature-sub" id="sub-trilhas">
-            <div class="auth-feature-sub-inner">
-              <ul>
-                <li>
-                  <strong>Técnica</strong>
-                  <em>Fundamentos, postura e vocabulário de movimento organizados do passo básico ao avançado.</em>
-                </li>
-                <li>
-                  <strong>Coreografia</strong>
-                  <em>Da montagem de sequências curtas à construção de peças completas, com foco em musicalidade e presença.</em>
-                </li>
-                <li>
-                  <strong>Bem-estar &amp; Mentalidade</strong>
-                  <em>Preparação corporal, prevenção de lesões e gestão emocional para quem dança com constância.</em>
-                </li>
-              </ul>
-            </div>
-          </div>
+<!-- ======================================================
+     COMO FUNCIONA
+====================================================== -->
+<section class="apps-how" id="como" aria-labelledby="comoH">
+    <div class="auto-container">
+        <div class="apps-how-head">
+            <span class="eyebrow">
+                <span class="mdi mdi-information-outline" aria-hidden="true"></span> Como funciona
+            </span>
+            <h2 id="comoH">Quatro etapas, do gesto à <em>leitura analítica</em>.</h2>
+            <p class="lead">
+                Os apps não substituem a prática &mdash; eles a observam. Cada ferramenta combina o que você
+                executa com o que responde, e a partir disso constrói um retrato do seu momento atual.
+            </p>
         </div>
 
-        <div class="auth-feature" role="listitem" data-topic="aulas">
-          <button type="button" class="auth-feature-head" aria-expanded="false" aria-controls="sub-aulas">
-            <span class="auth-feature-ico"><span class="mdi mdi-play-circle-outline"></span></span>
-            <span class="auth-feature-label">Aulas do Clube do Groove</span>
-            <span class="auth-feature-chev mdi mdi-chevron-down" aria-hidden="true"></span>
-          </button>
-          <div class="auth-feature-sub" id="sub-aulas">
-            <div class="auth-feature-sub-inner">
-              <ul>
-                <li>
-                  <strong>Aquecimento</strong>
-                  <em>Rotinas guiadas de mobilidade e ativação para preparar o corpo antes de cada prática.</em>
-                </li>
-                <li>
-                  <strong>Expressão</strong>
-                  <em>Aulas focadas em interpretação, dinâmica e transferência de peso — a dança como linguagem.</em>
-                </li>
-                <li>
-                  <strong>Neurodança</strong>
-                  <em>Exercícios que integram atenção, memória motora e coordenação em sequências progressivas.</em>
-                </li>
-              </ul>
+        <div class="apps-how-steps">
+            <div class="apps-how-step">
+                <div class="apps-how-step__num">01</div>
+                <h4>Liberação por pré-requisito</h4>
+                <p>Os apps são disponibilizados conforme o tipo de estudo e o nível do usuário &mdash; cada um com conteúdo exclusivo.</p>
             </div>
-          </div>
-        </div>
-
-        <div class="auth-feature" role="listitem" data-topic="artigos">
-          <button type="button" class="auth-feature-head" aria-expanded="false" aria-controls="sub-artigos">
-            <span class="auth-feature-ico"><span class="mdi mdi-bookmark-multiple-outline"></span></span>
-            <span class="auth-feature-label">Artigos e bastidores</span>
-            <span class="auth-feature-chev mdi mdi-chevron-down" aria-hidden="true"></span>
-          </button>
-          <div class="auth-feature-sub" id="sub-artigos">
-            <div class="auth-feature-sub-inner">
-              <ul>
-                <li>
-                  <strong>Música &amp; Coreografia</strong>
-                  <em>Leituras sobre repertório, contagem musical e processos criativos por trás das montagens.</em>
-                </li>
-                <li>
-                  <strong>Nutrição &amp; Bem-estar</strong>
-                  <em>Textos práticos sobre alimentação, recuperação e sono para sustentar a rotina de quem dança.</em>
-                </li>
-                <li>
-                  <strong>Técnica &amp; Mentalidade</strong>
-                  <em>Aprofundamentos técnicos e reflexões sobre foco, disciplina e permanência na dança.</em>
-                </li>
-              </ul>
+            <div class="apps-how-step">
+                <div class="apps-how-step__num">02</div>
+                <h4>Execução e/ou resposta</h4>
+                <p>Você dança, responde, marca o ritmo ou replica o movimento sugerido &mdash; cada app capta um tipo de dado.</p>
             </div>
-          </div>
-        </div>
-
-        <div class="auth-feature" role="listitem" data-topic="perfil">
-          <button type="button" class="auth-feature-head" aria-expanded="false" aria-controls="sub-perfil">
-            <span class="auth-feature-ico"><span class="mdi mdi-account-heart-outline"></span></span>
-            <span class="auth-feature-label">Perfil de membro</span>
-            <span class="auth-feature-chev mdi mdi-chevron-down" aria-hidden="true"></span>
-          </button>
-          <div class="auth-feature-sub" id="sub-perfil">
-            <div class="auth-feature-sub-inner">
-              <ul>
-                <li>
-                  <strong>Meu progresso</strong>
-                  <em>Histórico de aulas concluídas, trilhas em andamento e marcos de evolução ao longo do tempo.</em>
-                </li>
-                <li>
-                  <strong>Aulas salvas</strong>
-                  <em>Sua biblioteca pessoal de aulas favoritas e artigos marcados para revisitar quando quiser.</em>
-                </li>
-                <li>
-                  <strong>Preferências</strong>
-                  <em>Ajustes de notificação, idioma e privacidade — sua área de membros do seu jeito.</em>
-                </li>
-              </ul>
+            <div class="apps-how-step">
+                <div class="apps-how-step__num">03</div>
+                <h4>Análise contextualizada</h4>
+                <p>A plataforma cruza o que foi feito com o referencial de cada app e devolve uma leitura objetiva.</p>
             </div>
-          </div>
+            <div class="apps-how-step">
+                <div class="apps-how-step__num">04</div>
+                <h4>Materiais complementares</h4>
+                <p>Cada app entrega conteúdos exclusivos e materiais de apoio para refinar o ponto observado.</p>
+            </div>
         </div>
-
-      </div>
     </div>
+</section>
 
-    <!-- Bloco reservado para stats reais (Opção B).
-         Preencher com números oficiais quando disponíveis.
-         Enquanto vazio, permanece oculto pelo :empty. -->
-    <div class="auth-stats-slot"></div>
-  </aside>
-
-  <!-- ══ PAINEL DIREITO — formulário (estrutura original preservada) ══ -->
-  <section class="auth-right">
-    <div class="auth-form-wrap">
-      <div class="card">
-        <div class="head">
-          <img src="/images/icons/udx-icon.png" alt="">
-          <h1><span>Up Dance</span> Xperience</h1>
-          <h2>você a poucos passos da dança que deseja.</h2>
+<!-- ======================================================
+     OS CINCO APPS
+====================================================== -->
+<section class="apps-section" id="apps" aria-labelledby="appsH">
+    <div class="auto-container">
+        <div class="apps-section__head">
+            <div>
+                <span class="eyebrow">
+                    <span class="mdi mdi-apps" aria-hidden="true"></span> Os apps disponíveis
+                </span>
+                <h2 id="appsH">Cinco <em>ferramentas</em>. Cada uma com sua lente.</h2>
+                <p class="lead">
+                    Não há ordem obrigatória &mdash; alguns apps conversam entre si (Composição + Performance,
+                    Ritmo + Percepção), outros funcionam de forma independente. Comece pelo que mais responde
+                    à sua pergunta de hoje.
+                </p>
+            </div>
+            <a href="https://blog.updance.workers.dev/" class="apps-section__link">
+                Voltar ao blog <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+            </a>
         </div>
 
-        <div class="tabs">
-          <button class="tab on" data-t="login">Entrar</button>
-          <button class="tab" data-t="criar">Criar conta</button>
+        <div class="apps-list">
+
+            <!-- App 01 — Composição Coreográfica -->
+            <article class="app-card" id="coreografia">
+                <div class="app-card__top">
+                    <div class="app-card__icon"><span class="mdi mdi-rotate-orbit" aria-hidden="true"></span></div>
+                    <div>
+                        <span class="app-card__num">App 01 &middot; Análise</span>
+                        <h3>Composição Coreográfica</h3>
+                    </div>
+                </div>
+                <p class="app-card__desc">
+                    Analisa o nível de <b>complexidade</b> e <b>variedade</b> dos movimentos e alturas que o
+                    usuário apresenta para ser avaliado &mdash; entendendo o quanto a coreografia explora
+                    possibilidades distintas do corpo no espaço.
+                </p>
+                <ul class="app-card__meta">
+                    <li><span class="mdi mdi-chart-bubble" aria-hidden="true"></span> Complexidade</li>
+                    <li><span class="mdi mdi-vector-arrange-above" aria-hidden="true"></span> Variedade</li>
+                    <li><span class="mdi mdi-arrow-expand-vertical" aria-hidden="true"></span> Alturas</li>
+                </ul>
+                <ul class="app-card__categories">
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 1</b> Diversidade de movimentos</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 2</b> Variação de alturas (baixo, médio, alto)</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 3</b> Articulação entre frases</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 4</b> Densidade da composição </li>
+                </ul>
+                <a href="/src/composicao/index.html" class="app-card__cta">
+                    Abrir análise <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                </a>
+            </article>
+
+            <!-- App 02 — Performance -->
+            <article class="app-card" id="performance">
+                <div class="app-card__top">
+                    <div class="app-card__icon"><span class="mdi mdi-human-greeting" aria-hidden="true"></span></div>
+                    <div>
+                        <span class="app-card__num">App 02 &middot; Avaliação</span>
+                        <h3>Performance</h3>
+                    </div>
+                </div>
+                <p class="app-card__desc">
+                    Avalia o <b>aproveitamento espacial</b>, o <b>impacto</b> e o <b>peso coreográfico</b>
+                    apresentado pelo usuário &mdash; lendo como a coreografia ocupa o palco, sustenta a
+                    presença e entrega força em cena.
+                </p>
+                <ul class="app-card__meta">
+                    <li><span class="mdi mdi-arrow-expand-all" aria-hidden="true"></span> Espaço</li>
+                    <li><span class="mdi mdi-flash-outline" aria-hidden="true"></span> Impacto</li>
+                    <li><span class="mdi mdi-weight" aria-hidden="true"></span> Peso</li>
+                </ul>
+                <ul class="app-card__categories">
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 1</b> Ocupação do palco</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 2</b> Direções e trajetórias</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 3</b> Intensidade e dinâmica</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 4</b> Presença e sustentação</li>
+                </ul>
+                <a href="/src/performer-analyzer/index.html" class="app-card__cta">
+                    Abrir avaliação <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                </a>
+            </article>
+
+            <!-- App 03 — Ritmo -->
+            <article class="app-card" id="ritmo">
+                <div class="app-card__top">
+                    <div class="app-card__icon"><span class="mdi mdi-metronome-tick" aria-hidden="true"></span></div>
+                    <div>
+                        <span class="app-card__num">App 03 &middot; Ferramenta auxiliar</span>
+                        <h3>Ritmo</h3>
+                    </div>
+                </div>
+                <p class="app-card__desc">
+                    Um <b>metrônomo</b> pensado como ferramenta de apoio para iniciantes conhecerem a
+                    marcação de diferentes músicas &mdash; desenvolvendo, na prática, a percepção auditiva
+                    e a relação entre pulso, frase musical e movimento.
+                </p>
+                <ul class="app-card__meta">
+                    <li><span class="mdi mdi-music-note" aria-hidden="true"></span> Marcação</li>
+                    <li><span class="mdi mdi-ear-hearing" aria-hidden="true"></span> Percepção auditiva</li>
+                    <li><span class="mdi mdi-school-outline" aria-hidden="true"></span> Para iniciantes</li>
+                </ul>
+                <ul class="app-card__categories">
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Modo 1</b> Pulso simples</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Modo 2</b> Compassos compostos</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Modo 3</b> Variação de BPM</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Modo 4</b> Treino de escuta</li>
+                </ul>
+                <a href="/src/ritmo/index.html" class="app-card__cta">
+                    Abrir metrônomo <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                </a>
+            </article>
+
+            <!-- App 04 — Percepção -->
+            <article class="app-card" id="percepcao">
+                <div class="app-card__top">
+                    <div class="app-card__icon"><span class="mdi mdi-head-snowflake" aria-hidden="true"></span></div>
+                    <div>
+                        <span class="app-card__num">App 04 &middot; Diagnóstico</span>
+                        <h3>Percepção</h3>
+                    </div>
+                </div>
+                <p class="app-card__desc">
+                    Baseado na <b>teoria das múltiplas inteligências</b>, identifica os tipos de percepção
+                    <b>predominante</b> e <b>secundária</b> do usuário a partir de perguntas e respostas
+                    cruzadas com os tipos de movimento executados.
+                </p>
+                <ul class="app-card__meta">
+                    <li><span class="mdi mdi-brain" aria-hidden="true"></span> Múltiplas inteligências</li>
+                    <li><span class="mdi mdi-help-circle-outline" aria-hidden="true"></span> Perguntas + execução</li>
+                    <li><span class="mdi mdi-account-search-outline" aria-hidden="true"></span> Perfil pessoal</li>
+                </ul>
+                <ul class="app-card__categories">
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Camada 1</b> Inteligência corporal-cinestésica</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Camada 2</b> Inteligência musical</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Camada 3</b> Inteligência espacial</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Camada 4</b> Perfil predominante + secundário</li>
+                </ul>
+                <a href="/src/percepcao/index.html" class="app-card__cta">
+                    Fazer diagnóstico <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                </a>
+            </article>
+
+            <!-- App 05 — Guia do Movimento -->
+            <article class="app-card" id="movimento">
+                <div class="app-card__top">
+                    <div class="app-card__icon"><span class="mdi mdi-consolidate" aria-hidden="true"></span></div>
+                    <div>
+                        <span class="app-card__num">App 05 &middot; Prática guiada</span>
+                        <h3>Guia do Movimento</h3>
+                    </div>
+                </div>
+                <p class="app-card__desc">
+                    Disponibiliza uma série de movimentos para refinar a <b>consciência corporal</b> e a
+                    <b>consciência do movimento</b> &mdash; a plataforma sugere, o usuário replica, e a
+                    execução é avaliada em relação ao que foi proposto.
+                </p>
+                <ul class="app-card__meta">
+                    <li><span class="mdi mdi-human-handsup" aria-hidden="true"></span> Consciência corporal</li>
+                    <li><span class="mdi mdi-gesture" aria-hidden="true"></span> Consciência do movimento</li>
+                    <li><span class="mdi mdi-check-decagram-outline" aria-hidden="true"></span> Avaliação de execução</li>
+                </ul>
+                <ul class="app-card__categories">
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 1</b> Movimentos isolados</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 2</b> Combinações curtas</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 3</b> Refinamento técnico</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 4</b> Movimento integrado</li>
+                </ul>
+                <a href="/apps/movimento" class="app-card__cta">
+                    Começar prática <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                </a>
+            </article>
+
+            <!-- App 06 — Guia de Treinos -->
+            <article class="app-card" id="movimento">
+                <div class="app-card__top">
+                    <div class="app-card__icon"><span class="mdi mdi-consolidate" aria-hidden="true"></span></div>
+                    <div>
+                        <span class="app-card__num">App 06 &middot; Prática guiada</span>
+                        <h3>Guia de Treinos</h3>
+                    </div>
+                </div>
+                <p class="app-card__desc">
+                    Disponibiliza uma série de movimentos para refinar a <b>consciência corporal</b> e a
+                    <b>consciência do movimento</b> &mdash; a plataforma sugere, o usuário replica, e a
+                    execução é avaliada em relação ao que foi proposto.
+                </p>
+                <ul class="app-card__meta">
+                    <li><span class="mdi mdi-human-handsup" aria-hidden="true"></span> Consciência corporal</li>
+                    <li><span class="mdi mdi-gesture" aria-hidden="true"></span> Consciência do movimento</li>
+                    <li><span class="mdi mdi-check-decagram-outline" aria-hidden="true"></span> Avaliação de execução</li>
+                </ul>
+                <ul class="app-card__categories">
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 1</b> Movimentos isolados</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 2</b> Combinações curtas</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 3</b> Refinamento técnico</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 4</b> Movimento integrado</li>
+                </ul>
+                <a href="/src/movement-lab/index.html" class="app-card__cta">
+                    Começar prática <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                </a>
+            </article>
+
         </div>
-
-        <div class="panel on" data-p="login">
-          <p>Acesse sua área de membros.</p>
-
-                    <div class="social-auth">
-            <button type="button" class="btn-social btn-social--google" aria-label="Entrar com Google" disabled>
-              <span class="social-ico" aria-hidden="true">
-                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                </svg>
-              </span>
-              Continuar com Google
-            </button>
-
-            <button type="button" class="btn-social btn-social--gram" aria-label="Entrar com Gram (Toncoin)" disabled>
-              <span class="social-ico" aria-hidden="true">
-                <svg viewBox="0 0 56 56" xmlns="http://www.w3.org/2000/svg">
-                  <path fill="#0098EA" d="M28,56c15.5,0,28-12.5,28-28S43.5,0,28,0S0,12.5,0,28S12.5,56,28,56z"/>
-                  <path fill="#FFFFFF" d="M37.6,15.6H18.4c-3.5,0-5.7,3.8-4,6.9l11.8,20.5c0.8,1.3,2.7,1.3,3.5,0l11.8-20.5C43.3,19.4,41.1,15.6,37.6,15.6L37.6,15.6z M26.3,36.8l-2.6-5l-6.2-11.1c-0.4-0.7,0.1-1.6,1-1.6h7.8L26.3,36.8L26.3,36.8z M38.5,20.7l-6.2,11.1l-2.6,5V19.1h7.8C38.4,19.1,38.9,20,38.5,20.7z"/>
-                </svg>
-              </span>
-              Continuar com Gram
-            </button>
-          </div>
-
-          <div class="auth-divider"><span>ou com e-mail</span></div>
-
-          <label for="lemail">E-mail</label>
-          <div class="campo tem-icone" id="lcampoEmail">
-            <span class="mdi mdi-email-outline" aria-hidden="true"></span>
-            <input class="inp" type="email" id="lemail" placeholder="seu@email.com" autocomplete="email">
-          </div>
-
-          <label for="lpass">Senha</label>
-          <div class="campo tem-icone tem-olho" id="lcampoPass">
-            <span class="mdi mdi-lock-outline" aria-hidden="true"></span>
-            <input class="inp" type="password" id="lpass" placeholder="Sua senha" autocomplete="current-password">
-            <button class="olho" type="button" data-alvo="lpass" aria-label="Mostrar senha" aria-pressed="false">
-              <span class="mdi mdi-eye-outline"></span>
-            </button>
-          </div>
-
-          <button class="btn" id="lbtn" disabled>Entrar</button>
-          <div class="msg" id="lmsg" role="status" aria-live="polite"></div>
-
-          <div class="alt" style="margin-top:.9rem">
-            <a id="esqueci">Esqueci minha senha</a>
-          </div>
-          <!-- <div class="alt">Prefere sem senha? <a id="magic">Receber link por e-mail</a></div> -->
-        </div>
-
-        <div class="panel" data-p="criar">
-          <p>Crie sua conta de membro.</p>
-
-                    <div class="social-auth">
-            <button type="button" class="btn-social btn-social--google" aria-label="Cadastrar com Google" disabled>
-              <span class="social-ico" aria-hidden="true">
-                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                </svg>
-              </span>
-              Cadastrar com Google
-            </button>
-
-            <button type="button" class="btn-social btn-social--gram" aria-label="Cadastrar com Gram (Toncoin)" disabled>
-              <span class="social-ico" aria-hidden="true">
-                <svg viewBox="0 0 56 56" xmlns="http://www.w3.org/2000/svg">
-                  <path fill="#0098EA" d="M28,56c15.5,0,28-12.5,28-28S43.5,0,28,0S0,12.5,0,28S12.5,56,28,56z"/>
-                  <path fill="#FFFFFF" d="M37.6,15.6H18.4c-3.5,0-5.7,3.8-4,6.9l11.8,20.5c0.8,1.3,2.7,1.3,3.5,0l11.8-20.5C43.3,19.4,41.1,15.6,37.6,15.6L37.6,15.6z M26.3,36.8l-2.6-5l-6.2-11.1c-0.4-0.7,0.1-1.6,1-1.6h7.8L26.3,36.8L26.3,36.8z M38.5,20.7l-6.2,11.1l-2.6,5V19.1h7.8C38.4,19.1,38.9,20,38.5,20.7z"/>
-                </svg>
-              </span>
-              Cadastrar com Gram
-            </button>
-          </div>
-
-          <div class="auth-divider"><span>ou com e-mail</span></div>
-
-          <label for="cnome">Nome <span class="opc">(opcional)</span></label>
-          <div class="campo tem-icone">
-            <span class="mdi mdi-account-outline" aria-hidden="true"></span>
-            <input class="inp" type="text" id="cnome" placeholder="Seu nome" autocomplete="name">
-          </div>
-
-          <label for="cemail">E-mail</label>
-          <div class="campo tem-icone" id="ccampoEmail">
-            <span class="mdi mdi-email-outline" aria-hidden="true"></span>
-            <input class="inp" type="email" id="cemail" placeholder="seu@email.com" autocomplete="email">
-          </div>
-
-          <label for="cfone">Telefone <span class="opc">(opcional)</span></label>
-          <div class="campo tem-icone">
-            <span class="mdi mdi-phone-outline" aria-hidden="true"></span>
-            <input class="inp" type="tel" id="cfone" placeholder="(00) 00000-0000" autocomplete="tel">
-          </div>
-
-          <label for="cpass">Senha <span class="opc">(mín. 8 caracteres)</span></label>
-          <div class="campo tem-icone tem-olho" id="ccampoPass">
-            <span class="mdi mdi-lock-outline" aria-hidden="true"></span>
-            <input class="inp" type="password" id="cpass" placeholder="Crie uma senha" autocomplete="new-password" aria-describedby="cforca">
-            <button class="olho" type="button" data-alvo="cpass" aria-label="Mostrar senha" aria-pressed="false">
-              <span class="mdi mdi-eye-outline"></span>
-            </button>
-          </div>
-          <div class="forca" id="cforca" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-          <p class="dica" id="cdica" role="status" aria-live="polite"></p>
-
-          <button class="btn" id="cbtn" disabled>Criar conta</button>
-          <div class="msg" id="cmsg" role="status" aria-live="polite"></div>
-        </div>
-
-        <a class="voltar" href="/">← Voltar ao blog</a>
-      </div>
     </div>
-  </section>
+</section>
 
+<!-- ======================================================
+     CTA FINAL
+====================================================== -->
+<section class="apps-cta" aria-labelledby="ctaH">
+    <div class="auto-container">
+        <div class="apps-cta__box">
+            <h2 id="ctaH">Pronto para descobrir <em>como você dança</em>?</h2>
+            <p>
+                Os 5 apps se complementam, mas cada um funciona sozinho &mdash; e cada um responde a uma
+                pergunta diferente sobre a sua prática. O acesso é liberado conforme o tipo de estudo e o
+                nível do usuário, com conteúdos exclusivos e materiais complementares.
+            </p>
+            <div class="apps-cta__ctas">
+                <a href="#apps" class="home-cta home-cta--solid apps-hero__cta-solid">
+                    <span class="mdi mdi-apps" aria-hidden="true"></span>
+                    Escolher um app
+                </a>
+                <a href="/index.html" class="home-cta home-cta--ghost">
+                    <span class="mdi mdi-home-outline" aria-hidden="true"></span>
+                    Voltar ao blog
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ======================================================
+     RODAPÉ
+====================================================== -->
+<footer class="blog-footer" aria-label="Rodape">
+    <div class="auto-container">
+        <div class="row blog-footer__cols">
+
+            <div class="col-12 col-md-6 col-lg-4 blog-footer__col">
+                <div class="col-4 col-md-3 col-lg-2">
+                    <a href="/index.html" class="blog-logo-link">
+                        <img src="/images/icons/udx-icon.png"
+                            alt="Up Dance — voltar para Destaques"
+                            class="blog-logo-img">
+                    </a>
+                </div>
+                <p class="blog-footer__about">
+                    Conteúdo e formação para dançarinos, professores e criadores.
+                    A dança levada a sério &mdash; do aquecimento ao palco.
+                </p>
+                <h3 class="blog-footer__title">Siga a UDX</h3>
+                <!--<ul class="blog-footer__list">
+                    <li><span class="mdi mdi-instagram" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">@updancexperience</a></li>
+                    <li><span class="mdi mdi-youtube" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">Up Dance no YouTube</a></li>
+                    <li><span class="mdi mdi-spotify" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">Playlists oficiais</a></li>
+                    <li><span class="mdi mdi-tiktok" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">@updancexperience</a></li>
+                </ul>-->
+            </div>
+
+            <div class="col-5 col-md-6 col-lg-2 blog-footer__col">
+                <h3 class="blog-footer__title">Apps</h3>
+                <ul class="blog-footer__list">
+                    <li><a href="/apps/composicao">Composição Coreográfica</a></li>
+                    <li><a href="/apps/performance">Performance</a></li>
+                    <li><a href="/apps/ritmo">Ritmo</a></li>
+                    <li><a href="/apps/percepcao">Percepção</a></li>
+                    <li><a href="/apps/movimento">Guia do Movimento</a></li>
+                </ul>
+            </div>
+
+            <div class="col-5 col-md-6 col-lg-3 blog-footer__col">
+                <h3 class="blog-footer__title">Contato</h3>
+                <ul class="blog-footer__list">
+                    <li><span class="mdi mdi-email-outline" aria-hidden="true"></span>
+                        <a href="mailto:updancexperience@gmail.com.com">updancexperience@gmail.com</a></li>
+                    <!--li><span class="mdi mdi-whatsapp" aria-hidden="true"></span>
+                        <a href="#" target="_blank" rel="noopener">WhatsApp da equipe</a></li>
+                    <li><span class="mdi mdi-map-marker-outline" aria-hidden="true"></span> Rio de Janeiro, RJ</li>
+                    <li><span class="mdi mdi-clock-outline" aria-hidden="true"></span> Seg a Sex, 9h&ndash;18h</li>-->
+                </ul>
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-3 blog-footer__col">
+                <h3 class="blog-footer__title">Da Galeria</h3>
+                <ul class="blog-footer__gallery" aria-hidden="true">
+                    <li><span></span></li><li><span></span></li><li><span></span></li>
+                    <li><span></span></li><li><span></span></li><li><span></span></li>
+                </ul>
+            </div>
+
+        </div>
+    </div>
+    <div class="blog-footer__bar">
+        <small>
+            &copy; <span id="udx-year">2026</span> <b>Up Dance Xperience</b> &middot;
+            Todos os direitos reservados &middot;
+            Feito com <i>groove</i> no Rio de Janeiro.
+        </small>
+    </div>
+</footer>
+
+<!-- ======================================================
+     MENU FLUTUANTE RADIAL
+     Inicia em "destaques" (aba Apps ativa). O pane traz atalhos
+     diretos para os 5 apps reais da plataforma. Pane "trilhas"
+     mantém os atalhos das 4 trilhas; "clube" segue como placeholder.
+====================================================== -->
+<div class="udx-fab" id="udxFab" data-pane="destaques" aria-hidden="true">
+    <nav class="udx-fab__radial" id="udxFabRadial" aria-label="Atalhos do blog">
+        <button class="udx-fab__core" id="udxFabCore"
+                aria-label="Abrir menu de atalhos" aria-expanded="false" aria-controls="udxFabRadial">
+            <span class="mdi mdi-menu udx-fab__core-icon" aria-hidden="true"></span>
+        </button>
+    </nav>
+    <div class="udx-fab__tabs" role="tablist" aria-label="Sessões do blog">
+        <span class="udx-fab__tabs-thumb" aria-hidden="true"></span>
+        <button class="udx-fab__tab"           data-pane="trilhas"   role="tab" aria-selected="false">Trilhas</button>
+        <button class="udx-fab__tab is-active" data-pane="destaques" role="tab" aria-selected="true">Apps</button>
+        <button class="udx-fab__tab"           data-pane="clube"     role="tab" aria-selected="false">Clube</button>
+    </div>
 </div>
 
+<button class="to-top" id="toTop" aria-label="Voltar ao topo">
+    <span class="mdi mdi-arrow-up" aria-hidden="true"></span>
+</button>
+
+<!-- ======================================================
+     SCRIPTS
+====================================================== -->
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+
+
 <script>
-  /* ---------- utilidades ---------- */
-function post(url,body){
-  return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json());
-}
-function setMsg(el,cls,txt){ el.className = 'msg' + (cls ? ' ' + cls : ''); el.textContent = txt; }
-function setDica(el, txt, tipo, icone){
-  el.className = 'dica' + (tipo ? ' ' + tipo : '');
-  el.innerHTML = txt ? '<span class="mdi ' + (icone || 'mdi-information-outline') + '"></span>' + txt : '';
-}
-function setEstado(campo, estado){
-  if (!campo) return;
-  campo.classList.remove('is-ok','is-err');
-  if (estado) campo.classList.add('is-' + estado);
-}
-function emailValido(e){ return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e); }
+/* ─────────────────────────────────────────────────────────────
+   Guard de sessão + identificação de membro (vitrine /apps/)
+   Espelha o padrão de /membros/index.html:
+     • GET /api/me     → sem email → location.href = '/entrar/'
+     • Multi-tipo      → types.join(' · ') no badge
+     • POST /api/member/logout → location.href = '/'
+   Tipos canônicos (MEMBER_TYPES do worker):
+     Free · Iniciante · Intermediário · Técnico ·
+     Estagiário(a) · Monitor(a) · Assistente · Professor(a) · Premium
+    ───────────────────────────────────────────────────────────── */
+/* ─────────────────────────────────────────────────────────────
+   Guard de sessão + identificação de membro (vitrine /apps/)
+   Espelha o padrão de /membros/index.html, com proteção anti-loop:
+     • GET /api/me     → sem email → location.href = '/entrar/'
+     • Multi-tipo      → types.join(' · ') no badge
+     • POST /api/member/logout → location.href = '/'
+   Sentinela em sessionStorage impede que o guard dispare dois
+   redirects consecutivos sem uma sessão válida no meio — o que
+   quebra qualquer ciclo /apps/ ↔ /entrar/ (ex.: /entrar/ com
+   auto-redirect para /apps/ quando detecta cookie).
+───────────────────────────────────────────────────────────── */
+(function () {
+    'use strict';
 
-/* ---------- destino pós-login (rodada 20) ----------
-   A bridge (/api/session/bridge) traz para cá, com ?next=<url de app.*>, quem
-   tentou abrir um app sem sessão. Nesse caso, depois do login o usuário vai
-   para a vitrine de apps passando de novo pela bridge, que transfere a sessão
-   para app.* (handoff → /api/session/adopt). `next` só indica a origem: o
-   destino é fixo (sem open-redirect). Sem `next` válido, segue /membros/. */
-var udxDestinoPosLogin = (function(){
-  var APPS_ORIGIN = 'https://app.updance.workers.dev';
-  var APPS_HOME   = APPS_ORIGIN + '/';   // barra final exigida pela whitelist da bridge e do adopt
-  var veioDosApps = false;
-  try {
-    var n = new URLSearchParams(location.search).get('next');
-    veioDosApps = typeof n === 'string' && n.indexOf(APPS_ORIGIN + '/') === 0;
-  } catch (e) { veioDosApps = false; }
-  return function(){
-    return veioDosApps
-      ? '/api/session/bridge?next=' + encodeURIComponent(APPS_HOME)
-      : '/membros/';
-  };
-}());
+    var LOOP_KEY  = 'udx-apps-guard-loop';
+    var LOOP_TTL  = 10000; // ms: sentinela expira em 10s (proteção contra travas antigas)
 
-/* ---------- tabs ---------- */
-function tab(name){
-  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t===name));
-  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.dataset.p===name));
-}
-document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>tab(t.dataset.t)));
+    var typeBadge      = document.getElementById('typeBadge');
+    var typeBadgeLabel = document.getElementById('typeBadgeLabel');
+    var userChip       = document.getElementById('userChip');
+    var userEmail      = document.getElementById('userEmail');
+    var btnSair        = document.getElementById('sair');
+    var loopFallback   = document.getElementById('loopFallback');
 
-/* ---------- mostrar/ocultar senha (aria-pressed) ---------- */
-document.querySelectorAll('.olho').forEach(function(b){
-  b.addEventListener('click', function(){
-    var alvo = document.getElementById(b.dataset.alvo);
-    var icon = b.querySelector('.mdi');
-    var mostrando = alvo.type === 'text';
-    alvo.type = mostrando ? 'password' : 'text';
-    b.setAttribute('aria-pressed', String(!mostrando));
-    b.setAttribute('aria-label', mostrando ? 'Mostrar senha' : 'Ocultar senha');
-    icon.classList.toggle('mdi-eye-outline',     mostrando);
-    icon.classList.toggle('mdi-eye-off-outline', !mostrando);
-    alvo.focus({ preventScroll: true });
-  });
-});
+    function lerSentinela() {
+        try {
+            var v = sessionStorage.getItem(LOOP_KEY);
+            if (!v) return false;
+            var t = parseInt(v, 10);
+            if (isNaN(t) || (Date.now() - t) > LOOP_TTL) {
+                sessionStorage.removeItem(LOOP_KEY);
+                return false;
+            }
+            return true;
+        } catch (e) { return false; }
+    }
+    function marcarSentinela() {
+        try { sessionStorage.setItem(LOOP_KEY, String(Date.now())); } catch (e) {}
+    }
+    function limparSentinela() {
+        try { sessionStorage.removeItem(LOOP_KEY); } catch (e) {}
+    }
 
-/* ---------- LOGIN: validação em tempo real ---------- */
-var lemail = document.getElementById('lemail');
-var lpass  = document.getElementById('lpass');
-var lbtn   = document.getElementById('lbtn');
-var lmsg   = document.getElementById('lmsg');
-var lcEmail = document.getElementById('lcampoEmail');
-var lcPass  = document.getElementById('lcampoPass');
+    // Origin do blog: destino do handoff/bridge. Constante interna
+    // do IIFE — cross-worker exige URL absoluta (app.* e blog.*
+    // são sites distintos sob a Public Suffix List de workers.dev).
+    var BLOG_ORIGIN = 'https://blog.updance.workers.dev';
 
-function verificarLogin(){
-  var e = lemail.value.trim();
-  var s = lpass.value;
-  setEstado(lcEmail, !e ? '' : (emailValido(e) ? 'ok' : 'err'));
-  setEstado(lcPass,  !s ? '' : (s.length >= 8 ? 'ok' : 'err'));
-  lbtn.disabled = !(emailValido(e) && s.length >= 8);
-}
-lemail.addEventListener('input', verificarLogin);
-lpass .addEventListener('input', verificarLogin);
-lpass .addEventListener('keydown', function(e){ if (e.key === 'Enter' && !lbtn.disabled) lbtn.click(); });
+    function irParaLogin(motivo) {
+        console.warn('[udx-apps-guard] sem sessão válida (' + motivo + ') → bridge');
+        marcarSentinela();
+        // Bridge decide: se blog.* tiver sessão, faz handoff via KV
+        // compartilhado e retorna a esta mesma URL com cookie em app.*;
+        // se não tiver, redireciona para /entrar/ em blog.*.
+        location.href = BLOG_ORIGIN
+            + '/api/session/bridge?next='
+            + encodeURIComponent(location.href);
+    }
+    function mostrarFallback(motivo) {
+        console.error('[udx-apps-guard] loop detectado (' + motivo + ') — exibindo fallback');
+        limparSentinela();
+        if (loopFallback) loopFallback.hidden = false;
+    }
 
-lbtn.addEventListener('click', function(){
-  setMsg(lmsg,'','');
-  lbtn.disabled = true;
-  post('/api/member/login', { email: lemail.value.trim(), password: lpass.value })
-    .then(d => {
-      if (d.ok) { location.href = udxDestinoPosLogin(); }   // rodada 20: vitrine de apps quando veio dos apps
-      else      { setMsg(lmsg,'err', d.erro || 'Falha no login.'); verificarLogin(); }
-    })
-    .catch(() => { setMsg(lmsg,'err','Falha de conexão.'); verificarLogin(); });
-});
+    fetch('/api/me', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (u) {
+            if (!u || !u.email) {
+                if (lerSentinela()) { mostrarFallback('retorno sem sessão'); return; }
+                irParaLogin('sem email no payload');
+                return;
+            }
+            // Sessão confirmada — limpa qualquer sentinela residual.
+            limparSentinela();
 
-/* ---------- "Esqueci minha senha" (usa o mesmo campo de e-mail) ---------- */
-var esqueci = document.getElementById('esqueci');
-if (esqueci) {
-  esqueci.addEventListener('click', function(){
-    var em = lemail.value.trim();
-    if (!emailValido(em)) { setMsg(lmsg,'err','Digite seu e-mail acima primeiro.'); lemail.focus(); return; }
-    setMsg(lmsg,'','');
-    post('/api/member/forgot', { email: em })
-      .then(() => setMsg(lmsg,'ok','Se este e-mail estiver cadastrado, enviaremos um link para redefinir a senha.'))
-      .catch(() => setMsg(lmsg,'err','Falha de conexão.'));
-  });
-}
+            var types = (Array.isArray(u.types) && u.types.length)
+                ? u.types
+                : [u.type || 'Free'];
 
-/* ---------- (mantido) magic link opcional, só se o elemento existir ---------- */
-var magic = document.getElementById('magic');
-if (magic) {
-  magic.addEventListener('click', function(){
-    var em = lemail.value.trim();
-    if (!emailValido(em)) { setMsg(lmsg,'err','Digite seu e-mail acima primeiro.'); return; }
-    setMsg(lmsg,'','');
-    post('/api/auth/request', { email: em })
-      .then(() => setMsg(lmsg,'ok','Se este e-mail tiver acesso, enviamos um link para entrar.'))
-      .catch(() => setMsg(lmsg,'err','Falha de conexão.'));
-  });
-}
+            typeBadgeLabel.textContent = types.join(' · ');
+            typeBadge.hidden = false;
 
-/* ---------- CRIAR CONTA: validação em tempo real + força ---------- */
-var cnome  = document.getElementById('cnome');
-var cemail = document.getElementById('cemail');
-var cfone  = document.getElementById('cfone');
-var cpass  = document.getElementById('cpass');
-var cbtn   = document.getElementById('cbtn');
-var cmsg   = document.getElementById('cmsg');
-var cforca = document.getElementById('cforca');
-var cdica  = document.getElementById('cdica');
-var ccEmail = document.getElementById('ccampoEmail');
-var ccPass  = document.getElementById('ccampoPass');
-
-function pontuar(s){
-  var pts = 0;
-  if (s.length >= 8)  pts++;
-  if (s.length >= 12) pts++;
-  if (/[A-Z]/.test(s) && /[a-z]/.test(s)) pts++;
-  if (/\d/.test(s) && /[^A-Za-z0-9]/.test(s)) pts++;
-  return Math.min(pts, 4);
-}
-function verificarCriar(){
-  var e = cemail.value.trim();
-  var s = cpass.value;
-
-  // e-mail
-  setEstado(ccEmail, !e ? '' : (emailValido(e) ? 'ok' : 'err'));
-
-  // força + estado
-  cforca.className = 'forca' + (s ? ' n' + pontuar(s) : '');
-  if (!s)                setEstado(ccPass, '');
-  else if (s.length < 8) setEstado(ccPass, 'err');
-  else                   setEstado(ccPass, 'ok');
-
-  // dica
-  if (!s)                setDica(cdica, '', '');
-  else if (s.length < 8) setDica(cdica, 'A senha precisa ter ao menos 8 caracteres.', 'err', 'mdi-close-circle-outline');
-  else if (pontuar(s) <= 1) setDica(cdica, 'Senha fraca — combine letras, números e símbolos.', '', 'mdi-alert-outline');
-  else if (pontuar(s) === 2) setDica(cdica, 'Senha razoável.', '', 'mdi-shield-half-full');
-  else                   setDica(cdica, 'Senha forte.', 'ok', 'mdi-shield-check-outline');
-
-  cbtn.disabled = !(emailValido(e) && s.length >= 8);
-}
-cemail.addEventListener('input', verificarCriar);
-cpass .addEventListener('input', verificarCriar);
-cpass .addEventListener('keydown', function(e){ if (e.key === 'Enter' && !cbtn.disabled) cbtn.click(); });
-
-cbtn.addEventListener('click', function(){
-  setMsg(cmsg,'','');
-  cbtn.disabled = true;
-  post('/api/member/register', {
-    name:  cnome.value.trim(),
-    email: cemail.value.trim(),
-    phone: cfone.value.trim(),
-    password: cpass.value
-  }).then(d => {
-    if (d.ok) { setMsg(cmsg,'ok','Conta criada! Enviamos um e-mail para você ativar a conta.'); }
-    else      { setMsg(cmsg,'err', d.erro || 'Não foi possível criar a conta.'); }
-  }).catch(() => setMsg(cmsg,'err','Falha de conexão.'))
-    .finally(() => verificarCriar());
-});
-
-/* ---------- mensagens de status (URL ?status=...) ---------- */
-var st = new URLSearchParams(location.search).get('status');
-var avisos = {
-  confirmado: ['ok',  'Conta ativada! Agora você já pode entrar.'],
-  redefinida: ['ok',  'Senha redefinida! Faça login com a nova senha.'],
-  invalido:   ['err', 'Link inválido ou já utilizado.'],
-  expirado:   ['err', 'Seu link expirou. Tente novamente.']
-};
-if (avisos[st]) setMsg(lmsg, avisos[st][0], avisos[st][1]);
-
-/* estado inicial dos botões */
-verificarLogin();
-verificarCriar();
-</script>
-<script>
-  /* ══ Acordeão das features do painel esquerdo — click/touch ══ */
-  (function(){
-    var heads = document.querySelectorAll('.auth-feature .auth-feature-head');
-    if (!heads.length) return;
-
-    heads.forEach(function(head){
-      head.addEventListener('click', function(){
-        var item = head.closest('.auth-feature');
-        if (!item) return;
-        var willOpen = !item.classList.contains('is-open');
-
-        /* Fecha os demais para comportamento acordeão (um por vez) */
-        document.querySelectorAll('.auth-feature.is-open').forEach(function(other){
-          if (other !== item){
-            other.classList.remove('is-open');
-            var otherHead = other.querySelector('.auth-feature-head');
-            if (otherHead) otherHead.setAttribute('aria-expanded','false');
-          }
+            userEmail.textContent = u.email;
+            userChip.hidden = false;
+        })
+        .catch(function (err) {
+            console.error('[udx-apps-guard] falha em /api/me:', err);
+            if (lerSentinela()) { mostrarFallback('erro persistente'); return; }
+            irParaLogin('exceção no fetch/parse');
         });
 
-        item.classList.toggle('is-open', willOpen);
-        head.setAttribute('aria-expanded', String(willOpen));
-      });
+    if (btnSair) {
+        btnSair.addEventListener('click', function () {
+            limparSentinela();
+            fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
+                .catch(function () {})
+                .finally(function () { location.href = '/'; });
+        });
+    }
+}());
+
+(function () { var y = document.getElementById("udx-year"); if (y) y.textContent = new Date().getFullYear(); }());;
+
+(function () {
+    "use strict";
+    var btn = document.getElementById("btnMobileMenu");
+    var nav = document.getElementById("mobileNav");
+    if (!btn || !nav) return;
+    btn.addEventListener("click", function () {
+        var isOpen = nav.classList.toggle("open");
+        btn.setAttribute("aria-expanded", isOpen);
+        var icon = btn.querySelector(".mdi");
+        icon.classList.toggle("mdi-menu", !isOpen);
+        icon.classList.toggle("mdi-close", isOpen);
     });
-  })();
+    nav.querySelectorAll("a").forEach(function (a) {
+        a.addEventListener("click", function () {
+            nav.classList.remove("open");
+            btn.setAttribute("aria-expanded", "false");
+            var ic = btn.querySelector(".mdi");
+            ic.classList.add("mdi-menu");
+            ic.classList.remove("mdi-close");
+        });
+    });
+}());
+
+(function () {
+    "use strict";
+    var btn = document.getElementById("toTop");
+    if (!btn) return;
+    window.addEventListener("scroll", function () {
+        btn.classList.toggle("show", window.pageYOffset > 600);
+    }, { passive: true });
+    btn.addEventListener("click", function () {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+}());
+
+/* FAB radial — aba inicial "destaques" (Apps) */
+(function () {
+    "use strict";
+
+    var fab    = document.getElementById("udxFab");
+    var radial = document.getElementById("udxFabRadial");
+    var core   = document.getElementById("udxFabCore");
+    if (!fab || !radial || !core) return;
+
+    var tabsContainer = fab.querySelector(".udx-fab__tabs");
+    var thumb         = fab.querySelector(".udx-fab__tabs-thumb");
+    var tabs          = fab.querySelectorAll(".udx-fab__tab");
+
+    var PANES = {
+        trilhas: [
+            { pos:"tl",  icon:"mdi-compass-outline",                    label:"Trilhas",  href:"/src/tracks/trilhas.html"  },
+            { pos:"top", icon:"mdi-newspaper-variant-multiple-outline", label:"Recentes", href:"#recentes" },
+            { pos:"tr",  icon:"mdi-message-video",                      label:"Clube",    href:"#clube"    },
+            { pos:"bl",  icon:"mdi-account-outline",                    label:"Acessar",  href:"#acessarHref" },
+            { pos:"br",  icon:"mdi-arrow-up",                           label:"Topo",     href:"#topo"     }
+        ],
+        destaques: [
+            /*{ pos:"tl",  icon:"mdi-human-greeting",        label:"Performance",    href:"https://app.updance.workers.dev" },*/
+            { pos:"tl",  icon:"mdi-human-greeting",        label:"Performance",    href:"#performance" },
+            { pos:"top", icon:"mdi-metronome-tick",        label:"Ritmo",          href:"#ritmo"       },
+            { pos:"tr",  icon:"mdi-head-snowflake",        label:"Percepção",      href:"#percepcao"   },
+            /*{ pos:"bl",  icon:"mdi-cog-sync",              label:"Composição",     href:"#composicao"  },*/
+            { pos:"bl",  icon:"mdi-apps",                  label:"Apps",           href:"/src/apps/apps.html"  },
+            { pos:"br",  icon:"mdi-consolidate",           label:"Movimento",      href:"#movimento"   }
+        ],
+        clube: [
+            { pos:"tl",  icon:"mdi-map-marker-path",       label:"Guias",     href:"#guias"     },
+            { pos:"top", icon:"mdi-school-outline",        label:"Tutoriais", href:"#tutoriais" },
+            { pos:"tr",  icon:"mdi-book-open-variant",     label:"Ebooks",    href:"#ebooks"    },
+            /*{ pos:"bl",  icon:"mdi-lightbulb-on-outline",  label:"Dicas",     href:"#dicas"     },*/
+            { pos:"bl",  icon:"mdi-card-account-details-star-outline",  label:"Clube",     href:"/src/clube/clube.html"     },
+            { pos:"br",  icon:"mdi-lan-connect",      label:"Cursos",    href:"#cursos"    }
+        ]
+    };
+
+    var swapLock = false;
+    function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+
+    function renderPane(name){
+        var items = radial.querySelectorAll(".udx-fab__item");
+        for (var i = 0; i < items.length; i++) items[i].remove();
+        PANES[name].forEach(function(it){
+            var a = document.createElement("a");
+            a.className = "udx-fab__item udx-fab__item--" + it.pos;
+            a.href = it.href;
+            a.setAttribute("aria-label", it.label);
+            a.innerHTML = '<span class="mdi ' + it.icon + '" aria-hidden="true"></span><em>' + it.label + '</em>';
+            a.addEventListener("click", closeRadial);
+            radial.insertBefore(a, core);
+        });
+        fab.setAttribute("data-pane", name);
+    }
+    function moveThumbTo(tab){
+        var tabsRect = tabsContainer.getBoundingClientRect();
+        var tabRect  = tab.getBoundingClientRect();
+        thumb.style.width = tabRect.width + "px";
+        thumb.style.transform = "translateX(" + (tabRect.left - tabsRect.left) + "px)";
+    }
+    function updateVisibility(){
+        var threshold = Math.max(window.innerHeight * 0.6, 380);
+        var show = window.pageYOffset > threshold;
+        fab.classList.toggle("is-visible", show);
+        fab.setAttribute("aria-hidden", show ? "false" : "true");
+        if (!show) closeRadial();
+    }
+    window.addEventListener("scroll", updateVisibility, { passive: true });
+    window.addEventListener("resize", updateVisibility);
+    updateVisibility();
+
+    function openRadial(){
+        radial.classList.add("is-open");
+        fab.classList.add("is-open");
+        core.setAttribute("aria-expanded", "true");
+        core.querySelector(".udx-fab__core-icon").classList.replace("mdi-menu", "mdi-close");
+        requestAnimationFrame(function(){
+            var active = fab.querySelector(".udx-fab__tab.is-active");
+            if (active) moveThumbTo(active);
+        });
+    }
+    function closeRadial(){
+        radial.classList.remove("is-open", "is-collapsing");
+        fab.classList.remove("is-open");
+        core.setAttribute("aria-expanded", "false");
+        var ic = core.querySelector(".udx-fab__core-icon");
+        if (ic.classList.contains("mdi-close")) ic.classList.replace("mdi-close", "mdi-menu");
+    }
+    async function substitutePane(paneName){
+        if (swapLock) return;
+        swapLock = true;
+        radial.classList.add("is-collapsing");
+        fab.setAttribute("data-pane", paneName);
+        await wait(420);
+        renderPane(paneName);
+        core.classList.remove("is-pulsing");
+        void core.offsetWidth;
+        core.classList.add("is-pulsing");
+        void radial.offsetWidth;
+        await wait(80);
+        radial.classList.remove("is-collapsing");
+        await wait(640);
+        swapLock = false;
+    }
+
+    core.addEventListener("click", function(e){
+        e.stopPropagation();
+        if (radial.classList.contains("is-open")) closeRadial();
+        else openRadial();
+    });
+    tabs.forEach(function(tab){
+        tab.addEventListener("click", function(e){
+            e.stopPropagation();
+            if (tab.classList.contains("is-active") && radial.classList.contains("is-open")) return;
+            tabs.forEach(function(t){
+                t.classList.remove("is-active");
+                t.setAttribute("aria-selected", "false");
+            });
+            tab.classList.add("is-active");
+            tab.setAttribute("aria-selected", "true");
+            moveThumbTo(tab);
+            if (radial.classList.contains("is-open")) substitutePane(tab.dataset.pane);
+            else { renderPane(tab.dataset.pane); openRadial(); }
+        });
+    });
+    document.addEventListener("click", function(e){ if (!fab.contains(e.target)) closeRadial(); });
+    window.addEventListener("resize", function(){
+        var active = fab.querySelector(".udx-fab__tab.is-active");
+        if (active) moveThumbTo(active);
+    });
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function(){
+            var active = fab.querySelector(".udx-fab__tab.is-active");
+            if (active) moveThumbTo(active);
+        });
+    }
+    renderPane("destaques");
+}());
+
+/* Reveal-on-scroll */
+(function () {
+    "use strict";
+    if (!("IntersectionObserver" in window)) return;
+    var els = document.querySelectorAll(".apps-hero, .apps-how, .apps-section, .apps-cta");
+    els.forEach(function (el) {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(14px)";
+        el.style.transition = "opacity 600ms ease, transform 600ms ease";
+    });
+    var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+            if (e.isIntersecting) {
+                e.target.style.opacity = "1";
+                e.target.style.transform = "translateY(0)";
+                io.unobserve(e.target);
+            }
+        });
+    }, { threshold: 0.08 });
+    els.forEach(function (el) { io.observe(el); });
+}());
 </script>
 </body>
 </html>
