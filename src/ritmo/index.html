@@ -767,10 +767,33 @@
     var userEmail      = document.getElementById('userEmail');
     var btnSair        = document.getElementById('sair');
 
+    /* Rodada 20 — sem sessão em app.*, o guard abre a bridge do blog (e não
+       /entrar/ direto): com sessão no blog, o handoff devolve a esta mesma
+       página sem novo login; sem sessão, a bridge abre /entrar/?next=… e,
+       depois do login, o usuário segue para a vitrine
+       (https://app.updance.workers.dev/). A sentinela (10 s, sessionStorage
+       de app.*) evita o ciclo página → bridge → adopt → página quando o
+       cookie de app.* não é gravado: na 2ª tentativa seguida vai ao login. */
+    var UDX_BLOG_ORIGIN = 'https://blog.updance.workers.dev';
+    var UDX_APPS_HOME   = 'https://app.updance.workers.dev/';
+    var UDX_GUARD_KEY   = 'udx-app-guard-bridge';
+    function irParaAcesso() {
+        var recente = false;
+        try {
+            var t = parseInt(sessionStorage.getItem(UDX_GUARD_KEY), 10);
+            recente = !isNaN(t) && (Date.now() - t) < 10000;
+            sessionStorage.setItem(UDX_GUARD_KEY, String(Date.now()));
+        } catch (e) {}
+        location.href = recente
+            ? UDX_BLOG_ORIGIN + '/entrar/?next=' + encodeURIComponent(UDX_APPS_HOME)
+            : UDX_BLOG_ORIGIN + '/api/session/bridge?next=' + encodeURIComponent(location.href);
+    }
+
     fetch('/api/me', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (u) {
-            if (!u || !u.email) { location.href = 'https://blog.updance.workers.dev/entrar/'; return; }
+            if (!u || !u.email) { irParaAcesso(); return; }
+            try { sessionStorage.removeItem(UDX_GUARD_KEY); } catch (e) {}   /* sessão confirmada */
 
             var types = (Array.isArray(u.types) && u.types.length)
                 ? u.types
