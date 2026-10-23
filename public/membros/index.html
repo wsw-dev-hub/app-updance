@@ -179,7 +179,7 @@
 <header class="members-topbar" aria-label="Identificação do membro">
     <img src="/images/icons/udx-icon.png" alt="">
     <span class="marca">Up Dance</span>
-    <span class="type-badge" id="typeBadge">
+    <span class="type-badge" id="typeBadge" hidden>
         <span class="mdi mdi-shield-star" aria-hidden="false"></span>
         <span id="typeBadgeLabel">—</span>
     </span>
@@ -307,15 +307,44 @@
                     à sua pergunta de hoje.
                 </p>
             </div>
-            <a href="https://blog.updance.workers.dev/" class="apps-section__link">
+            <a href="https://academy.updance.workers.dev/" class="apps-section__link">
                 Voltar ao blog <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
             </a>
         </div>
 
         <div class="apps-list">
+            <!-- App 00 — Guia de Treinos -->
+            <article class="app-card" id="movimento">
+                <div class="app-card__top">
+                    <div class="app-card__icon"><span class="mdi mdi-consolidate" aria-hidden="true"></span></div>
+                    <div>
+                        <span class="app-card__num">App 00 &middot; Prática guiada</span>
+                        <h3>Guia de Treinos</h3>
+                    </div>
+                </div>
+                <p class="app-card__desc">
+                    Um <b>App</b> pensado como ferramenta de apoio para iniciantes conhecerem a
+                    compreender como combinar utilizar &mdash; os fundamentos de forma variada, consciênte 
+                    e flúida, com feedbacks práticos.
+                </p>
+                <ul class="app-card__meta">
+                    <li><span class="mdi mdi-human-handsup" aria-hidden="true"></span> Consciência corporal</li>
+                    <li><span class="mdi mdi-gesture" aria-hidden="true"></span> Consciência do movimento</li>
+                    <li><span class="mdi mdi-check-decagram-outline" aria-hidden="true"></span> Avaliação de execução</li>
+                </ul>
+                <ul class="app-card__categories">
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 1</b> Movimentos isolados</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 2</b> Combinações curtas</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 3</b> Refinamento técnico</li>
+                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 4</b> Movimento integrado</li>
+                </ul>
+                <a href="/src/movement-lab/index.html" class="app-card__cta">
+                    Começar prática <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                </a>
+            </article>
 
             <!-- App 01 — Composição Coreográfica -->
-            <article class="app-card" id="coreografia">
+            <article class="app-card" id="coreografia" >
                 <div class="app-card__top">
                     <div class="app-card__icon"><span class="mdi mdi-rotate-orbit" aria-hidden="true"></span></div>
                     <div>
@@ -339,8 +368,9 @@
                     <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 3</b> Articulação entre frases</li>
                     <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 4</b> Densidade da composição </li>
                 </ul>
-                <a href="/src/composicao/index.html" class="app-card__cta">
-                    Abrir análise <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                <!--<a href="/src/composicao/index.html" class="app-card__cta">-->
+                <a href="#" class="app-card__cta">
+                    Em Breve <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
                 </a>
             </article>
 
@@ -369,8 +399,9 @@
                     <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 3</b> Intensidade e dinâmica</li>
                     <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Eixo 4</b> Presença e sustentação</li>
                 </ul>
-                <a href="/src/performer-analyzer/index.html" class="app-card__cta">
-                    Abrir avaliação <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                <!--<a href="/src/performer-analyzer/index.html" class="app-card__cta">-->
+                <a href="#" class="app-card__cta">
+                    Em Breve <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
                 </a>
             </article>
 
@@ -399,8 +430,9 @@
                     <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Modo 3</b> Variação de BPM</li>
                     <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Modo 4</b> Treino de escuta</li>
                 </ul>
-                <a href="/src/ritmo/index.html" class="app-card__cta">
-                    Abrir metrônomo <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                <!--<a href="/src/ritmo/index.html" class="app-card__cta">-->
+                <a href="#" class="app-card__cta">
+                    Em Breve <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
                 </a>
             </article>
 
@@ -429,8 +461,9 @@
                     <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Camada 3</b> Inteligência espacial</li>
                     <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Camada 4</b> Perfil predominante + secundário</li>
                 </ul>
-                <a href="/src/percepcao/index.html" class="app-card__cta">
-                    Fazer diagnóstico <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                <!--<a href="/src/percepcao/index.html" class="app-card__cta">-->
+                <a href="#"" class="app-card__cta">
+                    Em Breve <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
                 </a>
             </article>
 
@@ -459,38 +492,9 @@
                     <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 3</b> Refinamento técnico</li>
                     <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 4</b> Movimento integrado</li>
                 </ul>
-                <a href="/apps/movimento" class="app-card__cta">
-                    Começar prática <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
-                </a>
-            </article>
-
-            <!-- App 06 — Guia de Treinos -->
-            <article class="app-card" id="movimento">
-                <div class="app-card__top">
-                    <div class="app-card__icon"><span class="mdi mdi-consolidate" aria-hidden="true"></span></div>
-                    <div>
-                        <span class="app-card__num">App 05 &middot; Prática guiada</span>
-                        <h3>Guia de Treinos</h3>
-                    </div>
-                </div>
-                <p class="app-card__desc">
-                    Disponibiliza uma série de movimentos para refinar a <b>consciência corporal</b> e a
-                    <b>consciência do movimento</b> &mdash; a plataforma sugere, o usuário replica, e a
-                    execução é avaliada em relação ao que foi proposto.
-                </p>
-                <ul class="app-card__meta">
-                    <li><span class="mdi mdi-human-handsup" aria-hidden="true"></span> Consciência corporal</li>
-                    <li><span class="mdi mdi-gesture" aria-hidden="true"></span> Consciência do movimento</li>
-                    <li><span class="mdi mdi-check-decagram-outline" aria-hidden="true"></span> Avaliação de execução</li>
-                </ul>
-                <ul class="app-card__categories">
-                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 1</b> Movimentos isolados</li>
-                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 2</b> Combinações curtas</li>
-                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 3</b> Refinamento técnico</li>
-                    <li><span class="mdi mdi-circle-medium" aria-hidden="true"></span><b>Série 4</b> Movimento integrado</li>
-                </ul>
-                <a href="/src/movement-lab/index.html" class="app-card__cta">
-                    Começar prática <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
+                <!--<a href="/apps/movimento" class="app-card__cta">-->
+                <a href="#" class="app-card__cta">
+                    Em Breve <span class="mdi mdi-arrow-right" aria-hidden="true"></span>
                 </a>
             </article>
 
@@ -647,16 +651,17 @@
      • GET /api/me     → sem email → location.href = '/entrar/'
      • Multi-tipo      → types.join(' · ') no badge
      • POST /api/member/logout → location.href = '/'
-   Sentinela em sessionStorage impede que o guard dispare dois
-   redirects consecutivos sem uma sessão válida no meio — o que
-   quebra qualquer ciclo /apps/ ↔ /entrar/ (ex.: /entrar/ com
-   auto-redirect para /apps/ quando detecta cookie).
+   Rodada 22b — contador de tentativas sem sessão (sessionStorage):
+   1ª → bridge do hub; 2ª seguida → /entrar/ deste ambiente;
+   3ª seguida → aviso (laço real: cookie de app.* não gravado).
+   Redirecionamentos usam location.replace e a sessão é revalidada
+   quando a página volta pelo cache do navegador (pageshow).
 ───────────────────────────────────────────────────────────── */
 (function () {
     'use strict';
 
     var LOOP_KEY  = 'udx-apps-guard-loop';
-    var LOOP_TTL  = 10000; // ms: sentinela expira em 10s (proteção contra travas antigas)
+    var LOOP_TTL  = 30000; // ms: tentativas dentro desta janela contam como o mesmo ciclo
 
     var typeBadge      = document.getElementById('typeBadge');
     var typeBadgeLabel = document.getElementById('typeBadgeLabel');
@@ -665,20 +670,16 @@
     var btnSair        = document.getElementById('sair');
     var loopFallback   = document.getElementById('loopFallback');
 
-    function lerSentinela() {
+    /* Rodada 22b — nº da tentativa sem sessão dentro de LOOP_TTL.
+       Valor antigo (só o timestamp) é lido como 1ª tentativa. */
+    function registrarTentativa() {
+        var n = 1;
         try {
-            var v = sessionStorage.getItem(LOOP_KEY);
-            if (!v) return false;
-            var t = parseInt(v, 10);
-            if (isNaN(t) || (Date.now() - t) > LOOP_TTL) {
-                sessionStorage.removeItem(LOOP_KEY);
-                return false;
-            }
-            return true;
-        } catch (e) { return false; }
-    }
-    function marcarSentinela() {
-        try { sessionStorage.setItem(LOOP_KEY, String(Date.now())); } catch (e) {}
+            var v = JSON.parse(sessionStorage.getItem(LOOP_KEY) || 'null');
+            if (v && typeof v.t === 'number' && (Date.now() - v.t) <= LOOP_TTL) n = (v.n || 1) + 1;
+            sessionStorage.setItem(LOOP_KEY, JSON.stringify({ t: Date.now(), n: n }));
+        } catch (e) {}
+        return n;
     }
     function limparSentinela() {
         try { sessionStorage.removeItem(LOOP_KEY); } catch (e) {}
@@ -688,27 +689,30 @@
     // é outro worker. Deve coincidir com UDX_ENVS.academy.origin.
     var HUB_ORIGIN = 'https://academy.updance.workers.dev';
 
-    function irParaLogin(motivo) {
-        console.warn('[udx-apps-guard] sem sessão válida (' + motivo + ') → bridge');
-        marcarSentinela();
-        // Bridge decide: com sessão no hub, faz o handoff e volta a esta
-        // mesma URL com cookie em app.*; sem sessão, abre o login do hub.
-        location.href = HUB_ORIGIN
-            + '/api/session/bridge?next='
-            + encodeURIComponent(location.href);
-    }
-    function mostrarFallback(motivo) {
-        console.error('[udx-apps-guard] loop detectado (' + motivo + ') — exibindo fallback');
-        limparSentinela();
-        if (loopFallback) loopFallback.hidden = false;
+    /* Sem sessão: 1ª tentativa → bridge do hub (com sessão no hub, handoff e
+       volta a esta URL; sem sessão, login do hub); 2ª seguida → login deste
+       ambiente, que sempre mostra o formulário a quem não tem sessão; 3ª
+       seguida → aviso. replace: a página sem sessão não fica no histórico. */
+    function semSessao(motivo) {
+        var n = registrarTentativa();
+        if (n >= 3) {
+            console.error('[udx-apps-guard] laço detectado (' + motivo + ') — exibindo aviso');
+            limparSentinela();
+            if (loopFallback) loopFallback.hidden = false;
+            return;
+        }
+        console.warn('[udx-apps-guard] sem sessão válida (' + motivo + ') → ' + (n === 1 ? 'bridge' : 'login'));
+        location.replace(n === 1
+            ? HUB_ORIGIN + '/api/session/bridge?next=' + encodeURIComponent(location.href)
+            : '/entrar/');
     }
 
+    function verificarSessao() {
     fetch('/api/me', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (u) {
             if (!u || !u.email) {
-                if (lerSentinela()) { mostrarFallback('retorno sem sessão'); return; }
-                irParaLogin('sem email no payload');
+                semSessao('sem email no payload');
                 return;
             }
             // Sessão confirmada — limpa qualquer sentinela residual.
@@ -731,9 +735,14 @@
         })
         .catch(function (err) {
             console.error('[udx-apps-guard] falha em /api/me:', err);
-            if (lerSentinela()) { mostrarFallback('erro persistente'); return; }
-            irParaLogin('exceção no fetch/parse');
+            semSessao('exceção no fetch/parse');
         });
+    }
+
+    verificarSessao();
+    // Voltar/avançar pelo cache do navegador (bfcache) não reexecuta este
+    // script: a sessão é revalidada sempre que a página é restaurada.
+    window.addEventListener('pageshow', function (ev) { if (ev.persisted) verificarSessao(); });
 
     /* Rodada 22 — "Sair": encerra a sessão (POST /api/member/logout apaga
        msess:<sid>, compartilhada por todos os ambientes) e abre o login DESTE
