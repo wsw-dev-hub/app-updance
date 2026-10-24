@@ -7,11 +7,715 @@
    aqui é mobile-first (coluna única) e os ajustes por largura ficam
    na grade oficial de breakpoints, em mediaQuery.css.
 
-   Tudo é escopado em .mlab / .page-movement-lab — nenhuma regra
-   desta folha alcança outras páginas do ecossistema.
+   Folha carregada só por esta página. Tudo é escopado em .mlab /
+   .page-movement-lab, exceto a seção 0 (base das peças de app, rodada 24),
+   que vale para a página inteira.
 
    Tokens consumidos de blog.css: --udx-*, --seg-* (via .page-apps).
 ================================================================ */
+
+
+/* ================================================================
+   0) BASE DAS PEÇAS DE APP  (rodada 24)
+   ----------------------------------------------------------------
+   Na reorganização das folhas compartilhadas, saíram — sem ir para outro
+   arquivo — as peças usadas por esta página: em format.css, título,
+   cards, campos, botões .btn-udx-*, progresso, chaves, vídeo, linha do
+   tempo, gráficos, tooltip, #output e o tema claro dessas peças; em
+   blog.css, os tokens complementares (--udx-cyan, --bs-indigo, --udx-grad-*,
+   --udx-ring-fab e as sombras com brilho índigo). Além disso, format.css
+   ganhou um :root que muda valores antes vindos de blog.css
+   (--udx-spark-blue #6f42c1 → #FA33A1, raios 10/16 → 14/22px, sombra de
+   cartão e --udx-blood-red).
+   As regras voltam aqui com o texto original. Esta folha só é carregada
+   por esta página e vem antes de mediaQuery.css, como format.css.
+   Os tokens valem só no conteúdo (topo, área principal, modal e tooltip):
+   cabeçalho, rodapé e menu flutuante continuam com os valores novos.
+================================================================ */
+
+/* 0a) Tokens do conteúdo */
+:where(main, .apps-hero, .modal, .udx-chart-tooltip) {
+  /* valores de blog.css que o :root novo de format.css passou a sobrescrever */
+  --udx-blood-red:     #d60126;
+  --udx-spark-blue:    #6f42c1;
+  --udx-radius-md:     10px;
+  --udx-radius-lg:     16px;
+  --udx-shadow-card:   0 4px 28px rgba(0, 0, 0, 0.42);
+
+  /* removidos de blog.css (texto original) */
+  /* ── Complementos UDX usados pela página de análise ── */
+  --udx-orange-light: #FF8442;
+  --udx-cyan:         #66FFFF;
+  --bs-indigo:        #6610f2;
+
+  /* Degradês oficiais (espelham as pílulas do FAB) */
+  --udx-grad-trilhas:  linear-gradient(135deg, var(--udx-primary-hot) 0%, var(--udx-blood-red) 100%);
+  --udx-grad-apps:     linear-gradient(135deg, var(--udx-primary)     0%, var(--bs-indigo)     100%);
+  --udx-grad-clube:    linear-gradient(135deg, var(--udx-spark-blue)  0%, var(--udx-bg-mid)    100%);
+  --udx-grad-fab-core: linear-gradient(135deg, var(--udx-primary)     0%, var(--udx-primary-hot) 100%);
+  --udx-ring-fab:      0 0 0 6px rgba(2, 2, 26, 0.55);
+
+  /* OVERRIDE — as duas sombras abaixo substituem as versões simples
+     declaradas acima neste mesmo :root, adicionando o glow indigo
+     da assinatura "Apps/Destaques" usada no heading/progress/toggles. */
+  --udx-border-hover: rgba(102, 16, 242, 0.42);
+  --udx-shadow-hover: 0 10px 40px rgba(102, 16, 242, 0.32),
+                      0 0 0 1px rgba(102, 16, 242, 0.22);
+  --udx-shadow-btn:   0 4px 18px rgba(191, 4, 73, 0.42),
+                      0 0 24px rgba(102, 16, 242, 0.18);
+}
+
+/* 0b) Peças das páginas de app — removidas de format.css (texto original) */
+/* ───────── Título principal ─────────
+           Underline usa o degradê oficial da pílula "Trilhas" (rosa
+           choque → vermelho sangue), o mesmo do FAB → primeira aba. */
+        h1.page-heading {
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: 0.2px;
+            margin-bottom: 0.4em;
+        }
+        h1.page-heading::after {
+            content: "";
+            display: block;
+            width: 96px;
+            height: 5px;
+            margin: 16px auto 0;
+            border-radius: 3px;
+            /* Sublinhado do título carrega a assinatura "Apps/Destaques" do FAB —
+               é o ponto de maior peso visual da página e ancora a identidade
+               rosa-opaco → indigo no topo. */
+            background-image: var(--udx-grad-apps);
+            box-shadow: 0 0 22px rgba(102, 16, 242, 0.55);   /* glow indigo amplificado */
+        }
+
+        h3 {
+            color: var(--udx-text);
+            font-weight: 600;
+            margin-top: 0;
+        }
+
+        .text-muted { color: var(--udx-text-muted) !important; }
+
+        /* ───────── Cards ───────── */
+        .card.udx-card {
+            background: rgba(2, 2, 26, 0.62);
+            border: 1px solid var(--udx-border);
+            border-radius: var(--udx-radius-md);
+            box-shadow: var(--udx-shadow-card);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            transition: border-color 280ms ease, box-shadow 280ms ease;
+        }
+        .card.udx-card:hover {
+            border-color: var(--udx-border-hover);
+            box-shadow: var(--udx-shadow-hover), 0 0 22px rgba(250, 51, 161, 0.18);
+        }
+        .card.udx-card .card-title,
+        .card.udx-card .card-body h5,
+        .card.udx-card .card-body h6 {
+            color: var(--udx-text);
+            font-weight: 600;
+        }
+
+        /* ───────── Inputs (file) ───────── */
+        .form-control {
+            background-color: rgba(2, 2, 26, 0.65);
+            border: 1.5px solid var(--udx-border);
+            color: var(--udx-text);
+            border-radius: var(--udx-radius-sm);
+            transition: border-color 220ms ease, box-shadow 220ms ease;
+        }
+        .form-control:focus {
+            background-color: rgba(2, 2, 26, 0.85);
+            border-color: var(--udx-primary-hot);
+            color: var(--udx-text);
+            box-shadow: 0 0 0 0.2rem rgba(250, 51, 161, 0.20);
+        }
+        .form-control::file-selector-button {
+            background: var(--udx-accent);
+            color: #fff;
+            border: 0;
+            padding: 6px 14px;
+            margin-right: 12px;
+            border-radius: var(--udx-radius-xs);
+            font-weight: 500;
+            transition: background-color 240ms ease;
+        }
+        .form-control::file-selector-button:hover {
+            background: var(--udx-primary-hot);
+        }
+
+        /* ───────── Selects (dropdowns) ─────────
+           Mesmas propriedades que .form-control recebe acima — o token vem do
+           projeto, a métrica (padding 2.25rem à direita) e a SETA continuam do
+           Bootstrap. A seta NÃO é sobrescrita de propósito: o BS 5.3 a troca por
+           tema em `[data-bs-theme=dark] .form-select` (spec 0,2,0), que venceria
+           um override feito aqui em `.form-select` (0,1,0) — resultado seria
+           seta clara sobre fundo branco no modo claro. */
+        .form-select {
+            background-color: rgba(2, 2, 26, 0.65);
+            border: 1.5px solid var(--udx-border);
+            color: var(--udx-text);
+            border-radius: var(--udx-radius-sm);
+            transition: border-color 220ms ease, box-shadow 220ms ease;
+        }
+        .form-select:focus {
+            background-color: rgba(2, 2, 26, 0.85);
+            border-color: var(--udx-primary-hot);
+            color: var(--udx-text);
+            box-shadow: 0 0 0 0.2rem rgba(250, 51, 161, 0.20);
+        }
+        /* O popup de <option> é do SO. `color-scheme: dark` (já emitido pelo BS
+           em [data-bs-theme=dark]) resolve em Chromium/Firefox atuais; as regras
+           abaixo cobrem os motores que ainda herdam a cor do elemento. */
+        [data-bs-theme="dark"] .form-select option {
+            background-color: #02021a;
+            color: var(--udx-text);
+        }
+
+        /* Rótulo do campo — espelha o peso de .form-check-label dos toggles
+           vizinhos, com o respiro que o <select> pede acima de si. */
+        .udx-field__label {
+            display: block;
+            margin-bottom: 6px;
+            color: var(--udx-text);
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        /* ───────── Botões ─────────
+           btn-udx-primary espelha o botão flutuante (FAB core) do blog:
+           degradê rosa opaco → rosa choque, anel escuro de profundidade
+           e brilho rosa intensificado no hover. */
+        .btn { margin-bottom: 0; }
+
+        .btn-udx-primary {
+            background-image: var(--udx-grad-fab-core);
+            color: #fff;
+            border: none;
+            font-weight: 600;
+            border-radius: var(--udx-radius-sm);
+            padding: 10px 18px;
+            box-shadow: var(--udx-shadow-btn), var(--udx-ring-fab);
+            transition: transform 220ms ease, box-shadow 280ms ease, filter 280ms ease;
+        }
+        .btn-udx-primary:hover:not(:disabled) {
+            color: #fff;
+            filter: brightness(1.10) saturate(1.05);
+            /* Glow extra agora puxa pro indigo (assinatura Apps/Destaques),
+               somado ao já-rosa do --udx-shadow-btn — duplo destaque na CTA. */
+            box-shadow: var(--udx-shadow-hover), var(--udx-ring-fab), 0 0 28px rgba(102, 16, 242, 0.55);
+            transform: translateY(-1px);
+        }
+        .btn-udx-primary:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* btn-udx-warning espelha a assinatura da pílula "Clube"
+           (spark blue → marinho) — sinaliza a ação secundária com
+           uma identidade visualmente distinta das ações primárias. */
+        .btn-udx-warning {
+            background-image: var(--udx-grad-clube);
+            color: #fff;
+            border: none;
+            font-weight: 600;
+            border-radius: var(--udx-radius-sm);
+            padding: 10px 18px;
+            box-shadow: 0 4px 16px rgba(111, 66, 193, 0.45), var(--udx-ring-fab);
+            transition: filter 220ms ease, box-shadow 280ms ease, transform 220ms ease;
+        }
+        .btn-udx-warning:hover {
+            color: #fff;
+            filter: brightness(1.10);
+            box-shadow: 0 6px 22px rgba(111, 66, 193, 0.55), var(--udx-ring-fab);
+            transform: translateY(-1px);
+        }
+
+        /* btn-udx-success usa a assinatura da pílula "Apps/Destaques"
+           (rosa opaco → indigo) — destaque editorial para o produto
+           final (JSON exportado). */
+        .btn-udx-success {
+            background-image: var(--udx-grad-apps);
+            color: #fff;
+            border: none;
+            font-weight: 600;
+            border-radius: var(--udx-radius-sm);
+            padding: 10px 18px;
+            box-shadow: 0 4px 16px rgba(102, 16, 242, 0.45), var(--udx-ring-fab);
+            transition: filter 220ms ease, box-shadow 280ms ease, transform 220ms ease;
+        }
+        .btn-udx-success:hover {
+            color: #fff;
+            filter: brightness(1.10);
+            box-shadow: 0 6px 22px rgba(102, 16, 242, 0.55), var(--udx-ring-fab);
+            transform: translateY(-1px);
+        }
+
+        .btn-udx-info {
+            background: transparent;
+            color: var(--udx-text);
+            border: 1.5px solid var(--udx-text);
+            font-weight: 500;
+            border-radius: var(--udx-radius-sm);
+            padding: 10px 18px;
+        }
+        .btn-udx-info:hover {
+            background: rgba(223, 224, 242, 0.10);
+            color: #fff;
+            border-color: #fff;
+        }
+
+        /* ───────── Status / textos auxiliares ─────────
+           #fpsDisplay vira uma micro-pílula com a assinatura "Trilhas",
+           sinalizando o dado de calibragem com a mesma identidade
+           visual do botão flutuante. */
+        #fpsDisplay {
+            display: inline-block;
+            padding: 3px 12px;
+            border-radius: 999px;
+            background-image: var(--udx-grad-trilhas);
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 0.85rem;
+            letter-spacing: 0.3px;
+            box-shadow: 0 2px 10px rgba(250, 51, 161, 0.40);
+        }
+        #fpsDisplay:empty   { display: none; }      /* esconde antes do JS popular */
+        #preprocessStatus   { color: var(--udx-cyan); }
+        #processStatus      { color: var(--udx-orange-light); }
+        #status             { color: var(--udx-text-muted); }
+
+        /* ───────── Progress bar ─────────
+           Energia / movimento → assinatura "Apps/Destaques" (rosa opaco → indigo),
+           amarrando a barra ao mesmo destaque visual do heading e das seções
+           de gráfico. */
+        .progress {
+            background-color: rgba(223, 224, 242, 0.08);
+            height: 12px;
+            border-radius: 999px;
+            overflow: hidden;
+            box-shadow: inset 0 0 0 1px rgba(102, 16, 242, 0.18);
+        }
+        .progress-bar {
+            background-image: var(--udx-grad-apps);
+            color: #fff;
+            font-size: 11px;
+            font-weight: 600;
+            box-shadow:
+                inset 0 0 10px rgba(255, 255, 255, 0.18),
+                0 0 14px rgba(102, 16, 242, 0.40);    /* glow externo indigo */
+        }
+
+        /* ───────── Switches (toggles) ───────── */
+        .form-check-input {
+            background-color: rgba(223, 224, 242, 0.15);
+            border-color: var(--udx-border);
+            transition: background-image 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
+        }
+        /* Toggle ativo herda a assinatura "Apps/Destaques" — sinaliza o
+           estado "ligado" com a mesma dupla rosa-opaco → indigo do heading
+           e da progress bar, dando consistência total ao destaque da página. */
+        .form-check-input:checked {
+            background-image: var(--udx-grad-apps);
+            background-color: var(--bs-indigo);          /* fallback indigo */
+            border-color: var(--bs-indigo);
+            box-shadow: 0 0 14px rgba(102, 16, 242, 0.55);
+        }
+        .form-check-input:focus {
+            box-shadow: 0 0 0 0.2rem rgba(102, 16, 242, 0.28);
+            border-color: var(--bs-indigo);
+        }
+        .form-check-label { color: var(--udx-text); cursor: pointer; }
+
+        /* ───────── Vídeo / Canvas wrapper ─────────
+           O fpsCalculate.js controla dinamicamente o wrapper:
+             wrapper.style.aspectRatio = videoWidth / videoHeight
+             wrapper.style.width       = 100%
+             wrapper.style.height      = auto
+             wrapper.style.maxHeight   = 70vh
+           Também força canvas.style.width/height = 100%.
+           Aqui apenas definimos defaults compatíveis e garantimos que
+           tanto o <video> quanto o <canvas> preenchem o wrapper
+           preservando a proporção (object-fit: contain). Isso evita o
+           estouro vertical em vídeos retrato com maxHeight: 70vh. */
+        .video-canvas-wrapper {
+            position: relative;
+            width: 100%;
+            max-height: 70vh;            /* mesmo limite do JS — antes do <video> carregar */
+            aspect-ratio: 16 / 9;        /* placeholder até o JS reescrever */
+            border-radius: var(--udx-radius-md);
+            overflow: hidden;
+            background: #000;
+            box-shadow: var(--udx-shadow-card);
+            border: 1px solid var(--udx-border);
+        }
+        .video-canvas-wrapper > video,
+        .video-canvas-wrapper > canvas {
+            display: block;
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;        /* respeita a proporção do vídeo */
+        }
+        .video-canvas-wrapper > canvas {
+            pointer-events: none;
+        }
+
+        /* ───────── Timeline ───────── */
+        .timeline-container { color: var(--udx-text-muted); }
+        .timeline {
+            position: relative;
+            height: 14px;
+            background: rgba(223, 224, 242, 0.08);
+            border-radius: 999px;
+            border: 1px solid var(--udx-border);
+        }
+        .timeline-marker {
+            position: absolute;
+            top: 50%;
+            width: 24px;
+            height: 39px;
+            transform: translate(-50%, -50%);
+            border-radius: 5px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+        }
+        .timeline-marker.detection { background: var(--udx-cyan); width: 4px; }
+        .timeline-marker.start-marker {
+            background: var(--udx-cyan);
+            border: 2px solid #fff;
+        }
+        .timeline-marker.end-marker {
+            background: var(--udx-blood-red);
+            border: 2px solid #fff;
+        }
+        .timeline-playhead {
+            position: absolute;
+            top: 50%;
+            width: 2px;
+            height: 26px;
+            background: var(--udx-primary-hot);
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 8px var(--udx-primary-hot);
+        }
+        .timeline-keyframes {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+        }
+
+        /* Keyframes criados dinamicamente em fpsCalculate.js (drawKeyframes) */
+        .timeline-keyframe {
+            position: absolute;
+            top: 50%;
+            width: 2px;
+            height: 10px;
+            background: var(--udx-orange-light);
+            transform: translate(-50%, -50%);
+            opacity: 0.75;
+            border-radius: 1px;
+        }
+
+        /* Indicadores flutuantes de tempo (start/end) — criados em setupTimelineMarkers().
+           Aparecem acima dos marcadores ciano/vermelho e exibem o timestamp atual. */
+        .time-indicator {
+            position: absolute;
+            bottom: calc(100% + 6px);
+            transform: translateX(-50%);
+            padding: 3px 8px;
+            margin-bottom: 19px;
+            font-family: var(--udx-font);
+            font-size: 11px;
+            font-weight: 600;
+            color: #fff;
+            border-radius: 999px;
+            white-space: nowrap;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 200ms ease, transform 200ms ease;
+        }
+        .time-indicator.start-indicator {
+            background: var(--udx-cyan)!important;
+            color: var(--udx-bg)!important;
+        }
+        .time-indicator.end-indicator {
+            background: var(--udx-blood-red)!important;
+        }
+        .time-indicator.dragging {
+            opacity: 1;
+            transform: translateX(-50%) translateY(-2px);
+        }
+        /* Pequena seta apontando para o marcador */
+        .time-indicator::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0; height: 0;
+            border-left: 5px solid transparent;
+            border-right: 5px solid transparent;
+            border-top: 5px solid currentColor;
+        }
+        .time-indicator.start-indicator::after { color: var(--udx-cyan); }
+        .time-indicator.end-indicator::after   { color: var(--udx-blood-red); }
+
+        /* ───────── Seções de gráficos ───────── */
+        .chart-section {
+            position: relative;
+            padding: 24px 22px 18px;
+            margin-top: 2.5rem;
+            border: 1px solid var(--udx-border);
+            border-radius: var(--udx-radius-md);
+            background: rgba(2, 2, 26, 0.55);
+            box-shadow: var(--udx-shadow-card);
+            transition: border-color 280ms ease, box-shadow 280ms ease;
+        }
+        .chart-section:hover {
+            border-color: var(--udx-border-hover);
+            box-shadow: var(--udx-shadow-hover), 0 0 22px rgba(250, 51, 161, 0.18);
+        }
+        .chart-section h3 {
+            position: relative;
+            padding-left: 16px;
+            margin-bottom: 6px;
+        }
+        /* Barra lateral usa a assinatura da pílula "Apps/Destaques" do FAB
+           (rosa opaco → indigo) — marca cada seção como conteúdo de
+           destaque, espelhando a 2ª aba do botão flutuante do blog. */
+        .chart-section h3::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 4px;
+            bottom: 4px;
+            width: 5px;
+            border-radius: 3px;
+            background-image: var(--udx-grad-apps);
+            box-shadow: 0 0 12px rgba(102, 16, 242, 0.45);  /* glow indigo sutil */
+        }
+        /* Tag de nível: mini-pílula com a mesma assinatura "Apps/Destaques",
+           dando ao "Nível detectado" o peso visual de uma aba do FAB. */
+        .chart-section .level-tag strong {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 999px;
+            background-image: var(--udx-grad-apps);
+            color: #ffffff;
+            font-weight: 600;
+            letter-spacing: 0.2px;
+            box-shadow: 0 2px 10px rgba(102, 16, 242, 0.35);
+        }
+        /* ============================================================
+           CHART CANVAS WRAPPER (padrão Chart.js v4)
+           Cada canvas vai dentro de .chart-canvas-wrap com altura e
+           position:relative explícitos. O Chart.js usa esse container
+           como referência do ResizeObserver e sincroniza o buffer
+           interno (canvas.width/height em pixels reais ×DPR) com o
+           tamanho de exibição (style.width/height em CSS px).
+           Sem esse wrapper, o canvas com height:!important brigava
+           com o Chart.js, deixando as coordenadas de hit-detection
+           dessincronizadas do mouse → hover/click "fora do ponto".
+        ============================================================ */
+        .chart-canvas-wrap {
+            position: relative;
+            width: 100%;
+            height: 280px;            /* default — sobrescrito pelos breakpoints */
+            margin-top: 14px;
+        }
+        .chart-canvas-wrap > canvas {
+            /* Chart.js controla width/height inline; mantemos display block
+               para evitar o gap de baseline do inline-canvas. */
+            display: block;
+            cursor: default;
+        }
+        .chart-canvas-wrap > canvas.is-hoverable {
+            cursor: pointer;          /* aplicado dinamicamente por onHover */
+        }
+
+        /* ============================================================
+           TOOLTIP EXTERNO (HTML overlay)
+           Renderizado via udxExternalTooltip() em explosionChart.js.
+           Único <div id="udx-chart-tooltip"> no <body> compartilhado
+           pelos 6 charts. position:fixed → livre dos limites do canvas;
+           max-width/max-height + overflow:auto → conteúdo longo nunca é
+           cortado. O JS faz o clamp no viewport (nunca sai da tela).
+        ============================================================ */
+        .udx-chart-tooltip {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 9999;
+            pointer-events: none;            /* não rouba hover do canvas */
+            opacity: 0;
+            transition: opacity 140ms ease-out;
+            font-family: var(--udx-font);
+            color: var(--udx-text);
+            background: var(--udx-bg);
+            /* Borda + halo refletem a assinatura "Apps/Destaques" do FAB:
+               aro indigo + glow duplo (rosa-opaco interno → indigo externo) */
+            border: 1px solid var(--bs-indigo);
+            border-radius: var(--udx-radius-sm);
+            box-shadow:
+                0 12px 36px rgba(0, 0, 0, 0.55),
+                0 0 0 1px rgba(191, 4, 73, 0.24),         /* aura rosa-opaco */
+                0 0 26px rgba(102, 16, 242, 0.35);        /* glow indigo */
+            padding: 10px 12px;
+            max-width: min(360px, calc(100vw - 24px));
+            max-height: min(70vh, 480px);
+            overflow: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--bs-indigo) transparent;
+            -webkit-overflow-scrolling: touch;
+            will-change: transform, opacity;
+        }
+        .udx-chart-tooltip.is-visible {
+            opacity: 1;
+        }
+        .udx-chart-tooltip::-webkit-scrollbar       { width: 6px; height: 6px; }
+        .udx-chart-tooltip::-webkit-scrollbar-thumb { background: var(--bs-indigo); border-radius: 3px; }
+
+        .udx-tt-header {
+            padding-bottom: 6px;
+            margin-bottom: 6px;
+            border-bottom: 1px solid var(--udx-border);
+        }
+        .udx-tt-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #ffffff;
+            line-height: 1.3;
+        }
+        .udx-tt-body {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .udx-tt-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            font-size: 12px;
+            line-height: 1.4;
+            color: var(--udx-text);
+        }
+        .udx-tt-swatch {
+            flex: 0 0 auto;
+            width: 10px;
+            height: 10px;
+            margin-top: 4px;
+            border-radius: 2px;
+            border: 1px solid transparent;
+            box-sizing: border-box;
+        }
+        .udx-tt-swatch--ghost {
+            visibility: hidden;            /* alinha continuação sem swatch repetido */
+        }
+        .udx-tt-text {
+            flex: 1 1 auto;
+            min-width: 0;
+            word-break: break-word;
+        }
+        .udx-tt-footer {
+            margin-top: 6px;
+            padding-top: 6px;
+            border-top: 1px solid var(--udx-border);
+            font-size: 11px;
+            color: var(--udx-text-muted);
+        }
+
+        /* Tier responsivo do tooltip — em mobile encolhe o padding e fonte
+           para garantir leitura mesmo com a tela vertical estreita. */
+        @media (max-width: 480px) {
+            .udx-chart-tooltip { padding: 8px 10px; max-width: calc(100vw - 16px); }
+            .udx-tt-title      { font-size: 12px; }
+            .udx-tt-row        { font-size: 11px; }
+        }
+
+        /* Variante light-mode — fundo branco com borda rosa de menor saturação */
+        [data-bs-theme="light"] .udx-chart-tooltip {
+            background: #ffffff;
+            color: #270140;
+            border-color: var(--udx-primary);
+            box-shadow:
+                0 12px 36px rgba(64, 1, 36, 0.18),
+                0 0 0 1px rgba(191, 4, 73, 0.18);
+        }
+        [data-bs-theme="light"] .udx-tt-title  { color: #270140; }
+        [data-bs-theme="light"] .udx-tt-footer { color: #5e4a55; }
+
+        /* ───────── Output (resultados) ───────── */
+        #output {
+            background: #02021a !important;
+            color: var(--udx-text);
+            border: 1px solid var(--udx-border);
+            border-radius: var(--udx-radius-sm);
+            font-family: 'Courier New', monospace;
+            font-size: 12.5px;
+            line-height: 1.5;
+        }
+
+        /* ───────── Modo Claro ─────────
+           O fpsCalculate.js gerencia o tema persistindo em localStorage e
+           alternando o atributo data-bs-theme no <html>. Usamos esse
+           atributo como seletor para evitar conflito com o JS. */
+        :root[data-bs-theme="light"] body,
+        [data-bs-theme="light"] body {
+            color: #270140;
+            background-color: #DFE0F2;
+            background-image:
+                radial-gradient(900px 600px at 90% 0%, rgba(250, 51, 161, 0.18) 0%, rgba(250, 51, 161, 0) 60%),
+                radial-gradient(800px 500px at 0% 5%, rgba(87, 8, 166, 0.14) 0%, rgba(87, 8, 166, 0) 60%),
+                linear-gradient(180deg, #ffffff 0%, #DFE0F2 100%);
+        }
+        [data-bs-theme="light"] .card.udx-card,
+        [data-bs-theme="light"] .chart-section,
+        [data-bs-theme="light"] .video-canvas-wrapper {
+            background: #ffffff;
+            color: #270140;
+            border-color: rgba(64, 1, 36, 0.10);
+            box-shadow: 0 4px 24px rgba(64, 1, 36, 0.10);
+        }
+        [data-bs-theme="light"] h1.page-heading,
+        [data-bs-theme="light"] h3,
+        [data-bs-theme="light"] .card-title,
+        [data-bs-theme="light"] .udx-field__label,
+        [data-bs-theme="light"] .form-check-label { color: #270140; }
+        [data-bs-theme="light"] .text-muted { color: #5e4a55 !important; }
+        [data-bs-theme="light"] #output {
+            background: #270140 !important;
+            color: #DFE0F2;
+        }
+        [data-bs-theme="light"] .form-control {
+            background-color: #ffffff;
+            color: #270140;
+            border-color: rgba(64, 1, 36, 0.18);
+        }
+        [data-bs-theme="light"] .form-select {
+            background-color: #ffffff;
+            color: #270140;
+            border-color: rgba(64, 1, 36, 0.18);
+        }
+        [data-bs-theme="light"] .form-select option {
+            background-color: #ffffff;
+            color: #270140;
+        }
+        [data-bs-theme="light"] .progress {
+            background-color: rgba(64, 1, 36, 0.08);
+        }
+
+/* 0c) Cabeçalho, rodapé e menu flutuante: o tema claro do <body> (0b) chegaria
+   a eles por herança (#270140), e eles são escuros nos dois temas. Na versão
+   nova herdam var(--udx-text) (style.css: body). Peso zero: só substitui a
+   herança; cores declaradas nas regras deles prevalecem. */
+:where([data-bs-theme="light"]) :where(.members-topbar, .blog-footer, .udx-fab, .to-top) {
+    color: var(--udx-text);
+}
 
 
 /* ================================================================
