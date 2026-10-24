@@ -78,18 +78,6 @@
     .article-item__cta{
         width: 32px; height: 32px;
     }
-
-    /* ── Página de análise — escala da home do analisador ── */
-    h1.page-heading            { font-size: 1.15rem; }
-    .chart-section             { padding: 14px 10px 12px; margin-top: 1.6rem; }
-    .chart-section h3          { font-size: 0.95rem; padding-left: 10px; }
-    .chart-section h3::before  { width: 3px; }
-    .chart-canvas-wrap         { height: 210px; }
-    .card.udx-card .card-body  { padding: 14px 12px; }
-    .card.udx-card .card-title { font-size: 0.95rem; }
-    .udx-field__label          { font-size: 0.9rem; }
-    .udx-field .form-select    { font-size: 0.9rem; padding-right: 2rem; }
-    #output                    { font-size: 11px; max-height: 280px !important; }
 }
 
 
@@ -119,16 +107,8 @@
     #desc-infos,
     #hero-infos          { top: 80px; }
 
-    /* `width:100%` somava-se ao `margin:.5rem` do Bootstrap: a caixa do
-       diálogo media 100vw + 16px e o `overflow-x:hidden` do .modal recortava
-       a borda direita. `auto` + `max-width:none` deixa o cálculo com o box. */
-    .modal-dialog { width: auto; max-width: none; margin: 0.5rem; }
-
-    /* `height:95%` encurtava a caixa fixa do .modal. Como
-       .modal-dialog-scrollable calcula `height: calc(100% - 1rem)` SOBRE ela,
-       o relatório perdia 5vh de área útil justamente na faixa em que já é o
-       layout de coluna única e mais alto. Restrito às modais legadas de vídeo. */
-    .modal:not(#explosionFeedbackModal):not(#effortFeedbackModal):not(#fundamentalsFeedbackModal) { height: 95%; }
+    .modal-dialog { width: 100%; }
+    .modal        { height: 95%; }
     iframe        { width: 100%; height: 576px; top: -30px; }
     .page         { margin-top: 640px !important; left: 4px; width: calc(100% - 10px); }
 
@@ -140,53 +120,6 @@
     .content-left h6 { padding: 12px; }
     .content-right { width: 100%; padding-left: 0; padding-right: 0; padding-bottom: 150px; }
     .modal-infos p { color: #7e7b7b; font-size: 12px; padding-top: 7px; }
-
-    /* =============[ modal de análise — mobile ]================= */
-    /* Migrado de format_modal-trilhas.css (@media max-width:575.98px), que
-       estava fora da grade de breakpoints do projeto e duplicava a fonte. */
-    #explosionFeedbackModal,
-    #effortFeedbackModal,
-    #fundamentalsFeedbackModal {
-        --modal-pad: 16px 14px;
-        --modal-gap: 10px;
-    }
-    #explosionFeedbackModal .modal-header,
-    #effortFeedbackModal .modal-header,
-    #fundamentalsFeedbackModal .modal-header,
-    #explosionFeedbackModal .modal-body,
-    #effortFeedbackModal .modal-body,
-    #fundamentalsFeedbackModal .modal-body,
-    #explosionFeedbackModal .modal-footer,
-    #effortFeedbackModal .modal-footer,
-    #fundamentalsFeedbackModal .modal-footer { padding-left: 1rem; padding-right: 1rem; }
-    #explosionFeedbackModal .modal-title,
-    #effortFeedbackModal .modal-title,
-    #fundamentalsFeedbackModal .modal-title  { font-size: 0.95rem; }
-    .udx-report__item { grid-template-columns: 1.15em 1fr; column-gap: 6px; }
-
-    /* Rodapé: o .modal-footer do Bootstrap é flex com justify-content:flex-end.
-       Seletor de modo (2 pílulas) + "Fechar" somam ~330px e estouravam os
-       ~448px úteis quando o texto dos botões quebrava. Empilha em 2 linhas. */
-    #explosionFeedbackModal .modal-footer,
-    #effortFeedbackModal .modal-footer,
-    #fundamentalsFeedbackModal .modal-footer { flex-wrap: wrap; row-gap: 10px; }
-    #explosionFeedbackModal .modal-footer .udx-mode-switch,
-    #effortFeedbackModal .modal-footer .udx-mode-switch,
-    #fundamentalsFeedbackModal .modal-footer .udx-mode-switch {
-        margin-right: 0 !important;   /* neutraliza o .me-auto do markup */
-        width: 100%;
-        justify-content: center;
-    }
-    #explosionFeedbackModal .modal-footer .udx-mode-switch__btn,
-    #effortFeedbackModal .modal-footer .udx-mode-switch__btn,
-    #fundamentalsFeedbackModal .modal-footer .udx-mode-switch__btn {
-        flex: 1 1 0;
-        justify-content: center;
-        padding: 7px 10px;
-    }
-    #explosionFeedbackModal .modal-footer .btn-secondary,
-    #effortFeedbackModal .modal-footer .btn-secondary,
-    #fundamentalsFeedbackModal .modal-footer .btn-secondary { margin-left: auto; }
     .desc-nav      { width: 90%; }
 
     /* Botões / lista */
@@ -255,54 +188,13 @@
     .udx-fab__hint-text         { font-size: 12.5px; }
     .udx-fab__tab               { padding: 7px 14px; font-size: 12px; }
     .udx-fab__item em           { font-size: 10px; bottom: -18px; }
-
-    /* ── Página de análise — tier mobile padrão (361-480) ──
-       Observação: a faixa <=360 já foi tratada no @media superior;
-       como o seletor de mediaQuery.css aqui é max-width:480px (cobre 0-480),
-       essas regras também valem em <=360 mas serão sobrescritas pelo bloco
-       específico de 360px acima por ordem de cascade. */
-    h1.page-heading            { font-size: 1.3rem; }
-    .chart-section             { padding: 16px 12px 14px; margin-top: 1.8rem; }
-    .chart-section h3          { font-size: 1rem; }
-    .chart-canvas-wrap         { height: 230px; }
-    .card.udx-card .card-body  { padding: 16px 14px; }
-    .udx-field__label          { font-size: 0.95rem; }
-    .udx-field .form-select    { font-size: 0.95rem; }
-    #output                    { font-size: 11.5px; max-height: 320px !important; }
-
-    /* ── Tooltip dos charts em mobile (vinha das linhas 627-631 do <style>) ── */
-    .udx-chart-tooltip { padding: 8px 10px; max-width: calc(100vw - 16px); }
-    .udx-tt-title      { font-size: 12px; }
-    .udx-tt-row        { font-size: 11px; }
-
-    /* ── Oscillation chart (mobile) ── */
-    #oscillationWrap   { height: 260px; }
-
-    /* ── Movement Lab (Conexões de movimento) — mobile ── */
-    .mlab-main            { padding-top: 22px; }
-    .mlab-stage           { padding: 14px 2px 6px; }
-    .mlab-legend          { gap: 4px 10px; font-size: 10.5px; }
-    .mlab-spin-timers     { gap: 6px; margin: 12px 6px 0; }
-    .mlab-spin-timer      { padding: 5px 9px; font-size: 10.5px; }
-    .mlab-spin-timer b    { min-width: 22px; margin-left: 4px; font-size: 13px; }
-    .mlab-spin-status     { font-size: 12px; }
-    .mlab .mlab-activity  { font-size: 1.08rem; }
-    .mlab-timer           { padding: 12px; }
-    .mlab-clock           { min-width: 76px; font-size: 1.5rem; }
-    .mlab-timer .btn,
-    .mlab-actions .btn    { flex: 1 1 auto; }
-    .mlab-info            { gap: 10px; margin: 8px 4px 0; padding: 8px 10px; }
-    .mlab-info__icon      { width: 34px; height: 34px; border-radius: 10px; }
-    .mlab-info__head      { font-size: 13px; }
-    .mlab-info__summary   { font-size: 11.5px; }
 }
 
 
 /* ================================================================
    PHABLET — 481px a 575px
 ================================================================ */
-/*@media (min-width: 481px) and (max-width: 575px) {*/
-@media (min-width: 481px) and (max-width: 575.98px) {
+@media (min-width: 481px) and (max-width: 575px) {
 
     header.row:not(.blog-header) { visibility: hidden; }
     header.main-header,
@@ -341,38 +233,6 @@
     .udx-fab__radial.is-open .udx-fab__item--bl { transform: translate(-118px, 0) scale(1); }
     .udx-fab__radial.is-open .udx-fab__item--br { transform: translate( 118px, 0) scale(1); }
 
-    /* Página de análise — escala tipográfica e altura dos canvas */
-    h1.page-heading       { font-size: 1.45rem; }
-    .chart-section        { padding: 18px 14px 14px; margin-top: 2rem; }
-    .chart-section h3     { font-size: 1.05rem; }
-    .chart-canvas-wrap    { height: 250px; }
-    #output               { font-size: 12px; }
-
-    /* Oscillation: faixa 481-767 fica densa */
-    #oscillationWrap      { height: 300px; }
-
-    /* =============[ modal de análise — phablet ]================= */
-    /* Faixa antes coberta pelo 575.98 da outra folha. Escala intermediária:
-       nem o aperto do ≤480 nem a folga do ≥576 (onde o diálogo trava em
-       500px e o padding volta a 1.75rem). Medida resultante: ~74ch. */
-    #explosionFeedbackModal,
-    #effortFeedbackModal,
-    #fundamentalsFeedbackModal {
-        --modal-pad: 18px 16px;
-        --modal-gap: 12px;
-    }
-    #explosionFeedbackModal .modal-header,
-    #effortFeedbackModal .modal-header,
-    #fundamentalsFeedbackModal .modal-header,
-    #explosionFeedbackModal .modal-body,
-    #effortFeedbackModal .modal-body,
-    #fundamentalsFeedbackModal .modal-body,
-    #explosionFeedbackModal .modal-footer,
-    #effortFeedbackModal .modal-footer,
-    #fundamentalsFeedbackModal .modal-footer { padding-left: 1.25rem; padding-right: 1.25rem; }
-    #explosionFeedbackModal .modal-footer,
-    #effortFeedbackModal .modal-footer,
-    #fundamentalsFeedbackModal .modal-footer { flex-wrap: wrap; row-gap: 10px; }
 }
 
 
@@ -465,11 +325,11 @@
 
     /* ── MENU FLUTUANTE (FAB) — sm: hint mais largo, leque mais aberto ── */
     .udx-fab__hint              { max-width: 440px; }
-    /*.udx-fab__radial.is-open .udx-fab__item--tl  { transform: translate(-110px, -64px) scale(1); }
+    .udx-fab__radial.is-open .udx-fab__item--tl  { transform: translate(-110px, -64px) scale(1); }
     .udx-fab__radial.is-open .udx-fab__item--top { transform: translate(0,     -124px) scale(1); }
     .udx-fab__radial.is-open .udx-fab__item--tr  { transform: translate( 110px, -64px) scale(1); }
     .udx-fab__radial.is-open .udx-fab__item--bl  { transform: translate(-128px, 0)     scale(1); }
-    .udx-fab__radial.is-open .udx-fab__item--br  { transform: translate( 128px, 0)     scale(1); }*/
+    .udx-fab__radial.is-open .udx-fab__item--br  { transform: translate( 128px, 0)     scale(1); }
 
     /* Métricas do hero em 4 colunas */
     .trails-stats, 
@@ -508,56 +368,6 @@
     .apps-how-steps{
         grid-template-columns: repeat(2, 1fr);
     }
-
-    /* Página de análise — escala tipográfica e altura dos canvas */
-    h1.page-heading    { font-size: 1.55rem; }
-    .chart-section     { padding: 20px 16px 16px; margin-top: 2.2rem; }
-    .chart-section h3  { font-size: 1.1rem; }
-    .chart-canvas-wrap { height: 270px; }
-
-    /* Oscillation 576-767 continua na faixa "densa" */
-    #oscillationWrap   { height: 300px; }
-
-    /* O `transform: translate(0,-50px)` fixo era o estado FECHADO do
-       Bootstrap (.modal.fade .modal-dialog). Só não travava o modal aberto
-       porque .modal.show .modal-dialog vence por especificidade (0,3,0)
-       contra (0,1,0) — dependência frágil, removida. O tempo volta ao
-       gesto padrão do Bootstrap; 1.3s numa modal de relatório fazia o
-       usuário duvidar de que o clique tinha registrado. */
-    .modal-dialog {
-        transition: transform 0.3s ease-out;
-    }
-    .modal-content {
-        border-radius: var(--udx-radius-md);
-    }
-    /* Escopado: sem `:not()`, esta regra genérica não afeta o modal de
-       análise (que vence com ID), mas afeta as demais modais da página —
-       a intenção original. Explicitar evita a leitura de que é morta. */
-    .modal:not(#explosionFeedbackModal):not(#effortFeedbackModal):not(#fundamentalsFeedbackModal) .modal-body {
-        padding: 1.25rem;
-    }
-
-    /* =============[ modal de análise — sm/md ]=================
-       Diálogo do Bootstrap trava em 500px de 576px a 991px. Coluna única
-       (base) entrega 61ch: nada a alterar além de devolver o rodapé ao
-       fluxo horizontal, já que aqui cabem as três peças lado a lado. */
-    #explosionFeedbackModal .modal-footer,
-    #effortFeedbackModal .modal-footer,
-    #fundamentalsFeedbackModal .modal-footer { flex-wrap: nowrap; }
-    #explosionFeedbackModal .modal-footer .udx-mode-switch,
-    #effortFeedbackModal .modal-footer .udx-mode-switch,
-    #fundamentalsFeedbackModal .modal-footer .udx-mode-switch {
-        width: auto;
-        margin-right: auto !important;
-    }
-    #explosionFeedbackModal .modal-footer .udx-mode-switch__btn,
-    #effortFeedbackModal .modal-footer .udx-mode-switch__btn,
-    #fundamentalsFeedbackModal .modal-footer .udx-mode-switch__btn { flex: 0 0 auto; }
-
-    .mlab-usage__list {
-        grid-template-columns: repeat(3, 1fr);
-    }
-
 }
 
 
@@ -668,17 +478,6 @@
     .apps-list{
         grid-template-columns: repeat(2, 1fr);
     }
-
-    /* Página de análise — escala tipográfica e altura dos canvas */
-    .chart-section     { padding: 22px 18px 16px; }
-    .chart-canvas-wrap { height: 300px; }
-    #oscillationWrap   { height: 360px; }
-
-    /* ── Movement Lab — fundamentos do sorteio no vídeo (md): principal e
-          secundário lado a lado; a variação ocupa a largura toda, no mesmo painel ── */
-    .mlab-dr__combo-grid                { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .mlab-dr__card + .mlab-dr__card     { border-top: 0; }
-    .mlab-dr__card.mlab-axis--external  { grid-column: 1 / -1; border-top: 1px solid var(--mlab-line); }
 }
 
 
@@ -744,11 +543,6 @@
     header.blog-header .menu-list {
         visibility: visible !important;
     }
-
-    /* Página de análise — escala tipográfica e altura dos canvas */
-    .chart-section     { padding: 22px 20px 18px; }
-    .chart-canvas-wrap { height: 320px; }
-    #oscillationWrap   { height: 360px; }
 }
 
 
@@ -762,12 +556,19 @@
 
 
 /* ================================================================
+   MENU FLUTUANTE (FAB) — disponível até 992px (inclusive)
+   Oculto a partir de 993px. Em 992px ele convive com o menu do
+   cabeçalho, que passa a aparecer nessa largura (bloco abaixo).
+================================================================ */
+@media screen and (min-width: 993px) {
+    .udx-fab { display: none !important; }
+}
+
+
+/* ================================================================
    DESKTOP PEQUENO — 992px a 1023px
 ================================================================ */
 @media screen and (min-width: 992px) {
-    /* ── MENU FLUTUANTE (FAB) — oculto a partir do breakpoint do menu desktop ── */
-    .udx-fab { display: none !important; }
-
     .cleanner { margin-top: 0; }
 
     /* HEADER */
@@ -903,48 +704,6 @@
     .clube-how-steps{
         grid-template-columns: repeat(4, 1fr);
     }
-
-    /* Página de análise — escala tipográfica e altura dos canvas */
-    .chart-section     { padding: 24px 22px 18px; }
-    .chart-canvas-wrap { height: 340px; }
-    #oscillationWrap   { height: 400px; }
-    
-    /* ── Movement Lab (Conexões de movimento) — lg: fundamentos à esquerda;
-          configuração e proposta empilhadas à direita ── */
-    .mlab-layout {
-        grid-template-columns: minmax(0, 1.35fr) minmax(340px, 1fr);
-        grid-template-areas:
-            "stage config"
-            "stage outcome";
-        grid-template-rows: auto 1fr;
-        gap: 24px;
-    }
-    .mlab-stage { max-width: none; padding: 20px 12px 12px; }
-
-    /* ── Movement Lab — fundamentos do sorteio no vídeo (lg): os três lado a lado ── */
-    .mlab-dr__combo-grid                { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .mlab-dr__card.mlab-axis--external  { grid-column: auto; border-top: 0; }
-
-
-    /* =============[ modal de análise — lg ]=================
-       Fonte ÚNICA das 2 colunas. O .modal-lg do Bootstrap só passa a valer
-       800px aqui; abaixo disso o diálogo tem 500px e 2 colunas dariam ~26ch.
-       Medida resultante: 49ch por coluna. */
-    .udx-report {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    /* Díptico comparativo Fortes × Fracas: só faz sentido quando existem
-       duas trilhas de leitura. Em coluna única `span 1` já é largura total,
-       por isso a regra base não precisa de contraparte. */
-    .udx-report__block[data-bloco="fortes"],
-    .udx-report__block[data-bloco="fracas"] { grid-column: span 1; }
-
-    /* Sub-grid interno das listas paralelas — 52ch por sub-coluna. */
-    .udx-report__block[data-bloco="faixas"] .udx-report__list,
-    .udx-report__block[data-bloco="caracteristicas"] .udx-report__list {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        column-gap: 22px;
-    }
 }
 
 
@@ -1018,10 +777,6 @@
         visibility: visible !important;
     }
     .blog-logo-img { height: 46px; }
-
-    /* Página de análise — escala tipográfica e altura dos canvas */
-    .chart-canvas-wrap { height: 360px; }
-    #oscillationWrap   { height: 400px; }
 }
 
 
@@ -1094,17 +849,6 @@
     .news-block-two .inner-box .upper-content .text { font-size: 15px; }
 
     .blog-logo-img { height: 48px; }
-
-    /* Página de análise — escala tipográfica e altura dos canvas */
-    .chart-canvas-wrap { height: 380px; }
-    #oscillationWrap   { height: 400px; }
-
-    /* =============[ modal de análise — xl ]=================
-       .modal-lg trava em 800px desde 992px. Em 1200px+ o relatório de duas
-       colunas ganha ~63ch por coluna sem passar da medida confortável. */
-    #explosionFeedbackModal .modal-dialog,
-    #effortFeedbackModal .modal-dialog,
-    #fundamentalsFeedbackModal .modal-dialog { max-width: 980px; }
 }
 
 
@@ -1116,17 +860,4 @@
     .page-title .content h1 { font-size: 2.4rem; }
     .news-block-two .inner-box { padding: 28px 26px 24px; }
     .blog-logo-img        { height: 52px; }
-
-    /* Página de análise — escala tipográfica e altura dos canvas */
-    .chart-section     { padding: 28px 26px 22px; }
-    .chart-canvas-wrap { height: 420px; }
-    h1.page-heading    { font-size: 2rem; }
-    #oscillationWrap   { height: 460px; }
-
-    /* =============[ modal de análise — xxl ]=================
-       ~73ch por coluna. Deliberadamente abaixo de 1140px (.modal-xl) para
-       não encostar nas bordas em notebooks de 1440 lógicos. */
-    #explosionFeedbackModal .modal-dialog,
-    #effortFeedbackModal .modal-dialog,
-    #fundamentalsFeedbackModal .modal-dialog { max-width: 1120px; }
 }
