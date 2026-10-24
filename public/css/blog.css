@@ -22,26 +22,6 @@
   --udx-border:        rgba(223, 224, 242, 0.12); /* borda sutil */
   --udx-border-hover:  rgba(191, 4, 73, 0.32);    /* borda hover nos cards */
 
-  /* ── Complementos UDX usados pela página de análise ── */
-  --udx-orange-light: #FF8442;
-  --udx-cyan:         #66FFFF;
-  --bs-indigo:        #6610f2;
-
-  /* Degradês oficiais (espelham as pílulas do FAB) */
-  --udx-grad-trilhas:  linear-gradient(135deg, var(--udx-primary-hot) 0%, var(--udx-blood-red) 100%);
-  --udx-grad-apps:     linear-gradient(135deg, var(--udx-primary)     0%, var(--bs-indigo)     100%);
-  --udx-grad-clube:    linear-gradient(135deg, var(--udx-spark-blue)  0%, var(--udx-bg-mid)    100%);
-  --udx-grad-fab-core: linear-gradient(135deg, var(--udx-primary)     0%, var(--udx-primary-hot) 100%);
-  --udx-ring-fab:      0 0 0 6px rgba(2, 2, 26, 0.55);
-
-  /* OVERRIDE — as duas sombras abaixo substituem as versões simples
-     declaradas acima neste mesmo :root, adicionando o glow indigo
-     da assinatura "Apps/Destaques" usada no heading/progress/toggles. */
-  --udx-border-hover: rgba(102, 16, 242, 0.42);
-  --udx-shadow-hover: 0 10px 40px rgba(102, 16, 242, 0.32),
-                      0 0 0 1px rgba(102, 16, 242, 0.22);
-  --udx-shadow-btn:   0 4px 18px rgba(191, 4, 73, 0.42),
-                      0 0 24px rgba(102, 16, 242, 0.18);
 
   --udx-purple-back:#5708A6; /* --udx-accent */
   --udx-wine-mid:   #BF0449; /* --udx-primary */
@@ -52,8 +32,8 @@
 
   /* Sombras */
   --udx-shadow-card:   0 4px 28px rgba(0, 0, 0, 0.42);
-  /*--udx-shadow-hover:  0 8px 36px rgba(191, 4, 73, 0.18);
-  --udx-shadow-btn:    0 4px 16px rgba(191, 4, 73, 0.38);*/
+  --udx-shadow-hover:  0 8px 36px rgba(191, 4, 73, 0.18);
+  --udx-shadow-btn:    0 4px 16px rgba(191, 4, 73, 0.38);
 
   /* Bordas arredondadas */
   --udx-radius-xs:     4px;
@@ -69,32 +49,6 @@
   --fab-glow:          rgba(214, 1, 38, 0.42);
 }
 
-/* ================================================================
-   BODY — fundo radial oficial (dark) + variante light
-   Vinha embutido em index.html; agora vale para qualquer página.
-================================================================ */
-body {
-    font-family: var(--udx-font);
-    color: var(--udx-text);
-    background-color: var(--udx-bg);
-    background-image:
-        radial-gradient(1200px 700px at 88% -10%, rgba(87, 8, 166, 0.55) 0%, rgba(87, 8, 166, 0) 62%),
-        radial-gradient(950px 580px at -8% 8%, rgba(191, 4, 73, 0.42) 0%, rgba(191, 4, 73, 0) 60%),
-        linear-gradient(180deg, #02021a 0%, #050329 50%, #02021a 100%);
-    background-attachment: fixed;
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-}
-
-:root[data-bs-theme="light"] body,
-[data-bs-theme="light"] body {
-    color: #270140;
-    background-color: #DFE0F2;
-    background-image:
-        radial-gradient(900px 600px at 90% 0%, rgba(250, 51, 161, 0.18) 0%, rgba(250, 51, 161, 0) 60%),
-        radial-gradient(800px 500px at 0% 5%, rgba(87, 8, 166, 0.14) 0%, rgba(87, 8, 166, 0) 60%),
-        linear-gradient(180deg, #ffffff 0%, #DFE0F2 100%);
-}
 
 /* ================================================================
    LOGO DO HEADER
@@ -123,7 +77,6 @@ body {
 header.blog-header {
     visibility: visible !important;
     padding: 10px 20px;
-    padding-left:5.5%;
     align-items: center;
     position: sticky;
     top: 0;
@@ -229,8 +182,10 @@ header.blog-header .menu-list {
     transition: max-height 0.35s ease, padding 0.35s ease;
 }
 .mobile-nav.open {
-    max-height: 240px;
+    max-height: 360px;
     padding: 10px 15px 14px;
+    border-bottom-left-radius: 5px;
+    border-bottom-right-radius: 5px;
 }
 .mobile-nav ul {
     list-style: none;
@@ -2772,6 +2727,53 @@ textarea { overflow: hidden; }
    margin-top negativos das classes .floor/.footer/.on-footer
    definidas em mediaQuery.css para as outras páginas do projeto.
 ================================================================ */
+/* Dependências do Bootstrap 5.1.3 usadas pelo footer (grade .row/.col-* e
+   Reboot), para páginas que NÃO carregam o Bootstrap (ex.: /membros/ do
+   academy). :where(.blog-footer) limita ao footer sem somar peso: cada seletor
+   pesa o mesmo que no Bootstrap (".row" = classe, "ul" = elemento), então as
+   regras .blog-footer__* abaixo e mediaQuery.css continuam vencendo. Onde o
+   Bootstrap está presente, os valores são os mesmos dele.
+   a{text-decoration:none}: resultado final do blog (style.css anula o
+   sublinhado do Reboot). */
+:where(.blog-footer), :where(.blog-footer) *, :where(.blog-footer) *::before, :where(.blog-footer) *::after { box-sizing: border-box; }
+:where(.blog-footer) ul    { padding-left: 2rem; margin-top: 0; margin-bottom: 1rem; }
+:where(.blog-footer) ul ul { margin-bottom: 0; }
+:where(.blog-footer) h3    { margin-top: 0; margin-bottom: .5rem; font-weight: 500; line-height: 1.2; font-size: calc(1.3rem + .6vw); }
+:where(.blog-footer) p     { margin-top: 0; margin-bottom: 1rem; }
+:where(.blog-footer) a       { color: #0d6efd; text-decoration: none; }
+:where(.blog-footer) a:hover { color: #0a58ca; }
+:where(.blog-footer) b     { font-weight: bolder; }
+:where(.blog-footer) small { font-size: .875em; }
+:where(.blog-footer) img   { vertical-align: middle; }
+:where(.blog-footer) .row {
+    --bs-gutter-x: 1.5rem; --bs-gutter-y: 0;
+    display: flex; flex-wrap: wrap;
+    margin-top: calc(-1 * var(--bs-gutter-y));
+    margin-right: calc(-.5 * var(--bs-gutter-x));
+    margin-left: calc(-.5 * var(--bs-gutter-x));
+}
+:where(.blog-footer) .row > * {
+    flex-shrink: 0; width: 100%; max-width: 100%;
+    padding-right: calc(var(--bs-gutter-x) * .5);
+    padding-left: calc(var(--bs-gutter-x) * .5);
+    margin-top: var(--bs-gutter-y);
+}
+:where(.blog-footer) .col-4  { flex: 0 0 auto; width: 33.33333333%; }
+:where(.blog-footer) .col-5  { flex: 0 0 auto; width: 41.66666667%; }
+:where(.blog-footer) .col-12 { flex: 0 0 auto; width: 100%; }
+@media (min-width: 768px) {
+    :where(.blog-footer) .col-md-3 { flex: 0 0 auto; width: 25%; }
+    :where(.blog-footer) .col-md-6 { flex: 0 0 auto; width: 50%; }
+}
+@media (min-width: 992px) {
+    :where(.blog-footer) .col-lg-2 { flex: 0 0 auto; width: 16.66666667%; }
+    :where(.blog-footer) .col-lg-3 { flex: 0 0 auto; width: 25%; }
+    :where(.blog-footer) .col-lg-4 { flex: 0 0 auto; width: 33.33333333%; }
+}
+@media (min-width: 1200px) {
+    :where(.blog-footer) h3 { font-size: 1.75rem; }
+}
+
 .blog-footer {
     position: relative;          /* cria contexto de empilhamento próprio */
     z-index: 10;                 /* acima do #hero-blog::before (z-index: 9) */
@@ -2780,6 +2782,7 @@ textarea { overflow: hidden; }
     padding: 52px 0 0;
     margin-top: 64px;
     width: 100%;
+    line-height: 1.5;            /* = <body> do Bootstrap; páginas sem Bootstrap herdariam "normal" */
 }
 
 /* Grade das colunas */
@@ -2835,6 +2838,8 @@ textarea { overflow: hidden; }
     color: var(--udx-text-muted);
     text-decoration: none;
     transition: color 250ms ease;
+    min-width: 0;                /* item flex: pode encolher abaixo da largura do texto */
+    overflow-wrap: anywhere;     /* texto longo (e-mail) quebra dentro da coluna em vez de invadir a vizinha ou vazar da tela */
 }
 .blog-footer__list li a:hover {
     color: var(--udx-primary-hot);
@@ -2878,6 +2883,51 @@ textarea { overflow: hidden; }
 .blog-footer__bar b,
 .blog-footer__bar i {
     color: rgba(223, 224, 242, 0.65);
+}
+
+/* Frase de acesso restrito abaixo do copyright (áreas de membros) */
+.blog-footer__restrito {
+    display: block;
+    margin-top: 6px;
+    opacity: .85;
+}
+
+/* Ajustes por largura espelhados de mediaQuery.css, para páginas que NÃO
+   carregam mediaQuery.css (ex.: /membros/ do academy). Mesmos valores e
+   breakpoints; :where(.blog-footer) mantém o peso do seletor original.
+   Nas páginas que carregam mediaQuery.css (depois deste arquivo) estas
+   regras não têm efeito: ao alterar um valor lá, replique aqui. */
+@media screen and (max-width: 480px) {
+    :where(.blog-footer) .blog-logo-img     { height: 36px; }
+    .blog-footer                            { padding: 36px 0 0; margin-top: 40px; }
+    :where(.blog-footer) .blog-footer__col  { padding-left: 12px; padding-right: 12px; }
+    :where(.blog-footer) .blog-footer__cols { row-gap: 28px; padding-bottom: 32px; }
+}
+@media (min-width: 481px) and (max-width: 575px) {
+    :where(.blog-footer) .blog-logo-img     { height: 38px; }
+    .blog-footer                            { padding: 36px 0 0; margin-top: 40px; }
+    :where(.blog-footer) .blog-footer__col  { padding-left: 12px; padding-right: 12px; }
+    :where(.blog-footer) .blog-footer__cols { row-gap: 28px; padding-bottom: 32px; }
+}
+@media screen and (min-width: 576px)  { :where(.blog-footer) .blog-logo-img { height: 40px; } }
+@media screen and (min-width: 768px)  { :where(.blog-footer) .blog-logo-img { height: 42px; } }
+@media screen and (min-width: 842px)  { :where(.blog-footer) .blog-logo-img { height: 44px; } }
+@media screen and (min-width: 992px) {
+    :where(.blog-footer) .col-4         { flex: 0 0 auto !important; width: 33.3333% !important; }
+    :where(.blog-footer) .blog-logo-img { height: 44px; }
+}
+@media screen and (min-width: 1024px) {
+    :where(.blog-footer) .col-4         { flex: 0 0 auto !important; width: 33.3333% !important; }
+    :where(.blog-footer) .blog-logo-img { height: 46px; }
+}
+@media screen and (min-width: 1200px) {
+    :where(.blog-footer) .col-4          { flex: 0 0 auto !important; width: 33.3333% !important; display: contents; }
+    :where(.blog-footer) .auto-container { max-width: 1200px; }
+    :where(.blog-footer) .blog-logo-img  { height: 48px; }
+}
+@media screen and (min-width: 1440px) {
+    :where(.blog-footer) .auto-container { max-width: 1360px; }
+    :where(.blog-footer) .blog-logo-img  { height: 52px; }
 }
 
 
