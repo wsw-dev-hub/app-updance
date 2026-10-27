@@ -1708,6 +1708,310 @@
 
 
 /* ================================================================
+   7b) ANÁLISE AO VIVO  (rodada 25)
+   ----------------------------------------------------------------
+   Seletor "Vídeo gravado / Ao vivo" (#mlabMode) e a opção ao vivo
+   (#mlabLive, montada por /js/live-lab/liveLab.js). A seção ao vivo
+   usa a mesma casca do detector (.mlab-detector: título, chamada e
+   área de ativação) e as mesmas peças do bloco 03 (.mlab-dr__*, cores
+   de eixo .mlab-axis--*); aqui fica só o que é novo. Larguras em
+   mediaQuery.css, nos blocos que já existem (≤ 480, ≥ 576, ≥ 768, ≥ 992).
+================================================================ */
+
+/* ---- Seletor do modo ---- */
+.mlab-mode {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    margin-top: 40px;
+    padding-top: 28px;
+    border-top: 1px solid var(--mlab-line);
+}
+.mlab-mode__label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--mlab-muted);
+}
+.mlab-mode .udx-mode-switch__btn { font-size: 13px; padding: 9px 16px; }
+.mlab-mode .udx-mode-switch__btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.mlab-mode__note { flex: 1 1 100%; margin: 0; color: var(--mlab-muted); }
+.mlab-mode__note:empty { display: none; }
+/* o fio e o respiro passam a ser do seletor; as duas opções vêm logo abaixo */
+.mlab-mode ~ .mlab-detector { margin-top: 18px; padding-top: 0; border-top: 0; }
+/* tema claro: a pílula do seletor (format_modal-trilhas.css) fica clara e o
+   botão ativo recebe o degradê — texto branco no ativo, como no modal */
+/* sobre o fundo lilás da página o cinza do seletor ficava a 3,9–4,3:1 */
+[data-bs-theme="light"] .mlab-mode__label,
+[data-bs-theme="light"] .mlab-mode .udx-mode-switch__btn:not(.is-active) { color: #3a2a35; }
+[data-bs-theme="light"] .mlab-mode .udx-mode-switch__btn.is-active,
+[data-bs-theme="light"] .mlab-live .udx-mode-switch__btn.is-active { color: #ffffff; }
+
+/* ---- Estrutura da opção ao vivo ---- */
+.mlab-live .lx-link { margin: 12px 0 18px; }
+.mlab-live .lx-body { display: grid; gap: 26px; }
+.mlab-live .lx-capture .card-body { display: grid; gap: 14px; }
+.mlab-live .lx-capture .performance-section-head { margin-bottom: 0; }
+
+/* ---- Palco da câmera (sempre escuro, nos dois temas — como o palco da roda) ---- */
+.lx-stage {
+    position: relative;
+    width: 100%;
+    max-height: 70vh;
+    aspect-ratio: var(--lx-aspect, 16 / 9);
+    margin: 0 auto;
+    border: 1px solid rgba(223, 224, 242, 0.14);
+    border-radius: var(--udx-radius-md, 10px);
+    background: var(--udx-bg, #02021a);
+    overflow: hidden;
+}
+/* imagem espelhada (visão de espelho); os dados não são espelhados */
+.lx-video,
+.lx-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transform: scaleX(-1);
+}
+.lx-canvas { pointer-events: none; }
+.lx-overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 12px;
+    padding: 0 12px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    color: #ffffff;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+    pointer-events: none;
+}
+.lx-overlay.is-big {
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(64px, 18vw, 160px);
+    font-weight: 700;
+    line-height: 1;
+}
+.lx-rec {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(2, 2, 26, 0.75);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.lx-rec__dot { width: 9px; height: 9px; border-radius: 50%; background: #F20505; animation: lx-pisca 1s steps(2, start) infinite; }
+.lx-rec__max { font-weight: 500; opacity: 0.75; }
+@keyframes lx-pisca { to { visibility: hidden; } }
+
+.lx-controls { display: flex; flex-wrap: wrap; gap: 10px; }
+.lx-controls .btn { flex: 1 1 auto; }
+.lx-status { min-height: 1.5em; margin: 0; font-size: 13px; line-height: 1.5; color: var(--mlab-ink); }
+
+/* ---- 02 Leitura ao vivo ---- */
+.lx-meters__hint { margin: 0 0 12px; }
+.lx-meters__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.mlab .lx-meter {
+    min-width: 0;
+    margin: 0;
+    padding: 12px 14px;
+    border-left: 4px solid var(--c);
+    background: var(--c-soft);
+}
+.lx-meter__head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; margin-bottom: 10px; }
+.mlab .lx-meter__name { margin: 1px 0 0; font-size: 15px; font-weight: 650; color: var(--mlab-ink); overflow-wrap: anywhere; }
+.lx-meter__track { height: 10px; border-radius: 999px; background: var(--mlab-line); overflow: hidden; }
+.lx-meter__fill { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--c); transition: width 0.4s ease; }
+.lx-meter__value { margin: 6px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--mlab-muted); font-variant-numeric: tabular-nums; }
+
+/* ---- 03 Relatório da captura ---- */
+.lx-report__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+.mlab-live .lx-chart__title { margin: 4px 0 14px; font-size: 1rem; font-weight: 650; color: var(--mlab-ink); }
+.lx-chart__bars { display: grid; gap: 12px; }
+.mlab .lx-chart__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "label value" "track track";
+    gap: 4px 10px;
+    margin: 0;
+    border-radius: 0;
+}
+.lx-chart__label { grid-area: label; font-size: 13px; font-weight: 600; color: var(--mlab-ink); overflow-wrap: anywhere; }
+.lx-chart__value { grid-area: value; font-size: 12px; color: var(--mlab-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lx-chart__track { grid-area: track; height: 12px; border-radius: 999px; background: var(--mlab-line); overflow: hidden; }
+.lx-chart__fill { display: block; height: 100%; border-radius: inherit; background: var(--c); }
+.lx-chart__missing { margin: 0; font-style: italic; color: var(--mlab-muted); }
+.lx-summary {
+    max-height: 360px;
+    overflow: auto;
+    white-space: pre-wrap;
+    border: 1px solid var(--mlab-line);
+    border-radius: var(--udx-radius-md, 10px);
+    background: var(--mlab-well);
+    color: var(--mlab-ink);
+}
+.lx-detail > summary { display: inline-flex; align-items: center; list-style: none; cursor: pointer; }
+.lx-detail > summary::-webkit-details-marker { display: none; }
+.lx-detail[open] > summary { margin-bottom: 14px; }
+
+/* ---- Relatório detalhado (vocabulário lx-report*, paralelo ao do modal) ---- */
+.lx-detail__body {
+    --lx-card:    rgba(2, 2, 26, 0.55);
+    --lx-lead:    rgba(17, 2, 115, 0.22);
+    --lx-chip-bg: rgba(111, 66, 193, 0.14);
+    --lx-chip-brd: rgba(111, 66, 193, 0.32);
+    --lx-accent:  var(--udx-primary-hot, #FA33A1);
+    --lx-ok:      var(--udx-cyan, #66FFFF);
+    --lx-subir:   var(--udx-primary-hot, #FA33A1);
+    --lx-descer:  var(--udx-primary-orange, #F27405);
+    --lx-alerta:  var(--udx-primary-heat, #F20505);
+    --lx-grad:    var(--udx-grad-apps, linear-gradient(135deg, #BF0449, #6f42c1));
+}
+[data-bs-theme="light"] .lx-detail__body {
+    --lx-card:  #ffffff;
+    --lx-lead:  rgba(87, 8, 166, 0.06);
+    --lx-ok:    #00787a;
+    --lx-subir: #BF0449;
+    --lx-descer: #a14d00;
+    --lx-alerta: #b00303;
+}
+.lx-report { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
+.lx-report--simplificado { gap: 20px; }
+.lx-report__block,
+.lx-fund-block {
+    position: relative;
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding: 20px 18px 16px;
+    border: 1px solid var(--mlab-line);
+    border-radius: var(--udx-radius-md, 10px);
+    background: var(--lx-card);
+}
+.lx-report__block[data-bloco="veredito"] { background: var(--lx-lead); border-color: var(--lx-chip-brd); padding-top: 24px; }
+.lx-report__block[data-bloco="veredito"]::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    border-radius: var(--udx-radius-md, 10px) var(--udx-radius-md, 10px) 0 0;
+    background-image: var(--lx-grad);
+}
+.lx-report__block[data-bloco="caracteristicas"],
+.lx-report__block[data-bloco="convergencias"],
+.lx-report__block[data-bloco="fortes"]    { --lx-accent: var(--lx-ok); }
+.lx-report__block[data-bloco="fracas"]    { --lx-accent: var(--lx-descer); }
+.lx-report__block[data-bloco="sugestoes"],
+.lx-report__block[data-bloco="ressalvas"] { --lx-accent: var(--lx-alerta); }
+.lx-report__block[data-bloco="faixas"]    { --lx-accent: var(--mlab-muted); }
+.lx-report__head { position: relative; display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding-left: 16px; }
+.lx-report__head::before,
+.lx-fund-block__summary::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 2px; bottom: 2px;
+    width: 5px;
+    border-radius: 3px;
+    background-image: var(--lx-grad);
+}
+.lx-report__chip {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--lx-chip-brd);
+    border-radius: 8px;
+    background: var(--lx-chip-bg);
+    color: var(--lx-accent);
+}
+.lx-report__chip .mdi { font-size: 15px; line-height: 1; }
+.mlab .lx-report__title,
+.lx-fund-block__title {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 1.3;
+    text-transform: uppercase;
+    color: var(--mlab-ink);
+}
+.lx-report__list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lx-report__item {
+    display: grid;
+    grid-template-columns: 1.15em minmax(0, 1fr);
+    column-gap: 8px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--mlab-muted);
+}
+.lx-report__item.is-flush { grid-template-columns: 1fr; }
+.lx-report__item > .lx-report__bar { grid-column: 2 / -1; }
+.lx-report__item.is-flush > .lx-report__bar { grid-column: 1 / -1; }
+.lx-report__marker { font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; color: var(--lx-accent); }
+.lx-report__text { min-width: 0; overflow-wrap: anywhere; }
+.lx-report__item[data-tom="ok"]     .lx-report__marker { color: var(--lx-ok); }
+.lx-report__item[data-tom="subir"]  .lx-report__marker { color: var(--lx-subir); }
+.lx-report__item[data-tom="descer"] .lx-report__marker { color: var(--lx-descer); }
+.lx-report__item[data-tom="alerta"] .lx-report__marker { color: var(--lx-alerta); }
+.lx-report__item[data-tom="alerta"] .lx-report__text,
+.lx-report__item[data-tom="paragrafo"] .lx-report__text { color: var(--mlab-ink); }
+.lx-report__item[data-tom="vazio"] .lx-report__text { font-style: italic; opacity: 0.8; }
+.lx-report__item[data-tom="nota"]  .lx-report__text { font-size: 12px; opacity: 0.8; }
+.lx-report__bar { display: block; width: 100%; height: 4px; margin-top: 6px; border-radius: 999px; background: var(--lx-chip-bg); overflow: hidden; }
+.lx-report__bar::before { content: ""; display: block; width: var(--udx-bar, 0%); height: 100%; border-radius: inherit; background-image: var(--lx-grad); }
+.lx-report__prose { display: grid; gap: 10px; }
+.lx-report__para { margin: 0; font-size: 13.5px; line-height: 1.7; color: var(--mlab-ink); }
+.lx-report__footer {
+    grid-column: 1 / -1;
+    margin: 6px 0 0;
+    padding-top: 12px;
+    border-top: 1px dashed var(--mlab-line);
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--mlab-muted);
+}
+.lx-report__empty { margin: 0; font-style: italic; color: var(--mlab-muted); }
+.lx-fund-block__summary {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding-left: 16px;
+    list-style: none;
+    cursor: pointer;
+}
+.lx-fund-block__summary::-webkit-details-marker { display: none; }
+.lx-fund-block__chevron { flex: 0 0 auto; font-size: 20px; line-height: 1; color: var(--lx-accent); transition: transform 220ms ease; }
+.lx-fund-block[open] .lx-fund-block__chevron { transform: rotate(90deg); }
+.lx-fund-block__grupo { order: -1; flex: 0 0 100%; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--mlab-muted); }
+.lx-fund-block__meta { margin-left: auto; font-size: 12px; color: var(--mlab-muted); }
+.lx-fund-block-body { padding-top: 14px; }
+.lx-fund-block-body .lx-report__block { padding: 14px 0 0; border: 0; background: none; }
+@media (prefers-reduced-motion: reduce) {
+    .lx-rec__dot { animation: none; }
+    .lx-meter__fill, .lx-fund-block__chevron { transition: none; }
+}
+
+
+/* ================================================================
    8) MOVIMENTO REDUZIDO  (o giro em JS também respeita a preferência)
 ================================================================ */
 @media (prefers-reduced-motion: reduce) {
@@ -1743,6 +2047,7 @@
     .mlab-history__clear,
     .mlab-spin-timers,
     .mlab-spin-status,
+    .mlab-mode,
     .mlab-detector { display: none !important; }
 
     body.page-movement-lab {

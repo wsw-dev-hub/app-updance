@@ -299,6 +299,13 @@
     .mlab-info__icon      { width: 34px; height: 34px; border-radius: 10px; }
     .mlab-info__head      { font-size: 13px; }
     .mlab-info__summary   { font-size: 11.5px; }
+
+    /* ── Rodada 25: Movement Lab — seletor do modo e análise ao vivo ── */
+    .mlab-mode .udx-mode-switch      { display: flex; width: 100%; }
+    .mlab-mode .udx-mode-switch__btn { flex: 1 1 0; justify-content: center; padding: 9px 10px; }
+    .lx-stage                        { max-height: 62vh; }
+    .lx-controls .btn                { flex: 1 1 100%; }
+    .lx-overlay                      { font-size: 13px; }
 }
 
 
@@ -565,6 +572,9 @@
     .mlab-usage__list {
         grid-template-columns: repeat(3, 1fr);
     }
+
+    /* ── Rodada 25: Movement Lab — seletor do modo e análise ao vivo ── */
+    .lx-controls .btn                { flex: 0 0 auto; }
 }
 
 
@@ -688,6 +698,10 @@
     .mlab-dr__combo-grid                { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .mlab-dr__card + .mlab-dr__card     { border-top: 0; }
     .mlab-dr__card.mlab-axis--external  { grid-column: 1 / -1; border-top: 1px solid var(--mlab-line); }
+
+    /* ── Rodada 25: Movement Lab — seletor do modo e análise ao vivo ── */
+    .lx-meters__grid                 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lx-meter.mlab-axis--external    { grid-column: 1 / -1; }
 }
 
 
@@ -965,6 +979,12 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
         column-gap: 22px;
     }
+
+    /* ── Rodada 25: Movement Lab — seletor do modo e análise ao vivo ── */
+    .lx-meters__grid                 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .lx-meter.mlab-axis--external    { grid-column: auto; }
+    .lx-report__grid                 { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; }
+    .lx-report                       { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 

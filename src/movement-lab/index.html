@@ -300,9 +300,9 @@
             </ul>
 
             <div class="mlab-spin-timers" aria-label="Contagem regressiva dos círculos">
-                <span class="mlab-spin-timer mlab-axis--principal">Ritmo <span id="mlabSpinDirPrincipal" aria-hidden="true">↻</span> <b id="mlabSpinTimePrincipal" role="timer" aria-label="Giro principal">3 s</b></span>
-                <span class="mlab-spin-timer mlab-axis--secondary">Forma <span id="mlabSpinDirSecondary" aria-hidden="true">↺</span> <b id="mlabSpinTimeSecondary" role="timer" aria-label="Giro secundário">3 s</b></span>
-                <span class="mlab-spin-timer mlab-axis--external">Variações <span id="mlabSpinDirExternal" aria-hidden="true">↻</span> <b id="mlabSpinTimeExternal" role="timer" aria-label="Giro externo">3 s</b></span>
+                <span class="mlab-spin-timer mlab-axis--principal">Principal <span id="mlabSpinDirPrincipal" aria-hidden="true">↻</span> <b id="mlabSpinTimePrincipal" role="timer" aria-label="Giro principal">3 s</b></span>
+                <span class="mlab-spin-timer mlab-axis--secondary">Secundário <span id="mlabSpinDirSecondary" aria-hidden="true">↺</span> <b id="mlabSpinTimeSecondary" role="timer" aria-label="Giro secundário">3 s</b></span>
+                <span class="mlab-spin-timer mlab-axis--external">Externo <span id="mlabSpinDirExternal" aria-hidden="true">↻</span> <b id="mlabSpinTimeExternal" role="timer" aria-label="Giro externo">3 s</b></span>
             </div>
 
             <!-- Os nós são criados pelo script: cada um é um botão (clique, toque, Enter ou Espaço)
@@ -423,6 +423,20 @@
         A velocidade se refere à execução do gesto; a intensidade, à energia empregada.
         Adapte a amplitude e o deslocamento ao seu espaço.
     </p>
+
+    <!-- ───────── Rodada 25: como analisar ─────────
+         Duas opções para os fundamentos do sorteio, independentes entre si:
+         "Vídeo gravado" (#mlabDetector, motor /js/) e "Ao vivo" (#mlabLive,
+         módulos /js/live-lab/, carregados só quando a opção é escolhida).
+         Regras do sorteio iguais nas duas — script "Modo da análise". -->
+    <div class="mlab-mode" id="mlabMode" role="group" aria-label="Como analisar os fundamentos">
+        <span class="mlab-mode__label" id="mlabModeLabel">Analisar com</span>
+        <div class="udx-mode-switch" role="group" aria-labelledby="mlabModeLabel">
+            <button type="button" class="udx-mode-switch__btn is-active" data-mlab-mode="gravado" aria-pressed="true" aria-controls="mlabDetector"><i class="mdi mdi-video-outline" aria-hidden="true"></i> Vídeo gravado</button>
+            <button type="button" class="udx-mode-switch__btn" data-mlab-mode="aovivo" aria-pressed="false" aria-controls="mlabLive"><i class="mdi mdi-camera-outline" aria-hidden="true"></i> Ao vivo</button>
+        </div>
+        <p class="mlab-mode__note small" id="mlabModeNote" role="status"></p>
+    </div>
 
     <!-- ───────── Detector de fundamentos ─────────
          Mesmo motor da página Fundamentos (/js/fpsCalculate.js e módulos).
@@ -580,6 +594,9 @@
             </div>
         </div>
     </section>
+
+    <!-- Rodada 25: análise ao vivo — preenchida por /js/live-lab/liveLab.js -->
+    <section class="mlab-detector mlab-live" id="mlabLive" aria-labelledby="mlabLiveTitle" hidden></section>
 
 </main>
 
@@ -2082,6 +2099,137 @@
     printBtn.addEventListener('click', function () { window.print(); });
 
     resetTimer();
+}());
+
+/* ─────────────────────────────────────────────────────────────
+   Modo da análise (rodada 25): "Vídeo gravado" | "Ao vivo"
+   • Mostra #mlabDetector (motor /js/) ou #mlabLive (/js/live-lab/,
+     importado só na primeira escolha de "Ao vivo").
+   • Mesma regra do sorteio nas duas opções: sem sorteio não há análise;
+     cada sorteio vale para UMA análise concluída, em qualquer das duas.
+       – análise do vídeo concluída ('udx:analysis')  → o ao vivo descarta
+         o sorteio;
+       – captura ao vivo concluída ('mlab-live:capture-end', consumed) →
+         'mlab:draw-start', que faz o vínculo do vídeo descartar o sorteio
+         (mesmo efeito de um novo giro).
+   • Trava do sorteio por modo: o vínculo do vídeo continua chamando
+     window.mlabSetDrawLock; este bloco guarda o pedido e só o aplica com
+     "Vídeo gravado" ativo. Com "Ao vivo", a trava vale durante a captura.
+   • A troca de modo fica bloqueada durante a análise do vídeo e durante
+     a captura ao vivo.
+   Este bloco vem DEPOIS do sorteador: precisa de mlabSetDrawLock definida.
+───────────────────────────────────────────────────────────── */
+(function () {
+    "use strict";
+
+    var box     = document.getElementById('mlabMode');
+    var offline = document.getElementById('mlabDetector');
+    var live    = document.getElementById('mlabLive');
+    var note    = document.getElementById('mlabModeNote');
+    if (!box || !offline || !live) return;
+
+    var LIVE_MODULE = '/js/live-lab/liveLab.js';
+    var btns = Array.prototype.slice.call(box.querySelectorAll('[data-mlab-mode]'));
+    var modo = 'gravado';
+    var offlineRunning = false;   // 'udx:analysis-start' … 'udx:analysis' / 'udx:analysis-error'
+    var liveBusy = false;         // contagem, captura ou análise da captura
+    var ctl = null, carregando = null;
+    var sorteio = null;           // último 'mlab:draw' ainda não consumido (detail)
+
+    /* ───── trava do sorteio ───── */
+    var travaBase = window.mlabSetDrawLock;
+    var pedidoGravado = { locked: false, message: '' };
+    var MSG_LIVE = 'Captura ao vivo em andamento com esta combinação.';
+    function aplicarTrava() {
+        if (typeof travaBase !== 'function') return;
+        if (modo === 'gravado') travaBase(pedidoGravado.locked, pedidoGravado.message);
+        else travaBase(liveBusy, MSG_LIVE);
+    }
+    if (typeof travaBase === 'function') {
+        window.mlabSetDrawLock = function (locked, message) {
+            pedidoGravado = { locked: !!locked, message: message };
+            if (modo === 'gravado') travaBase(locked, message);
+        };
+    }
+
+    /* ───── botões ───── */
+    function podeTrocar() { return !offlineRunning && !liveBusy && !carregando; }
+    function syncBotoes() {
+        btns.forEach(function (b) {
+            var on = b.getAttribute('data-mlab-mode') === modo;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            b.disabled = !on && !podeTrocar();
+        });
+        note.textContent = offlineRunning ? 'Análise do vídeo em andamento: aguarde terminar para trocar de opção.'
+                         : liveBusy ? 'Captura ao vivo em andamento: encerre a captura para trocar de opção.'
+                         : carregando ? 'Carregando a análise ao vivo…' : '';
+    }
+
+    function carregarAoVivo() {
+        if (ctl) return Promise.resolve(ctl);
+        if (carregando) return carregando;
+        carregando = import(LIVE_MODULE).then(function (m) {
+            ctl = m.mountLiveLab(live);
+            ctl.setDraw(sorteio);
+            live.addEventListener('mlab-live:state', function (ev) {
+                var b = !!(ev.detail && ev.detail.busy);
+                if (b === liveBusy) return;
+                liveBusy = b;
+                aplicarTrava(); syncBotoes();
+            });
+            live.addEventListener('mlab-live:capture-end', function (ev) {
+                if (!(ev.detail && ev.detail.consumed)) return;
+                sorteio = null;
+                // o vínculo do vídeo descarta o sorteio (mesmo efeito de um novo giro)
+                document.dispatchEvent(new CustomEvent('mlab:draw-start'));
+            });
+            return ctl;
+        }).catch(function (err) {
+            console.error('[mlab-live]', err);
+            live.textContent = '';
+            var p = document.createElement('p');
+            p.className = 'mlab-detector__lead text-muted';
+            p.textContent = 'Não foi possível carregar a análise ao vivo. Verifique a conexão e tente de novo.';
+            live.appendChild(p);
+            throw err;
+        }).finally(function () { carregando = null; syncBotoes(); });
+        syncBotoes();
+        return carregando;
+    }
+
+    function setModo(m) {
+        if (m === modo || !podeTrocar()) return;
+        if (m === 'aovivo') {
+            var v = document.getElementById('video');
+            if (v && !v.paused) { try { v.pause(); } catch (e) { /* segue */ } }
+            modo = 'aovivo';
+            offline.hidden = true; live.hidden = false;
+            carregarAoVivo().catch(function () { /* mensagem já exibida */ });
+        } else {
+            if (ctl && ctl.deactivate() === false) return;   // captura em andamento
+            modo = 'gravado';
+            live.hidden = true; offline.hidden = false;
+        }
+        aplicarTrava(); syncBotoes();
+    }
+    btns.forEach(function (b) {
+        b.addEventListener('click', function () { setModo(b.getAttribute('data-mlab-mode')); });
+    });
+
+    /* ───── sorteio e consumo ───── */
+    document.addEventListener('mlab:draw-start', function () { sorteio = null; if (ctl) ctl.setDraw(null); });
+    document.addEventListener('mlab:draw', function (ev) { sorteio = ev.detail || null; if (ctl) ctl.setDraw(sorteio); });
+    document.addEventListener('udx:analysis-start', function () { offlineRunning = true; syncBotoes(); });
+    document.addEventListener('udx:analysis-error', function () { offlineRunning = false; syncBotoes(); });
+    document.addEventListener('udx:analysis', function () {
+        offlineRunning = false;
+        sorteio = null;                                 // consumido pela análise do vídeo
+        if (ctl) ctl.setDraw(null);
+        syncBotoes();
+    });
+
+    syncBotoes();
 }());
 
 /* ─────────────────────────────────────────────────────────────
