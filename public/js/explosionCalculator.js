@@ -1099,7 +1099,21 @@ function detectLinear(
   // Zero-referencial do intervalo analisado.
   // Declarado aqui (junto ao config) para garantir que todos os blocos que
   // calculam relativeTime — INTENSITY SERIES e oscillationData — usem o mesmo valor.
-  const analysisStartTime  = processedFrames.length > 0 ? processedFrames[0].time : 0;
+  // ── Rodada 27 — AQUECIMENTO POR TEMPO (opt-in, Movement Lab) ─────────────
+  // config.analysisWarmupUntil = início do trecho (s). Os quadros ANTERIORES a
+  // ele (fpsCalculate amostra até 3 s antes) passam pelo mesmo cálculo
+  // cinemático do laço temporal — Kalman, referenciais, camada espacial,
+  // payload postural — e alimentam o detector de fundamentos, mas não geram
+  // histórico, contagens, esforço, postura nem séries. O detector só relata o
+  // trecho (getReport filtra por startSec), então nada do aquecimento entra no
+  // relatório. Sem o campo, PLAN_WARM_END = 0 e tudo segue como antes.
+  const _warmUntil = Number.isFinite(config.analysisWarmupUntil) ? config.analysisWarmupUntil : null;
+  const PLAN_WARM_END = _warmUntil === null
+    ? 0
+    : Math.max(0, processedFrames.findIndex(f => f.time >= _warmUntil - 1e-6));
+  const analysisStartTime  = PLAN_WARM_END > 0
+    ? processedFrames[PLAN_WARM_END].time              // zero = início do trecho, não do aquecimento
+    : (processedFrames.length > 0 ? processedFrames[0].time : 0);
   // Offset absoluto: tempo do vídeo original em que o intervalo começa.
   // Passado via config.analysisOffsetTime por fpsCalculate.js.
   // Quando 0 (vídeo completo), relativeTime === tempo absoluto do vídeo.
@@ -1115,7 +1129,9 @@ function detectLinear(
   // 15 frames cobre gestureWindows.arc (12) + margem de convergência.
   // Configurável via config.analysisWarmupFrames (default = 15).
   // Quando processedFrames < WARMUP_FRAMES + 10, desabilita warm-up (dataset curto).
-  const WARMUP_FRAMES = Math.min(
+  // Rodada 27: com aquecimento por tempo, o laço temporal começa no 1º quadro
+  // do trecho (PLAN_WARM_END) — os 15 quadros do warm-up legado não se aplicam.
+  const WARMUP_FRAMES = PLAN_WARM_END > 0 ? PLAN_WARM_END - 1 : Math.min(
     config.analysisWarmupFrames ?? 15,
     Math.max(0, processedFrames.length - 10)
   );
@@ -2689,6 +2705,356 @@ function detectLinear(
   // contadores, séries temporais, pausas, ou efforCounts. Apenas o estado
   // interno dos filtros é atualizado — o output é descartado.
   // Eliminados aqui: viés do Kalman frio + zona cega dos detectores de forma.
+  // Rodada 27 — aquecimento por tempo (opt-in). Blocos marcados [literal] são o
+  // texto do laço temporal abaixo; o passo por segmento repete centróide,
+  // âncoras, Kalman, ramo de pausa, velocidade, aceleração, jerk e
+  // amortecimento do core, sem histórico nem contagens.
+  if (PLAN_WARM_END > 0) {
+  for (let i = 1; i < PLAN_WARM_END; i++) {
+    const prev = processedFrames[i - 1];
+    const curr = processedFrames[i];
+    const dt   = curr.time - prev.time || frameDuration;
+    const _fundamentalsFrameSnapshot = { timestamp: curr.time, segments: {}, proxies: null, jointAngles: null };
+    // [literal] camada espacial
+    {
+      const kp    = curr.stabilized;
+      const nose  = kp?.[0];
+      // Landmarks das orelhas (MediaPipe Pose: LEFT_EAR=7, RIGHT_EAR=8) —
+      // consumidos por SpatialProxyLayer para rot_mag_ce (rotação axial cervical).
+      // São OPCIONAIS: baixa visibilidade não invalida o frame para os demais
+      // canais; apenas rot_mag_ce/conf_rot_ce são zerados pelo guard interno.
+      const earL  = kp?.[7],  earR = kp?.[8];
+      const shL   = kp?.[11], shR = kp?.[12];
+      const hpL   = kp?.[23], hpR = kp?.[24];
+      const minVis = 0.5;
+      const ok =
+        nose?.visibility > minVis &&
+        shL?.visibility  > minVis && shR?.visibility  > minVis &&
+        hpL?.visibility  > minVis && hpR?.visibility  > minVis;
+      // Orelhas exigem gate INDIVIDUAL — só injetadas quando AMBAS visíveis.
+      // O gate 'ok' geral (nose+ombros+quadris) permanece autoridade sobre a
+      // atualização do proxy; earsOk apenas condiciona a inclusão do par cervical.
+      const earsOk = earL?.visibility > minVis && earR?.visibility > minVis;
+
+      if (ok) {
+        const torsoMid = { x: (shL.x + shR.x) / 2, y: (shL.y + shR.y) / 2 };
+        const hipsMid  = { x: (hpL.x + hpR.x) / 2, y: (hpL.y + hpR.y) / 2 };
+        lastProxies = spatialProxy.update(
+          {
+            head: nose, torso: torsoMid, hips: hipsMid,
+            shoulderL: shL, shoulderR: shR,
+            hipL: hpL, hipR: hpR,
+            // Rodada 8 — earL/earR só entram quando o par passa pelo gate de
+            // visibilidade; caso contrário null → SpatialProxyLayer.update aplica
+            // o guard interno (w_ce=0, rot_mag_ce=0, conf_rot_ce=0).
+            earL: earsOk ? earL : null,
+            earR: earsOk ? earR : null
+          },
+          curr.bodyScale || 1
+        );
+        proxyHistory.push({ time: curr.time, ...lastProxies });
+        // Limita a 2s de histórico — janela usada por detectSagittalWavePropagation
+        //const maxHist = Math.max(30, Math.round((config.fps || 30) * 2));
+        const maxHist = Math.max(30, secToFrames(2.0));
+        if (proxyHistory.length > maxHist) proxyHistory.shift();
+            } else {
+        lastProxies = null;   // visibilidade insuficiente — downstream deve ignorar
+      }
+    }
+    _fundamentalsFrameSnapshot.proxies = lastProxies;
+    // [literal] payload postural dos pulsos
+    {
+      const kp = curr.stabilized;
+      const minVis = 0.5;
+
+      const shL   = kp?.[11], shR   = kp?.[12];
+      const hpL   = kp?.[23], hpR   = kp?.[24];
+      const knL   = kp?.[25], knR   = kp?.[26];
+      const anL   = kp?.[27], anR   = kp?.[28];
+
+      const visShL = shL?.visibility > minVis;
+      const visShR = shR?.visibility > minVis;
+      const visHpL = hpL?.visibility > minVis;
+      const visHpR = hpR?.visibility > minVis;
+      const visKnL = knL?.visibility > minVis;
+      const visKnR = knR?.visibility > minVis;
+      const visAnL = anL?.visibility > minVis;
+      const visAnR = anR?.visibility > minVis;
+
+      // torsoMidY: Y do midpoint de {shL, shR, hpL, hpR}. Exige AMBOS os
+      // ombros e AMBOS os quadris visíveis — sem fallback unilateral porque
+      // uma metade oculta enviesa o baricentro no Y (assimetria vertical do
+      // dançarino em torção lateral). null se falhar.
+      const torsoMidY = (visShL && visShR && visHpL && visHpR)
+        ? (shL.y + shR.y + hpL.y + hpR.y) / 4
+        : null;
+
+      // kneeAngle por perna: ângulo em graus no vértice joelho, entre vetores
+      // knee→hip e knee→ankle. Computado em 2D (x, y) — coerente com a
+      // convenção do SpatialProxyLayer (Z é o ruidoso, descartado). Requer os
+      // 3 landmarks da perna visíveis; null caso contrário (fallback #7).
+      const computeKneeAngle = (hip, knee, ankle, vh, vk, va) => {
+        if (!(vh && vk && va)) return null;
+        const ux = hip.x - knee.x, uy = hip.y - knee.y;
+        const vx = ankle.x - knee.x, vy = ankle.y - knee.y;
+        const nu = Math.hypot(ux, uy), nv = Math.hypot(vx, vy);
+        if (nu < 1e-9 || nv < 1e-9) return null;
+        let cos = (ux * vx + uy * vy) / (nu * nv);
+        // Clamp para lidar com ruído numérico que empurra |cos| ligeiramente > 1.
+        if (cos > 1)  cos = 1;
+        if (cos < -1) cos = -1;
+        return Math.acos(cos) * 180 / Math.PI;
+      };
+      const kneeAngleL = computeKneeAngle(hpL, knL, anL, visHpL, visKnL, visAnL);
+      const kneeAngleR = computeKneeAngle(hpR, knR, anR, visHpR, visKnR, visAnR);
+
+      // torsoToKneeDist: distância euclidiana 2D entre torsoMid (baricentro
+      // do tronco) e kneeMid (midpoint dos joelhos). Requer torsoMidY válido
+      // E ao menos um joelho visível para kneeMid — se ambos joelhos visíveis,
+      // midpoint; se só um, usa o único. null se torsoMid falhou OU nenhum
+      // joelho visível. Serve como tie-breaker (#5) E como fallback primário
+      // do sinal postural quando kneeAngle está indisponível (#7 ≡ #5).
+      let torsoToKneeDist = null;
+      if (torsoMidY !== null && (visKnL || visKnR)) {
+        const torsoMidX = (shL.x + shR.x + hpL.x + hpR.x) / 4;
+        let kneeMidX, kneeMidY;
+        if (visKnL && visKnR) {
+          kneeMidX = (knL.x + knR.x) / 2;
+          kneeMidY = (knL.y + knR.y) / 2;
+        } else if (visKnL) {
+          kneeMidX = knL.x; kneeMidY = knL.y;
+        } else {
+          kneeMidX = knR.x; kneeMidY = knR.y;
+        }
+        torsoToKneeDist = Math.hypot(torsoMidX - kneeMidX, torsoMidY - kneeMidY);
+      }
+
+      // ── Rodada B5 — TRAJETÓRIA POSICIONAL 2D DOS BARICENTROS ────────────────
+      // hipCenter/shoulderCenter são pontos MÉDIOS (Kalman-estabilizados) usados
+      // pelo classifyArcTrajectory (fundamentalsDetector B5) para:
+      //   • confirmar balanços em arco lateral (subtipo aterrado/suspenso)
+      //   • vetar pulsos quando o quadril descreve arco X-dominante pronunciado
+      // Exigem AMBOS os ombros / AMBOS os quadris visíveis (mesmo gate de
+      // torsoMidY — assimetria unilateral enviesa o baricentro em X). null se
+      // falhar; classifyArcTrajectory trata null como "amostra ausente na janela".
+      const hipCenter = (visHpL && visHpR)
+        ? { x: (hpL.x + hpR.x) / 2, y: (hpL.y + hpR.y) / 2 }
+        : null;
+      const shoulderCenter = (visShL && visShR)
+        ? { x: (shL.x + shR.x) / 2, y: (shL.y + shR.y) / 2 }
+        : null;
+
+            _fundamentalsFrameSnapshot.postural = {
+        torsoMidY,
+        kneeAngleL,
+        kneeAngleR,
+        torsoToKneeDist,
+        // Rodada B5 — canal posicional 2D (adicionado; consumidores anteriores
+        // ignoram silenciosamente por não referenciar as novas chaves).
+        hipCenter,
+        shoulderCenter,
+        visibility: {
+          shoulders: visShL && visShR,
+          hips:      visHpL && visHpR,
+          kneeL: visKnL, kneeR: visKnR,
+          ankleL: visAnL, ankleR: visAnR
+        }
+      };
+    }
+    // [literal] ângulos articulares
+    {
+      const kp = curr.stabilized;
+      const shL = kp?.[11], shR = kp?.[12];
+      const elL = kp?.[13], elR = kp?.[14];
+      const wrL = kp?.[15], wrR = kp?.[16];
+      const ixL = kp?.[19], ixR = kp?.[20];
+      const hpL = kp?.[23], hpR = kp?.[24];
+      const minVis = 0.5;
+
+      // Ângulo em GRAUS no vértice V formado por (V→A) e (V→B). Reusa o padrão
+      // canônico do projeto (idêntico ao computeKneeAngle acima) — 2D, clamp de
+      // cos para lidar com ruído numérico. Retorna null se qualquer landmark
+      // falha visibility ou se os vetores são degenerados.
+      const angleAtVertex = (A, V, B, vA, vV, vB) => {
+        if (!(vA && vV && vB)) return null;
+        const ux = A.x - V.x, uy = A.y - V.y;
+        const wx = B.x - V.x, wy = B.y - V.y;
+        const nu = Math.hypot(ux, uy), nw = Math.hypot(wx, wy);
+        if (nu < 1e-9 || nw < 1e-9) return null;
+        let cos = (ux * wx + uy * wy) / (nu * nw);
+        if (cos > 1)  cos = 1;
+        if (cos < -1) cos = -1;
+        return Math.acos(cos) * 180 / Math.PI;
+      };
+
+      const vis = pt => (pt?.visibility ?? 0) > minVis;
+
+      _fundamentalsFrameSnapshot.jointAngles = {
+        elbow_left:     angleAtVertex(shL, elL, wrL, vis(shL), vis(elL), vis(wrL)),
+        elbow_right:    angleAtVertex(shR, elR, wrR, vis(shR), vis(elR), vis(wrR)),
+        wrist_left:     angleAtVertex(elL, wrL, ixL, vis(elL), vis(wrL), vis(ixL)),
+        wrist_right:    angleAtVertex(elR, wrR, ixR, vis(elR), vis(wrR), vis(ixR)),
+        shoulder_left:  angleAtVertex(hpL, shL, elL, vis(hpL), vis(shL), vis(elL)),
+        shoulder_right: angleAtVertex(hpR, shR, elR, vis(hpR), vis(shR), vis(elR))
+      };
+    }
+    // [literal] referencial dos ombros
+    let shoulderRefX = 0, shoulderRefY = 0, shoulderRefZ = 0, shoulderRefCount = 0;
+    [11, 12].forEach(idx => {
+      const p = curr.stabilized[idx];
+      if (p?.visibility > 0.5) {
+        shoulderRefX += p.x;
+        shoulderRefY += p.y;
+        shoulderRefZ += (p.z ?? 0);
+        shoulderRefCount++;
+      }
+    });
+    // Referencial bruto do frame: null quando ambos os ombros estão ocluídos.
+    const shoulderRefRaw = shoulderRefCount > 0
+      ? { x: shoulderRefX / shoulderRefCount,
+          y: shoulderRefY / shoulderRefCount,
+          z: shoulderRefZ / shoulderRefCount }
+      : null;
+
+    // Média móvel (janela 5) de shoulderRef — suaviza jitter do MediaPipe nos
+    // ombros, que de outro modo contamina o cx/cy/cz relativizado da cabeça.
+    // `_shoulderRefBuffer` já está declarado no escopo da função (linha 1068),
+    // fora do loop temporal — persiste entre frames. Correto.
+    //
+    // GUARDA DE OCLUSÃO: sem ela, o buffer retém os últimos 5 valores válidos
+    // indefinidamente e `shoulderRef` jamais volta a ser null — a cabeça passaria
+    // a ser relativizada contra um referencial CONGELADO durante a oclusão,
+    // inflando artificialmente a velocidade de `head` sob translação global.
+    // Após 5 frames consecutivos sem ombros, o buffer é esvaziado e o
+    // comportamento degrada graciosamente para o modo absoluto (shoulderRef = null).
+    if (shoulderRefRaw) {
+      _shoulderRefMissStreak = 0;
+      _shoulderRefBuffer.push(shoulderRefRaw);
+      if (_shoulderRefBuffer.length > 5) _shoulderRefBuffer.shift();
+    } else if (++_shoulderRefMissStreak > 5) {
+      _shoulderRefBuffer.length = 0;
+    }
+
+    const n = _shoulderRefBuffer.length;
+    const shoulderRef = n > 0
+      ? {
+          x: _shoulderRefBuffer.reduce((s, e) => s + e.x, 0) / n,
+          y: _shoulderRefBuffer.reduce((s, e) => s + e.y, 0) / n,
+          z: _shoulderRefBuffer.reduce((s, e) => s + e.z, 0) / n,
+        }
+      : null;
+    // [literal] referencial dos pés
+    let footRefX = 0, footRefY = 0, footRefZ = 0, footRefCount = 0;
+    [27, 28].forEach(idx => {
+      const p = curr.stabilized[idx];
+      if (p?.visibility > 0.5) {
+        footRefX += p.x;
+        footRefY += p.y;
+        footRefZ += (p.z ?? 0);
+        footRefCount++;
+      }
+    });
+    const footRef = footRefCount > 0
+      ? { x: footRefX / footRefCount,
+          y: footRefY / footRefCount,
+          z: footRefZ / footRefCount }
+      : null;
+
+      // ── VELOCIDADE DO REFERENCIAL DOS PÉS ─────────────────────────────────
+    // Diferença finita entre footRef atual e anterior. É a componente de
+    // translação global que será subtraída dos vetores de torso e hips a
+    // jusante do Kalman (não altera a entrada do Kalman — mantém retrocompat).
+    //
+    // Se qualquer um dos frames tem pés ocluídos (footRef null), footVel = null
+    // → o bloco de relativização a jusante degrada para speed absoluto.
+    let footVel = null;
+    if (footRef && lastFootRef && lastFootRefTime !== null) {
+      const dtFoot = Math.max(curr.time - lastFootRefTime, 1e-6);
+      footVel = {
+        vx: (footRef.x - lastFootRef.x) / dtFoot,
+        vy: (footRef.y - lastFootRef.y) / dtFoot,
+        vz: (footRef.z - lastFootRef.z) / dtFoot
+      };
+    }
+    // Atualiza estado para o próximo frame (só se pés visíveis neste frame).
+    if (footRef) {
+      lastFootRef = footRef;
+      lastFootRefTime = curr.time;
+    }
+
+    // Rodada J1: anexa footVel ao snapshot do fundamentalsDetector. Consumido
+    // EXCLUSIVAMENTE pelo veto de salto no detector de pulsos (helper
+    // _isJumpAroundPeak). Quando footVel é null (tornozelos ocluídos ou primeiro
+    // frame após oclusão), o detector aplica fallback permissivo D4a e aceita
+    // todos os picos como pulso — retrocompat. Posicionamento LEXICAL obrigatório:
+    // após a atribuição condicional de footVel (linhas 2926–2934) — mover para
+    // antes disso viola a TDZ do `let footVel` e dispara ReferenceError.
+    _fundamentalsFrameSnapshot.footVel = footVel;
+    Object.keys(SEGMENTS).forEach(seg => {
+      let sumX = 0, sumY = 0, sumZ = 0, count = 0;
+      SEGMENTS[seg].forEach(kp => {
+        const p0 = prev.stabilized[kp];
+        const p1 = curr.stabilized[kp];
+        if (p0?.visibility > 0.5 && p1?.visibility > 0.5) {
+          sumX += p1.x; sumY += p1.y; sumZ += (p1.z ?? 0); count++;
+        }
+      });
+      if (!count) return;
+      let cx = sumX / count, cy = sumY / count, cz = sumZ / count;
+      let anchorX = 0, anchorY = 0, anchorZ = 0, anchorCount = 0;
+      [11, 12, 23, 24].forEach(idx => {
+        const p = curr.stabilized[idx];
+        if (p?.visibility > 0.6) { anchorX += p.x; anchorY += p.y; anchorZ += (p.z ?? 0); anchorCount++; }
+      });
+      if (anchorCount >= 3 && seg !== 'torso' && seg !== 'hips' && seg !== 'head') {
+        cx -= anchorX / anchorCount; cy -= anchorY / anchorCount; cz -= anchorZ / anchorCount;
+      } else if (seg === 'head' && shoulderRef) {
+        cx -= shoulderRef.x; cy -= shoulderRef.y; cz -= shoulderRef.z;
+      }
+      const bodyScale = curr.bodyScale || 1;
+      let segVisibility = 0, segPresence = 0, segKpCount = 0;
+      SEGMENTS[seg].forEach(kp => {
+        const p = curr.stabilized[kp];
+        if (p) { segVisibility += p.visibility ?? 0; segPresence += p.presence ?? p.visibility ?? 0; segKpCount++; }
+      });
+      const state = kalmans[seg].apply({
+        px: cx, py: cy, pz: cz,
+        visibility: segKpCount > 0 ? segVisibility / segKpCount : 0,
+        presence:   segKpCount > 0 ? segPresence / segKpCount : 0,
+        timestamp:  curr.time,
+        bodyScale
+      });
+      const scaleAdj = Math.min(Math.max(bodyScale, 0.5), 2.0);
+      if (lastPos[seg]) {
+        const motion = Math.hypot(cx - lastPos[seg].x, cy - lastPos[seg].y, cz - lastPos[seg].z);
+        const motionRate = motion / (dt || frameDuration);
+        const speedInner = Math.hypot(state.vx, state.vy, state.vz);
+        if (state.isStationary || (speedInner < speedThreshold * scaleAdj && motionRate < motionRateThreshold * scaleAdj)) {
+          lastPos[seg] = { x: cx, y: cy, z: cz };   // ramo de pausa: sem velocidade no quadro
+          return;
+        }
+      }
+      lastPos[seg] = { x: cx, y: cy, z: cz };
+      const speed = speedXYZ(state.vx, state.vy, state.vz) / scaleAdj;
+      const vx = state.vx / scaleAdj, vy = state.vy / scaleAdj, vz = state.vz / scaleAdj;
+      const dtClamped = Math.min(Math.max(dt, frameDuration * CLAMP_MIN_FACTOR), frameDuration * CLAMP_MAX_FACTOR);
+      const accel = (speed - lastSpeed[seg]) / dtClamped;
+      const jerk  = (accel - lastAccel[seg]) / dtClamped;
+      const jerkNorm = jerk * (frameDuration / dtClamped);
+      const isHighJerk = Math.abs(jerkNorm) >= 0.5 * fpsFactor;
+      const CORE_DAMPING = (seg === 'torso' || seg === 'hips')
+        ? (isHighJerk ? 0.82 : 0.65)
+        : (seg === 'head') ? (isHighJerk ? 0.85 : 0.70) : 1;
+      lastJerk[seg]  = jerkNorm * CORE_DAMPING;
+      lastSpeed[seg] = speed;
+      lastAccel[seg] = accel * CORE_DAMPING;
+      _fundamentalsFrameSnapshot.segments[seg] = { vx, vy, vz, speed };
+    });
+    fundamentalsDetector.processFrame(_fundamentalsFrameSnapshot);
+  }
+  // o trecho começa sem pausa em curso (as pausas do aquecimento não contam)
+  Object.keys(SEGMENTS).forEach(seg => { inactiveTime[seg] = 0; isPausing[seg] = false; });
+  } else
   for (let i = 1; i <= WARMUP_FRAMES && i < processedFrames.length; i++) {
     const prev = processedFrames[i - 1];
     const curr = processedFrames[i];
@@ -6177,6 +6543,12 @@ function detectLinear(
       }
     }
   } // ← FIM do loop for
+
+  // Rodada 27: daqui em diante (densidade global, duração total, séries de
+  // intensidade, sobreposições) só os quadros do TRECHO — os de aquecimento
+  // já cumpriram o papel (filtros e janelas aquecidos) e não entram em
+  // denominadores nem em séries. Sem aquecimento por tempo, nada muda.
+  if (PLAN_WARM_END > 0) processedFrames = processedFrames.slice(PLAN_WARM_END);
 
   // Normaliza distribuição de postura para porcentagem.
   // totalTime = soma dos `dt` de frames onde hipCount>0 && shoulderCount>0.

@@ -34,6 +34,13 @@ const pct = f => Math.round((Number(f) || 0) * 100) + '%';
 const mmss = s => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 const segTxt = n => (Number(n) || 0).toFixed(1).replace('.', ',') + ' s';
 function comboTitle(d) { return d.p.name + ' + ' + d.s.name + ' · ' + d.e.name + ': ' + d.variante; }
+// Rodada 26: tempo de exploração sugerido pelo sorteio (detail.duracao, em s)
+// é a duração da gravação; sem ele (sorteio sem o campo), vale o teto CAPTURE.maxSec.
+function tempoAlvo(d) {
+  const s = Number(d && d.duracao);
+  return Number.isFinite(s) && s > 0 ? Math.min(CAPTURE.maxSec, Math.max(CAPTURE.minSec, s)) : CAPTURE.maxSec;
+}
+const tempoTxt = s => s % 60 === 0 && s >= 60 ? (s / 60) + (s === 60 ? ' minuto' : ' minutos') : s + ' segundos';
 
 // Percentuais inteiros que somam 100 (maiores restos) — mesmo método do bloco 03
 function inteiros(frac) {
@@ -81,7 +88,7 @@ const MARKUP = `
         <video class="lx-video" data-lx="video" muted playsinline aria-label="Imagem da câmera (espelhada)"></video>
         <canvas class="lx-canvas" data-lx="canvas" aria-hidden="true"></canvas>
         <div class="lx-overlay" data-lx="overlay" aria-hidden="true"></div>
-        <div class="lx-rec" data-lx="rec" hidden><span class="lx-rec__dot" aria-hidden="true"></span><span data-lx="recTime">00:00</span><span class="lx-rec__max"> / ${mmss(CAPTURE.maxSec)}</span></div>
+        <div class="lx-rec" data-lx="rec" hidden><span class="lx-rec__dot" aria-hidden="true"></span><span data-lx="recTime">00:00</span><span class="lx-rec__max" data-lx="recMax"> / ${mmss(CAPTURE.maxSec)}</span></div>
       </div>
       <div class="lx-controls">
         <button type="button" class="btn btn-udx-primary" data-lx="start" disabled><i class="mdi mdi-record-circle-outline me-1" aria-hidden="true"></i><span data-lx="startLabel">Iniciar captura</span></button>
@@ -153,7 +160,7 @@ export function mountLiveLab(root) {
   const ui = {
     gate: $('gate'), activate: $('activate'), activateLabel: $('activateLabel'), gateNote: $('gateNote'),
     body: $('body'), fps: $('fps'), stage: $('stage'), video: $('video'), canvas: $('canvas'), overlay: $('overlay'),
-    rec: $('rec'), recTime: $('recTime'), start: $('start'), startLabel: $('startLabel'), stop: $('stop'), off: $('off'),
+    rec: $('rec'), recTime: $('recTime'), recMax: $('recMax'), start: $('start'), startLabel: $('startLabel'), stop: $('stop'), off: $('off'),
     status: $('status'), link: $('link'), meters: $('meters'), metersHint: $('metersHint'),
     reportHint: $('reportHint'), report: $('report'), chart: $('chart'), fbNote: $('fbNote'), combo: $('combo'), detail: $('detail')
   };
@@ -165,6 +172,7 @@ export function mountLiveLab(root) {
   let landmarker = null, stream = null, loop = null;
   let lastTs = 0;
   let cd = null;               // contagem regressiva { t0, dts[], scale }
+  let previa = [];             // rodada 26: últimos quadros da prévia (aquecimento)
   let rec = null;              // captura { t0, engine, roll, sel, draw, lastMeter }
   let meterTimer = null;
   const emit = (name, detail) => root.dispatchEvent(new CustomEvent(name, { detail, bubbles: true }));
@@ -184,7 +192,7 @@ export function mountLiveLab(root) {
     let msg;
     if (fase === 'recording' || fase === 'countdown') msg = 'Captura em andamento com o sorteio ' + comboTitle(rec ? rec.draw : draw) + '.';
     else if (!draw || draw.used) msg = 'Sorteie uma combinação para liberar a captura.';
-    else msg = 'Sorteio vinculado à próxima captura: ' + comboTitle(draw) + '.';
+    else msg = 'Sorteio vinculado à próxima captura: ' + comboTitle(draw) + ' · tempo de exploração: ' + tempoTxt(tempoAlvo(draw)) + '.';
     ui.link.textContent = msg;
     emit('mlab-live:state', { busy: busy(), fase });
   }
@@ -253,24 +261,30 @@ export function mountLiveLab(root) {
     if (fase === 'countdown') {
       const t = (now - cd.t0) / 1000;
       cd.times.push(now);
-      if (kp) cd.scale.bootstrap(kp);
-      const falta = Math.ceil(CAPTURE.countdownSec - t);
-      setOverlay(falta > 0 ? String(falta) : 'Já!', true);
+      if (kp) { cd.scale.bootstrap(kp); cd.frames.push({ now, kp }); }
+      while (cd.frames.length && now - cd.frames[0].now > CAPTURE.warmupSec * 1000) cd.frames.shift();
+      // Rodada 27: a contagem visível é sempre 3-2-1 (CAPTURE.countdownSec);
+      // o aquecimento que faltar antes dela (prévia curta) aparece como ajuste
+      const falta = Math.ceil(cd.dur - t);
+      if (falta > CAPTURE.countdownSec) setOverlay('Ajustando a câmera…', false);
+      else setOverlay(falta > 0 ? String(falta) : 'Já!', true);
       if (!enq.ok) setStatus(enq.faltam === 'pernas' ? 'Afaste-se um pouco: pernas e pés precisam aparecer.' : 'Entre no quadro: ombros e quadris precisam aparecer.');
       else setStatus('Prepare-se…');
-      if (t >= CAPTURE.countdownSec) iniciarGravacao(now);
+      if (t >= cd.dur) iniciarGravacao(now);
       return;
     }
     if (fase === 'recording') {
       const t = (now - rec.t0) / 1000;
+      if (t > rec.alvo) { encerrar('meta'); return; }       // quadro além do tempo sugerido: fora do trecho
       if (kp) rec.engine.push({ time: t, kp, bodyScale: rec.scale.update(kp) });
       else rec.semPose++;
       ui.recTime.textContent = mmss(t);
       setOverlay(enq.ok ? '' : (enq.faltam === 'pernas' ? 'Pernas fora do quadro' : 'Corpo fora do quadro'), false);
-      if (t >= CAPTURE.maxSec) encerrar('limite');
+      if (t >= rec.alvo) encerrar('meta');
       return;
     }
     if (fase === 'ready') {
+      if (kp) { previa.push({ now, kp }); while (previa.length && now - previa[0].now > CAPTURE.warmupSec * 1000) previa.shift(); }
       setOverlay(kp ? (enq.ok ? '' : (enq.faltam === 'pernas' ? 'Mostre pernas e pés' : 'Entre no quadro')) : 'Nenhuma pessoa detectada', false);
     }
   }
@@ -278,7 +292,15 @@ export function mountLiveLab(root) {
   // ── captura ──
   function iniciarContagem() {
     if (fase !== 'ready' || !draw || draw.used) return;
-    cd = { t0: performance.now(), times: [], scale: new BodyScaleTracker() };
+    const agora = performance.now();
+    const previaSec = previa.length ? (agora - previa[0].now) / 1000 : 0;
+    // contagem de 3 s; se a prévia tiver menos de warmupSec − 3 s de quadros,
+    // o aquecimento se estende antes dela (máx. warmupSec; rodada 27: essa
+    // parte mostra "Ajustando a câmera…" e só os 3 s finais contam 3-2-1)
+    cd = { t0: agora, dur: Math.min(CAPTURE.warmupSec, Math.max(CAPTURE.countdownSec, CAPTURE.warmupSec - previaSec)),
+           times: [], frames: previa.slice(), scale: new BodyScaleTracker() };
+    previa = [];
+    cd.frames.slice(0, CAPTURE.bootstrapFrames).forEach(f => cd.scale.bootstrap(f.kp));
     rec = { draw };                 // o sorteio fica preso a esta captura
     fase = 'countdown';
     ui.report.hidden = true;
@@ -308,12 +330,17 @@ export function mountLiveLab(root) {
     const fps = Math.min(CAPTURE.fpsMax, Math.round(fpsReal));
     const scale = cd.scale; scale.seal();
     const engine = new LiveEngine({ fps, videoAspect: (ui.video.videoWidth && ui.video.videoHeight) ? ui.video.videoWidth / ui.video.videoHeight : 1 });
-    rec = { ...rec, t0: now, engine, scale, roll: new LiveRollTracker(fps), sel: { p: rec.draw.p.id, s: rec.draw.s.id, e: rec.draw.e.id, variante: rec.draw.variante }, semPose: 0, fps };
+    // Rodada 26: os quadros da contagem aquecem filtros e janelas; nada deles
+    // entra no relatório (LiveEngine.warmup → beginRecording)
+    engine.warmup(cd.frames.map(f => ({ time: (f.now - now) / 1000, kp: f.kp, bodyScale: scale.update(f.kp) })));
+    const alvo = tempoAlvo(rec.draw);
+    rec = { ...rec, t0: now, engine, scale, roll: new LiveRollTracker(fps), sel: { p: rec.draw.p.id, s: rec.draw.s.id, e: rec.draw.e.id, variante: rec.draw.variante }, semPose: 0, fps, alvo };
     cd = null;
     fase = 'recording';
     ui.fps.textContent = fps + ' fps';
+    ui.recMax.textContent = ' / ' + mmss(alvo);
     setOverlay('', false);
-    setStatus('Gravando os movimentos. Encerre quando terminar (máximo de ' + mmss(CAPTURE.maxSec) + ').');
+    setStatus('Gravando os movimentos durante o tempo de exploração do sorteio (' + tempoTxt(alvo) + '). A captura termina sozinha; se precisar, encerre antes.');
     clearInterval(meterTimer);
     meterTimer = setInterval(atualizarMedidores, Math.max(500, CAPTURE.meterEveryMs * 2));
     sync();
@@ -335,7 +362,11 @@ export function mountLiveLab(root) {
     fase = 'finishing';
     sync();
     const r = rec;
-    const dur = (r.engine.lastTime ?? 0) - (r.engine.startTime ?? 0);
+    r.motivo = motivo;
+    // trecho: do início da gravação (0) até o tempo de exploração (encerramento
+    // automático) ou até o último quadro (encerramento antecipado)
+    r.trecho = { startSec: 0, endSec: motivo === 'meta' ? r.alvo : (r.engine.lastTime ?? 0) };
+    const dur = r.trecho.endSec - r.trecho.startSec;
     if (!(dur >= CAPTURE.minSec)) {
       fase = 'ready'; rec = null;
       setStatus('Captura curta demais (' + segTxt(dur) + '): o mínimo é ' + CAPTURE.minSec + ' s com o corpo visível. O sorteio continua valendo.');
@@ -343,7 +374,7 @@ export function mountLiveLab(root) {
       emit('mlab-live:capture-end', { consumed: false, motivo: 'curta' });
       sync(); return;
     }
-    setStatus(motivo === 'limite' ? 'Tempo máximo atingido. Analisando a captura…' : motivo === 'oculta' ? 'A aba saiu de foco: a captura foi encerrada. Analisando…' : 'Analisando a captura…');
+    setStatus(motivo === 'meta' ? 'Tempo de exploração concluído. Analisando a captura…' : motivo === 'oculta' ? 'A aba saiu de foco: a captura foi encerrada. Analisando…' : 'Analisando a captura…');
     // fora do quadro corrente: a leitura percorre a captura inteira
     setTimeout(() => {
       try {
@@ -399,15 +430,16 @@ export function mountLiveLab(root) {
   function atualizarMedidores() {
     if (fase !== 'recording' || !rec) return;
     try {
-      rec.roll.feed(rec.engine.segmentData);
-      const leitura = readLiveSelection(rec.engine.partial(), rec.sel, rec.roll);
+      const parcial = rec.engine.partial();
+      rec.roll.feed(parcial.segments);                     // só o histórico da gravação (sem a contagem)
+      const leitura = readLiveSelection(parcial, rec.sel, rec.roll);
       if (leitura) renderMeters(leitura);
     } catch (err) { console.error('[live-lab] indicadores', err); }
   }
 
   // ── relatório final ──
   function relatorio(r) {
-    const data = r.engine.finalize();
+    const data = r.engine.finalize(r.trecho);
     data.global.fundamentalsReport = augmentFundamentalsReport(data);
     const d = r.draw, sel = r.sel;
     const res = detectDrawFundamentals(data, { ids: [sel.p, sel.s, sel.e] });
@@ -516,7 +548,9 @@ export function mountLiveLab(root) {
     ui.combo.replaceChildren();
     const head = el('div', 'mlab-dr__combo-head');
     head.appendChild(el('p', 'mlab-dr__combo-title', 'Combinação sorteada: ' + comboTitle(d)));
-    head.appendChild(el('p', 'mlab-dr__combo-meta', 'Captura ao vivo · ' + segTxt(meta.durationSec) + ' · ' + r.fps + ' fps' +
+    const curta = r.motivo !== 'meta';
+    head.appendChild(el('p', 'mlab-dr__combo-meta', 'Captura ao vivo · ' + segTxt(meta.durationSec) + ' de ' + segTxt(r.alvo) + ' sugeridos' +
+      (curta ? ' (encerrada antes do tempo de exploração)' : '') + ' · ' + r.fps + ' fps' +
       (r.semPose ? ' · ' + r.semPose + ' quadros sem pessoa detectada' : '')));
     ui.combo.appendChild(head);
     const grid = el('div', 'mlab-dr__combo-grid');

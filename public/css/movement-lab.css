@@ -1408,6 +1408,68 @@
    do indicador final vem de format.css (--udx-blood-red, !important) e o texto
    do modelo (#DFE0F2 / #270140 no claro) ficava a 4,1:1 / 3,3:1. Branco: 5,4:1. */
 .mlab-detector .performance-timeline-track .time-indicator.end-indicator { color: #fff; }
+/* Rodada 27: faixas antes e depois do trecho do sorteio (criadas por
+   fpsCalculate.js só com o plano da página). Mesmo recorte vertical da
+   seleção (.performance-timeline-selection, z-index 1); listras para não
+   depender só da cor. Aquecimento em âmbar (processado, fora do relatório);
+   depois do trecho em cinza (descartado). */
+.mlab-detector .performance-timeline-track .timeline-band {
+    position: absolute;
+    z-index: 1;
+    top: 4px;
+    bottom: 4px;
+    pointer-events: none;
+}
+.mlab-detector .performance-timeline-track .timeline-band[hidden] { display: none; }
+.mlab-detector .timeline-band--warmup {
+    border-radius: 999px 0 0 999px;
+    background: repeating-linear-gradient(135deg, rgba(255, 176, 32, 0.55) 0 5px, rgba(255, 176, 32, 0.22) 5px 10px);
+    box-shadow: inset 0 0 0 1px rgba(255, 176, 32, 0.65);
+}
+.mlab-detector .timeline-band--tail {
+    border-radius: 0 999px 999px 0;
+    background: repeating-linear-gradient(45deg, rgba(176, 179, 204, 0.42) 0 5px, rgba(176, 179, 204, 0.12) 5px 10px);
+    box-shadow: inset 0 0 0 1px rgba(176, 179, 204, 0.5);
+}
+[data-bs-theme="light"] .mlab-detector .timeline-band--warmup {
+    background: repeating-linear-gradient(135deg, rgba(196, 112, 0, 0.55) 0 5px, rgba(196, 112, 0, 0.2) 5px 10px);
+    box-shadow: inset 0 0 0 1px rgba(196, 112, 0, 0.7);
+}
+[data-bs-theme="light"] .mlab-detector .timeline-band--tail {
+    background: repeating-linear-gradient(45deg, rgba(64, 66, 92, 0.38) 0 5px, rgba(64, 66, 92, 0.1) 5px 10px);
+    box-shadow: inset 0 0 0 1px rgba(64, 66, 92, 0.45);
+}
+.mlab-range-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-top: 10px;
+    font-size: 12.5px;
+    color: var(--mlab-muted);
+}
+.mlab-range-legend[hidden] { display: none; }
+.mlab-range-legend__item { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; }
+.mlab-range-legend__item b { color: var(--mlab-ink); font-weight: 650; }
+.mlab-range-legend__item small { flex-basis: 100%; padding-left: 26px; font-size: 11.5px; }
+.mlab-range-legend__item i {
+    display: inline-block;
+    width: 20px;
+    height: 10px;
+    border-radius: 999px;
+}
+.mlab-range-legend__item--warmup i {
+    background: repeating-linear-gradient(135deg, rgba(255, 176, 32, 0.75) 0 4px, rgba(255, 176, 32, 0.3) 4px 8px);
+}
+.mlab-range-legend__item--core i { background: linear-gradient(90deg, rgba(191, 4, 73, 0.75), rgba(111, 66, 193, 0.8)); }
+.mlab-range-legend__item--tail i {
+    background: repeating-linear-gradient(45deg, rgba(176, 179, 204, 0.7) 0 4px, rgba(176, 179, 204, 0.25) 4px 8px);
+}
+[data-bs-theme="light"] .mlab-range-legend__item--warmup i {
+    background: repeating-linear-gradient(135deg, rgba(196, 112, 0, 0.8) 0 4px, rgba(196, 112, 0, 0.3) 4px 8px);
+}
+[data-bs-theme="light"] .mlab-range-legend__item--tail i {
+    background: repeating-linear-gradient(45deg, rgba(64, 66, 92, 0.6) 0 4px, rgba(64, 66, 92, 0.2) 4px 8px);
+}
 .mlab-detector__lead {
     max-width: 720px;
     margin: 0 0 18px;

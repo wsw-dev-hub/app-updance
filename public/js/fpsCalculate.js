@@ -109,15 +109,85 @@ function udxCurrentRange() {
   let s = selectedStartTime ?? 0;
   let e = selectedEndTime ?? duration;
   if (s >= e || s < 0 || e > duration) { s = 0; e = duration; }   // mesma regra de processVideo
-  return {
+  const out = {
     startSec: Math.max(0, Math.round(s / frameDuration) * frameDuration),
     endSec:   Math.min(duration, Math.round(e / frameDuration) * frameDuration)
   };
+  // Rodada 27 (aditivo): com plano, a duração do vídeo e as faixas de
+  // aquecimento (antes) e descarte (depois) que a timeline mostra.
+  const plano = udxPlan();
+  if (plano) {
+    out.videoSec    = duration;
+    out.planSec     = plano.durSec;
+    // mesmo snap de processVideo (amostraInicio) para o início do aquecimento
+    out.warmStartSec = Math.max(0, Math.round((out.startSec - plano.warmSec) / frameDuration) * frameDuration);
+    // resto menor que 1 quadro depois do trecho não é faixa (fim na grade)
+    out.tailEndSec   = udxTailEnd(out.endSec, plano, duration);
+    out.fits        = duration + 1e-6 >= plano.durSec && Math.abs((out.endSec - out.startSec) - plano.durSec) <= 1.5 * frameDuration;
+  }
+  return out;
 }
 function udxEmitRange() {
   if (!video.duration) return;
   document.dispatchEvent(new CustomEvent('udx:range', { detail: udxCurrentRange() }));
 }
+// ── Rodada 27 — plano de trecho da página (opcional) ────────────────────────
+// window.udxRangePlan(): { durSec, warmSec, tailSec } | null. Com plano, o
+// trecho tem a duração do sorteio (durSec, fixa): arrastar qualquer marcador
+// ou usar o teclado DESLOCA o trecho inteiro dentro do vídeo. warmSec antes do
+// início são processados como aquecimento (não entram no relatório) e tailSec
+// depois do fim são só mostrados (descartados). Sem a função (página
+// Fundamentos), marcadores e processamento seguem como antes.
+function udxPlan() {
+  if (typeof window.udxRangePlan !== 'function') return null;
+  const p = window.udxRangePlan();
+  const d = Number(p && p.durSec);
+  if (!(d > 0)) return null;
+  return { durSec: d, warmSec: Math.max(0, Number(p.warmSec) || 0), tailSec: Math.max(0, Number(p.tailSec) || 0) };
+}
+// Posiciona o trecho do plano a partir de `inicio` (s), preso ao vídeo.
+// Vídeo mais curto que o plano: trecho = vídeo inteiro (a página bloqueia).
+function udxPlaceWindow(inicio, plano) {
+  const dur = video.duration || 0;
+  if (!plano || !dur) return;
+  if (dur < plano.durSec) { selectedStartTime = 0; selectedEndTime = dur; return; }
+  // Comprimento na grade de quadros: o número inteiro de quadros mais próximo
+  // da duração do sorteio (em 29,97 fps, 15 s = 450 quadros = 15,015 s) — o
+  // processVideo amostra exatamente esse trecho, sem ±1 quadro entre posições.
+  const L = udxPlanLen(plano, dur);
+  // início mínimo = aquecimento completo, quando o vídeo tem folga para ele;
+  // início na grade de quadros (o mesmo snap de processVideo)
+  const hi = dur - L, lo = Math.min(plano.warmSec, hi);
+  let s = Math.max(lo, Math.min(Number(inicio) || 0, hi));
+  s = Math.round(s / frameDuration) * frameDuration;
+  if (s > hi + 1e-9) s -= frameDuration;
+  if (s < 0) s = 0;
+  selectedStartTime = s;
+  selectedEndTime = s + L;
+}
+function udxTailEnd(fim, plano, dur) {
+  const t1 = Math.min(dur, fim + plano.tailSec);
+  return t1 - fim < frameDuration - 1e-9 ? fim : t1;
+}
+function udxPlanLen(plano, dur) {
+  let n = Math.round(plano.durSec / frameDuration);
+  if (n * frameDuration > dur + 1e-9) n = Math.floor(dur / frameDuration + 1e-9);
+  return n * frameDuration;
+}
+// A página chama quando o plano muda (novo sorteio, tempo alterado, consumo).
+window.udxApplyRangePlan = () => {
+  if (!video.duration || udxProcessing) return;
+  const plano = udxPlan();
+  if (plano) {
+    const naGrade = Number.isFinite(selectedStartTime) && (selectedEndTime ?? 0) > 0;
+    udxPlaceWindow(naGrade && Math.abs((selectedEndTime - selectedStartTime) - udxPlanLen(plano, video.duration)) < 1e-6
+      ? selectedStartTime
+      : Math.max(selectedStartTime || 0, plano.warmSec), plano);
+  }
+  updateTimelineMarkers();
+  udxEmitRange();
+};
+
 // A página chama quando a trava muda (sorteio, troca de vídeo ou de trecho).
 window.udxSyncProcessButton = () => {
   if (preprocessReady && !udxProcessing) processBtn.disabled = !udxGateAllows();
@@ -287,6 +357,9 @@ function setupTimelineMarkers() {
 
   selectedStartTime = 0;
   selectedEndTime = video.duration;
+  // Rodada 27: com plano, o trecho nasce com a duração do sorteio, começando
+  // depois do aquecimento (ou no início, se o vídeo não tiver folga)
+  { const plano = udxPlan(); if (plano) udxPlaceWindow(plano.warmSec, plano); }
 
   // Cria indicadores de tempo destacados
   if (!startTimeIndicator) {
@@ -316,6 +389,16 @@ function setupTimelineMarkers() {
     const rect = timelineDetection.parentElement.getBoundingClientRect();
     const percent = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     const time = percent * video.duration;
+
+    // Rodada 27: com plano, os dois marcadores arrastam o trecho inteiro
+    const plano = udxPlan();
+    if (plano) {
+      udxPlaceWindow(isDragging === 'start' ? time : time - plano.durSec, plano);
+      updateTimelineMarkers();
+      if (startTimeIndicator) startTimeIndicator.classList.add('dragging');
+      if (endTimeIndicator) endTimeIndicator.classList.add('dragging');
+      return;
+    }
 
     if (isDragging === 'start') {
       selectedStartTime = Math.min(time, selectedEndTime - frameDuration);
@@ -402,6 +485,17 @@ function setupTimelineMarkers() {
       default: return;
     }
     e.preventDefault();
+    // Rodada 27: com plano, as teclas deslocam o trecho inteiro (Home = início
+    // do vídeo, End = trecho encostado no fim)
+    const plano = udxPlan();
+    if (plano) {
+      const ini = e.key === 'Home' ? 0 : e.key === 'End' ? video.duration - plano.durSec
+                : selectedStartTime + (alvo - (which === 'start' ? selectedStartTime : selectedEndTime));
+      udxPlaceWindow(ini, plano);
+      updateTimelineMarkers();
+      udxEmitRange();
+      return;
+    }
     if (which === 'start') selectedStartTime = Math.max(0, Math.min(alvo, selectedEndTime - frameDuration));
     else selectedEndTime = Math.min(video.duration, Math.max(alvo, selectedStartTime + frameDuration));
     updateTimelineMarkers();
@@ -431,6 +525,39 @@ function updateTimelineMarkers() {
     endTimeIndicator.textContent = selectedEndTime.toFixed(2) + 's';
     endTimeIndicator.style.left = `${endPercent}%`;
   }
+  udxRenderPlanBands(duration);
+}
+
+// Rodada 27: faixas de aquecimento (antes do trecho) e de descarte (depois),
+// criadas só quando há plano; sem plano ficam ocultas (ou nem existem).
+let udxBandWarm = null, udxBandTail = null;
+function udxRenderPlanBands(duration) {
+  const plano = udxPlan();
+  const track = timelineStartMarker && timelineStartMarker.parentElement;
+  if (!track) return;
+  if (!plano || !video.duration) {
+    if (udxBandWarm) udxBandWarm.hidden = true;
+    if (udxBandTail) udxBandTail.hidden = true;
+    return;
+  }
+  const faixa = (cls, rotulo) => {
+    const el = document.createElement('div');
+    el.className = 'timeline-band ' + cls;
+    el.setAttribute('aria-hidden', 'true');
+    el.title = rotulo;
+    track.insertBefore(el, track.firstChild);
+    return el;
+  };
+  if (!udxBandWarm) udxBandWarm = faixa('timeline-band--warmup', 'Aquecimento: processado, fora do relatório');
+  if (!udxBandTail) udxBandTail = faixa('timeline-band--tail', 'Depois do trecho: descartado');
+  const pct = t => (t / duration) * 100;
+  const w0 = Math.max(0, selectedStartTime - plano.warmSec), t1 = udxTailEnd(selectedEndTime, plano, duration);
+  udxBandWarm.hidden = !(selectedStartTime - w0 > 1e-6);
+  udxBandWarm.style.left = pct(w0) + '%';
+  udxBandWarm.style.width = pct(selectedStartTime - w0) + '%';
+  udxBandTail.hidden = !(t1 - selectedEndTime > 1e-6);
+  udxBandTail.style.left = pct(selectedEndTime) + '%';
+  udxBandTail.style.width = pct(t1 - selectedEndTime) + '%';
 }
 
 // ================= PRÉ-PROCESSAMENTO TEMPORAL =================
@@ -743,9 +870,18 @@ async function processVideo() {
     );
   }
   
+  // Rodada 27: com plano da página, a amostragem começa até warmSec ANTES do
+  // trecho (aquecimento, na mesma grade de quadros); o relatório continua
+  // sendo do trecho [startTime, endTime]. Sem plano, amostraInicio = startTime.
+  const planoTrecho = udxPlan();
+  const amostraInicio = planoTrecho
+    ? Math.max(0, Math.round((startTime - planoTrecho.warmSec) / frameDuration) * frameDuration)
+    : startTime;
+  const aquecimentoAte = planoTrecho && amostraInicio < startTime - 1e-6 ? startTime : undefined;
+
   // Conta inteira de frames a serem amostrados — base para índice do loop e para
   // o cálculo de progresso. `+1` porque tanto startTime quanto endTime são amostrados.
-  const totalFrames = Math.round((endTime - startTime) / frameDuration) + 1;
+  const totalFrames = Math.round((endTime - amostraInicio) / frameDuration) + 1;
 
   
   // ─── BOOTSTRAP DE bodyScaleEMA ─────────────────────────────────────────────
@@ -779,7 +915,7 @@ async function processVideo() {
   // Garantia: BOOTSTRAP_FRAMES < floor(startTime * 1000) + BOOTSTRAP_FRAMES + 1 sempre.
 
   for (let i = 0; i < BOOTSTRAP_FRAMES; i++) {
-    const t = startTime + i * frameDuration;
+    const t = amostraInicio + i * frameDuration;   // rodada 27 (= startTime sem plano)
     video.currentTime = t;
     await new Promise(r => { video.onseeked = r; video.onerror = () => r(); });
 
@@ -828,7 +964,7 @@ async function processVideo() {
   const MEDIAPIPE_TIMESTAMP_OFFSET = BOOTSTRAP_FRAMES + 1;
 
   for (let i = 0; i < totalFrames; i++) {
-    const t = startTime + i * frameDuration;
+    const t = amostraInicio + i * frameDuration;   // rodada 27 (= startTime sem plano)
 
     video.currentTime = t;
     await new Promise(r => { video.onseeked = r; video.onerror = () => r(); });
@@ -898,6 +1034,8 @@ async function processVideo() {
     // WARMUP_FRAMES+1 frames de processFrame(). Nenhum outro consumidor no
     // calculator lê este campo — semântica isolada, sem risco de regressão.
     analysisRangeEndTime: endTime,
+    // Rodada 27: quadros antes de startTime são aquecimento (só com plano)
+    analysisWarmupUntil: aquecimentoAte,
     // Rodada 11: proporção do vídeo — corrige x (normalizado pela largura) para
     // a mesma escala de y nas distâncias dos membros. Só a trajetória lê.
     videoAspect: (video.videoWidth && video.videoHeight) ? video.videoWidth / video.videoHeight : 1

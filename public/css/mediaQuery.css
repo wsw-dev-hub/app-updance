@@ -306,6 +306,9 @@
     .lx-stage                        { max-height: 62vh; }
     .lx-controls .btn                { flex: 1 1 100%; }
     .lx-overlay                      { font-size: 13px; }
+
+    /* ── Rodada 27: legenda das faixas do trecho (uma por linha) ── */
+    .mlab-range-legend               { flex-direction: column; gap: 6px; font-size: 12px; }
 }
 
 

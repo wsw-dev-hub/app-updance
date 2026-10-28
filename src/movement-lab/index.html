@@ -517,7 +517,7 @@
                         <div class="performance-timeline__head">
                             <div>
                                 <span class="performance-eyebrow">Trecho da análise</span>
-                                <p>Arraste os marcadores para definir o ponto inicial e final do processamento.</p>
+                                <p id="mlabRangeHint">Arraste os marcadores para definir o ponto inicial e final do processamento.</p>
                             </div>
                             <span class="performance-status-pill performance-range-badge" id="performanceRangeBadge">Vídeo completo</span>
                         </div>
@@ -537,6 +537,12 @@
                                     <span>Fim <b id="timelineEndTime">0.00s</b></span>
                                     <span>Total <b id="timelineTotal">0.00s</b></span>
                                 </div>
+                            </div>
+                            <!-- Rodada 27: faixas do trecho (visível com sorteio vinculado) -->
+                            <div class="mlab-range-legend" id="mlabRangeLegend" hidden>
+                                <span class="mlab-range-legend__item mlab-range-legend__item--warmup"><i aria-hidden="true"></i>Aquecimento <b data-legend="warm">3 s</b><small>processado, fora do relatório</small></span>
+                                <span class="mlab-range-legend__item mlab-range-legend__item--core"><i aria-hidden="true"></i>Trecho do sorteio <b data-legend="core">—</b><small>detecção dos movimentos</small></span>
+                                <span class="mlab-range-legend__item mlab-range-legend__item--tail"><i aria-hidden="true"></i>Depois do trecho <b data-legend="tail">3 s</b><small>descartado</small></span>
                             </div>
                         </div>
                     </div>
@@ -1143,9 +1149,28 @@
     var running = null;   // { draw, video } durante a análise
     var leitura = 0;      // descarta leituras antigas que terminem fora de ordem
 
+    /* Rodada 27 — trecho com a duração do sorteio. O motor (fpsCalculate.js)
+       consulta window.udxRangePlan: com plano, o trecho tem a duração sorteada
+       (fixa; os marcadores deslocam o trecho inteiro), AQUEC_SEG antes dele
+       são processados como aquecimento (fora do relatório) e DESCARTE_SEG
+       depois dele só aparecem na linha do tempo (descartados). O plano segue
+       o último sorteio concluído (inclusive depois de consumido, para a linha
+       do tempo continuar mostrando o trecho analisado). */
+    var AQUEC_SEG = 3, DESCARTE_SEG = 3;
+    var duracaoPlano = 0;  // s; 0 = ainda sem sorteio → marcadores livres
+    var legenda = document.getElementById('mlabRangeLegend');
+    var dica    = document.getElementById('mlabRangeHint');
+    var DICA_LIVRE = dica ? dica.textContent : '';
+    window.udxRangePlan = function () {
+        return duracaoPlano > 0 ? { durSec: duracaoPlano, warmSec: AQUEC_SEG, tailSec: DESCARTE_SEG } : null;
+    };
+    function aplicarPlano() { if (typeof window.udxApplyRangePlan === 'function') window.udxApplyRangePlan(); }
+    // o trecho anunciado pelo motor tem a duração do plano (fits = false: vídeo curto)
+    function encaixa() { return !duracaoPlano || !range || range.fits !== false; }
+
     function rangeKey(r) { return r ? r.startSec.toFixed(3) + '-' + r.endSec.toFixed(3) : ''; }
     function jaAnalisado() { return !!(video && range && analyzed[video.key] && analyzed[video.key][rangeKey(range)]); }
-    function podeAnalisar() { return !running && !!draw && !draw.used && !!video && !!range && !jaAnalisado(); }
+    function podeAnalisar() { return !running && !!draw && !draw.used && !!video && !!range && !jaAnalisado() && encaixa(); }
     function comboTitle(d) { return d.p.name + ' + ' + d.s.name + ' · ' + d.e.name + ': ' + d.variante; }
     function seg(n) { return (Number(n) || 0).toFixed(2).replace('.', ',') + ' s'; }
 
@@ -1161,11 +1186,17 @@
             if (!video) msg = 'Sorteie uma combinação e escolha um vídeo para liberar a análise.';
             else if (analyzed[video.key]) msg = 'Trecho alterado: sorteie uma nova combinação para analisar este trecho.';
             else msg = 'Sorteie uma combinação para liberar a análise deste vídeo.';
+        } else if (video && range && !encaixa()) {
+            msg = Number(range.videoSec) + 1e-6 < Number(range.planSec)
+                ? 'O vídeo tem ' + seg(range.videoSec) + ' — o sorteio pede um trecho de ' + seg(range.planSec)
+                  + '. Escolha um vídeo mais longo ou fixe um tempo menor em "Tempo de exploração".'
+                : 'Ajustando o trecho à duração do sorteio…';
         } else {
             msg = video ? 'Sorteio vinculado a este vídeo: ' + comboTitle(draw) + '.'
                         : 'Sorteio pronto: ' + comboTitle(draw) + '. Escolha o vídeo.';
         }
         status.textContent = msg;
+        syncLegenda();
         status.classList.toggle('is-locked', travado);
         input.disabled = !!running;           // trocar o vídeo no meio da análise quebraria o vínculo
         if (typeof window.mlabSetDrawLock === 'function') {
@@ -1175,11 +1206,38 @@
         if (typeof window.udxSyncProcessButton === 'function') window.udxSyncProcessButton();
     }
 
+    // Rodada 27: legenda das faixas e texto de ajuda da linha do tempo
+    function syncLegenda() {
+        var ativo = duracaoPlano > 0 && !!video && !!range && range.planSec !== undefined && range.fits !== false;
+        if (dica) dica.textContent = ativo
+            ? 'Arraste o trecho (' + seg(duracaoPlano) + ', o tempo do sorteio) para a parte do vídeo que deseja analisar.'
+            : DICA_LIVRE;
+        if (!legenda) return;
+        legenda.hidden = !ativo;
+        if (!ativo) return;
+        var q = function (k) { return legenda.querySelector('[data-legend="' + k + '"]'); };
+        q('warm').textContent = seg(Math.max(0, range.startSec - range.warmStartSec));
+        q('core').textContent = seg(range.planSec);   // tempo do sorteio (o trecho é o nº de quadros mais próximo dele)
+        q('tail').textContent = seg(Math.max(0, range.tailEndSec - range.endSec));
+    }
+
     /* ───── estado ───── */
     document.addEventListener('mlab:draw-start', function () { draw = null; sync(); });
     document.addEventListener('mlab:draw', function (ev) {
         draw = Object.assign({}, ev.detail, { used: false });
+        duracaoPlano = Number(ev.detail && ev.detail.duracao) || 0;   // rodada 27
         sync();
+        aplicarPlano();
+    });
+    // Rodada 27: "Tempo de exploração" fixado depois do sorteio muda a duração
+    // do trecho (só do sorteio ainda não usado e fora de uma análise)
+    document.addEventListener('mlab:draw-update', function (ev) {
+        var d = ev.detail || {};
+        if (running || !draw || draw.used || !d.p || !draw.p || d.p.id !== draw.p.id || d.s.id !== draw.s.id || d.e.id !== draw.e.id) return;
+        draw.duracao = d.duracao; draw.frases = d.frases;
+        duracaoPlano = Number(d.duracao) || 0;
+        sync();
+        aplicarPlano();
     });
     input.addEventListener('change', function () {
         var f = input.files && input.files[0];
@@ -1190,7 +1248,10 @@
     });
     document.addEventListener('udx:range', function (ev) {
         if (!ev.detail) return;
-        range = { startSec: Number(ev.detail.startSec), endSec: Number(ev.detail.endSec) };
+        range = { startSec: Number(ev.detail.startSec), endSec: Number(ev.detail.endSec),
+                  // rodada 27 (presentes só com plano): vídeo, duração pedida e faixas
+                  videoSec: ev.detail.videoSec, planSec: ev.detail.planSec, fits: ev.detail.fits,
+                  warmStartSec: ev.detail.warmStartSec, tailEndSec: ev.detail.tailEndSec };
         sync();
     });
     /* ───── Rodada 16: "Feedback dos Fundamentos" só com o sorteio ─────
@@ -1964,13 +2025,23 @@
     /* Avisa o detector de fundamentos (bloco "Fundamentos do sorteio") qual
        combinação foi sorteada: ids, nomes, ícone, insígnia já carregada e a
        variação do eixo externo. */
-    function announceDraw(c) {
+    /* Rodada 26: duracao (s) e frases (× 8 tempos) entram no aviso — a captura
+       ao vivo grava pelo tempo de exploração sorteado. Campos aditivos: quem
+       só lê p/s/e/variante (vínculo do vídeo gravado) não muda. */
+    function drawDetail(c) {
         function item(it, axis) {
             return { id: it.id, name: it.name, axis: axis, iconPath: MDI_PATHS[it.icon] || '', badge: badgeUrl[it.id] || '' };
         }
-        document.dispatchEvent(new CustomEvent('mlab:draw', { detail: {
-            p: item(c.p, 'principal'), s: item(c.s, 'secondary'), e: item(c.e, 'external'), variante: c.variant[0]
-        } }));
+        return { p: item(c.p, 'principal'), s: item(c.s, 'secondary'), e: item(c.e, 'external'), variante: c.variant[0],
+                 duracao: c.duration, frases: c.phrases };
+    }
+    function announceDraw(c) {
+        document.dispatchEvent(new CustomEvent('mlab:draw', { detail: drawDetail(c) }));
+    }
+    /* Tempo ou sequência fixados DEPOIS do sorteio ajustam a proposta atual
+       (e o relógio); o aviso de atualização leva o novo tempo à captura ao vivo. */
+    function announceDrawUpdate(c) {
+        document.dispatchEvent(new CustomEvent('mlab:draw-update', { detail: drawDetail(c) }));
     }
 
     function activityTitle(c) {
@@ -2055,12 +2126,12 @@
     /* Fixar um valor depois do sorteio ajusta a proposta atual; voltar para
        "Aleatório" não muda a proposta — vale a partir do próximo sorteio. */
     durationSel.addEventListener('change', function () {
-        if (current && durationSel.value !== '') current.duration = Number(durationSel.value);
+        if (current && durationSel.value !== '') { current.duration = Number(durationSel.value); announceDrawUpdate(current); }
         resetTimer();
         if (current) render();
     });
     phrasesSel.addEventListener('change', function () {
-        if (current && phrasesSel.value !== '') { current.phrases = Number(phrasesSel.value); render(); }
+        if (current && phrasesSel.value !== '') { current.phrases = Number(phrasesSel.value); render(); announceDrawUpdate(current); }
     });
 
     clearBtn.addEventListener('click', function () {
@@ -2220,6 +2291,13 @@
     /* ───── sorteio e consumo ───── */
     document.addEventListener('mlab:draw-start', function () { sorteio = null; if (ctl) ctl.setDraw(null); });
     document.addEventListener('mlab:draw', function (ev) { sorteio = ev.detail || null; if (ctl) ctl.setDraw(sorteio); });
+    /* Rodada 26: tempo/sequência alterados depois do sorteio — só ajusta um
+       sorteio ainda válido (consumido não renasce) */
+    document.addEventListener('mlab:draw-update', function (ev) {
+        if (!sorteio || !ev.detail) return;
+        sorteio = ev.detail;
+        if (ctl) ctl.setDraw(sorteio);
+    });
     document.addEventListener('udx:analysis-start', function () { offlineRunning = true; syncBotoes(); });
     document.addEventListener('udx:analysis-error', function () { offlineRunning = false; syncBotoes(); });
     document.addEventListener('udx:analysis', function () {
