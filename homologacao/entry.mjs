@@ -1,4 +1,5 @@
 import app from '../worker/index.js';
+import { isolateHomologationKV } from './kv-isolation.mjs';
 import { timingSafeEqual } from 'node:crypto';
 
 function safeEqual(actual, expected) {
@@ -22,7 +23,7 @@ export default { async fetch(req,env,ctx) {
     return locked('Integração entre ambientes indisponível neste piloto',403);
   const headers = new Headers(req.headers);
   headers.delete('authorization');
-  const response = await app.fetch(new Request(req,{headers}),env,ctx);
+  const response = await app.fetch(new Request(req,{headers}),{...env,KV:isolateHomologationKV(env.KV)},ctx);
   const location = response.headers.get('location');
   if (location && new URL(location,url).origin !== url.origin)
     return locked('Destino externo indisponível na homologação',403);

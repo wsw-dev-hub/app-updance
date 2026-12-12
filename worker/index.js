@@ -1690,29 +1690,49 @@ async function confirmar(request, url, env) {
 /* ───────────────────────── e-mail (Gmail SMTP) ───────────────────────── */
 
 async function enviarEmail(env, to, subject, html) {
-  if (env.AMBIENTE === 'homologacao') {
-    const recipient = typeof to === 'string' ? to.trim().toLowerCase() : '';
-    if (env.HOMO_MAIL_MODE === 'captura') {
-      if (!recipient.endsWith('@example.invalid')) return {ok:false,error:'Destinatário não permitido na homologação'};
-      await env.KV.put('homo:mail:'+recipient, JSON.stringify({subject, html}), {expirationTtl:3600});
-      return {ok:true};
+  const homologacao = env.AMBIENTE === 'homologacao';
+  let username = env.GMAIL_USER;
+  let password = env.GMAIL_APP_PASSWORD;
+  if (homologacao) {
+    const normalize = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
+    const isSingleEmail = value => /^[a-z0-9_%+-]+(?:\.[a-z0-9_%+-]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(value);
+    const isOriginalInbox = value => {
+      const [local, domain] = value.split('@');
+      return (domain === 'gmail.com' || domain === 'googlemail.com') &&
+        local.split('+', 1)[0].replace(/\./g, '') === 'updancexperience';
+    };
+    const recipient = normalize(to);
+    const mode = env.HOMO_MAIL_MODE || 'captura';
+    if (mode === 'captura') {
+      if (!isSingleEmail(recipient) || !recipient.endsWith('@example.invalid'))
+        return {ok:false,error:'Destinatário não permitido na homologação'};
+      try {
+        await env.KV.put('homo:mail:'+recipient, JSON.stringify({subject, html}), {expirationTtl:3600});
+        return {ok:true};
+      } catch (_) {
+        return {ok:false,error:'Captura de e-mail indisponível na homologação'};
+      }
     }
-    if (env.HOMO_MAIL_MODE !== 'smtp-teste' || !env.HOMO_MAIL_TO ||
-        recipient !== env.HOMO_MAIL_TO.trim().toLowerCase() ||
-        !env.GMAIL_USER || !env.GMAIL_APP_PASSWORD || env.GMAIL_USER === 'updancexperience@gmail.com' ||
-        recipient === 'updancexperience@gmail.com')
+    const allowedRecipient = normalize(env.HOMO_MAIL_TO);
+    username = normalize(username);
+    password = password || env.GMAIL_PASSWORD;
+    if (mode !== 'smtp-teste' || !isSingleEmail(recipient) || recipient !== allowedRecipient ||
+        !isSingleEmail(username) || !password || isOriginalInbox(recipient) ||
+        (isOriginalInbox(username) && env.HOMO_MAIL_ALLOW_ORIGINAL !== '1'))
       return {ok:false,error:'Envio SMTP bloqueado na homologação'};
+    to = recipient;
     subject = '[HOMOLOGAÇÃO] ' + subject;
   }
   try {
     const mailer = await WorkerMailer.connect({
       host: 'smtp.gmail.com', port: 587, startTls: true, authType: 'login',
-      credentials: { username: env.GMAIL_USER, password: env.GMAIL_APP_PASSWORD },
+      credentials: { username, password },
     });
-    await mailer.send({ from: { name: 'Up Dance Xperience', email: env.GMAIL_USER }, to, subject, html });
+    await mailer.send({ from: { name: 'Up Dance Xperience', email: username }, to, subject, html });
     if (typeof mailer.close === 'function') { try { await mailer.close(); } catch (_) {} }
     return { ok: true };
   } catch (err) {
+    if (homologacao) return {ok:false,error:'Envio SMTP indisponível na homologação'};
     console.error('Gmail SMTP falhou:', err.message);
     return { ok: false, error: String(err.message || err).slice(0, 200) };
   }
