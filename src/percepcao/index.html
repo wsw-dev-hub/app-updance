@@ -394,7 +394,7 @@
         <span id="typeBadgeLabel">—</span>
     </span>
     <span class="spacer"></span>
-    <a class="btn-voltar" href="https://app.updance.workers.dev/" aria-label="Voltar para a vitrine de Apps">
+    <a class="btn-voltar" href="/" aria-label="Voltar para a vitrine de Apps">
         <span class="mdi mdi-arrow-left" aria-hidden="true"></span>
         Voltar para apps
     </a>
@@ -541,7 +541,7 @@
       </div>
       <div class="prisma-result__actions">
         <button type="button" class="btn btn-udx-primary" id="btnRestart"><i class="mdi mdi-refresh me-1"></i> Refazer questionário</button>
-        <a class="btn btn-udx-info" href="https://app.updance.workers.dev/"><i class="mdi mdi-apps me-1"></i> Voltar para apps</a>
+        <a class="btn btn-udx-info" href="/"><i class="mdi mdi-apps me-1"></i> Voltar para apps</a>
       </div>
     </div>
   </div>
@@ -728,7 +728,7 @@
             { pos:"br",  icon:"mdi-arrow-up",                           label:"Topo",     href:"#topo"     }
         ],
         destaques: [
-            { pos:"tl",  icon:"mdi-human-greeting",        label:"Performance",    href:"https://app.updance.workers.dev" },
+            { pos:"tl",  icon:"mdi-human-greeting",        label:"Performance",    href:"" },
             { pos:"top", icon:"mdi-metronome-tick",        label:"Ritmo",          href:"#ritmo"       },
             { pos:"tr",  icon:"mdi-head-snowflake",        label:"Percepção",      href:"#percepcao"   },
             /*{ pos:"bl",  icon:"mdi-cog-sync",              label:"Composição",     href:"#composicao"  },*/
@@ -1614,7 +1614,7 @@
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (u) {
             //if (!u || !u.email) { location.href = '/entrar/'; return; }
-            if (!u || !u.email) { location.href = 'https://blog.updance.workers.dev/entrar/'; return; }
+            if (!u || !u.email) { location.href = '/entrar/'; return; }
 
             var types = (Array.isArray(u.types) && u.types.length)
                 ? u.types

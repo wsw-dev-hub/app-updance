@@ -1192,7 +1192,7 @@ function emailValido(e){ return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e); }
    para app.* (handoff → /api/session/adopt). `next` só indica a origem: o
    destino é fixo (sem open-redirect). Sem `next` válido, segue /membros/. */
 var udxDestinoPosLogin = (function(){
-  var APPS_ORIGIN = 'https://app.updance.workers.dev';
+  var APPS_ORIGIN = '';
   var APPS_HOME   = APPS_ORIGIN + '/';   // barra final exigida pela whitelist da bridge e do adopt
   var veioDosApps = false;
   try {

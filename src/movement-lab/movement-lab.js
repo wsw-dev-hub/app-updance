@@ -2,7 +2,7 @@
 'use strict';
 let authorized=false,controller=null,checking=null;
 const RESOURCE='conexoes-movimento';
-const BLOG='https://blog.updance.workers.dev';
+const BLOG='';
 const element=id=>document.getElementById(id);
 function gate(title,message,canLogin=false){authorized=false;controller?.stop();element('movement-app').hidden=true;element('access-gate').hidden=false;element('gate-title').textContent=title;element('gate-message').textContent=message;element('gate-login').hidden=!canLogin;element('gate-retry').hidden=false;}
 async function requestJSON(url){const abort=new AbortController();const timer=setTimeout(()=>abort.abort(),10000);try{const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},signal:abort.signal});if(response.status===401)return null;if(!response.ok)throw new Error('api');return await response.json();}finally{clearTimeout(timer);}}

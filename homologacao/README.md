@@ -1,0 +1,4 @@
+# Homologação isolada do App Up Dance
+A configuração do branch homologacao não é uma alteração de produção. O Worker de teste deve ter origem, chaves e conta de acesso próprias; por padrão, sem URL pública. Não conecta o app-beta estático existente automaticamente. Use o D1 e KV exclusivos do ecossistema de teste, instalando o esquema sintético da Academy antes das jornadas. Captura de e-mail no KV apenas para endereços fictícios. Sem SSO com os Workers reais, envios reais, carteira em rede principal ou mídia privada no piloto. Valide a integração SSO entre os dois Workers de teste somente depois de confirmar as duas origens; a Academy continua responsável por cadastro e progresso na produção.
+
+No Worker de testes, configure a variável **de build** `UDX_HOMO_WORKER=app-homologacao` e conecte somente a branch `homologacao`. Em Workers Builds, `npm run build` é bloqueado se a branch ou essa variável não corresponder. Nunca defina a variável nos Workers originais.

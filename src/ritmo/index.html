@@ -128,7 +128,7 @@
         <span id="typeBadgeLabel">—</span>
     </span>
     <span class="spacer"></span>
-    <a class="btn-voltar" href="https://app.updance.workers.dev/" aria-label="Voltar para a vitrine de Apps">
+    <a class="btn-voltar" href="/" aria-label="Voltar para a vitrine de Apps">
         <span class="mdi mdi-arrow-left" aria-hidden="true"></span>
         Voltar para apps
     </a>
@@ -625,7 +625,7 @@
             { pos:"br",  icon:"mdi-arrow-up",                           label:"Topo",     href:"#topo"     }
         ],
         destaques: [
-            { pos:"tl",  icon:"mdi-human-greeting",        label:"Performance",    href:"https://app.updance.workers.dev" },
+            { pos:"tl",  icon:"mdi-human-greeting",        label:"Performance",    href:"" },
             { pos:"top", icon:"mdi-metronome-tick",        label:"Ritmo",          href:"#ritmo"       },
             { pos:"tr",  icon:"mdi-head-snowflake",        label:"Percepção",      href:"#percepcao"   },
             /*{ pos:"bl",  icon:"mdi-cog-sync",              label:"Composição",     href:"#composicao"  },*/
@@ -771,11 +771,11 @@
        /entrar/ direto): com sessão no blog, o handoff devolve a esta mesma
        página sem novo login; sem sessão, a bridge abre /entrar/?next=… e,
        depois do login, o usuário segue para a vitrine
-       (https://app.updance.workers.dev/). A sentinela (10 s, sessionStorage
+       (/). A sentinela (10 s, sessionStorage
        de app.*) evita o ciclo página → bridge → adopt → página quando o
        cookie de app.* não é gravado: na 2ª tentativa seguida vai ao login. */
-    var UDX_BLOG_ORIGIN = 'https://blog.updance.workers.dev';
-    var UDX_APPS_HOME   = 'https://app.updance.workers.dev/';
+    var UDX_BLOG_ORIGIN = '';
+    var UDX_APPS_HOME   = '/';
     var UDX_GUARD_KEY   = 'udx-app-guard-bridge';
     function irParaAcesso() {
         var recente = false;

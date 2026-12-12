@@ -5,13 +5,11 @@
   "private": true,
   "scripts": {
     "dev": "vite",
+    "prebuild": "node homologacao/check-build-target.mjs",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "npm run build && wrangler pages deploy dist --project-name=cipher-academy",
-    "deploy:preview": "npm run build && wrangler pages deploy dist --project-name=cipher-academy --branch=preview",
     "contracts:test": "cd contracts && npx blueprint test",
-    "contracts:testnet": "cd contracts && npx blueprint run --testnet",
-    "contracts:mainnet": "cd contracts && npx blueprint run --mainnet"
+    "contracts:testnet": "cd contracts && npx blueprint run --testnet"
   },
   "devDependencies": {
     "vite": "^7.1.12",

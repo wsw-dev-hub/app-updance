@@ -43,3 +43,8 @@ payments-db/
 *.log
 npm-debug.log*
 public/vite.config.js
+
+.dev.vars*
+.gh-homologacao/
+
+/.local-wrangler/

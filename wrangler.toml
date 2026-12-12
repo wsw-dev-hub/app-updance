@@ -1,29 +1,36 @@
-name                = "app"
-compatibility_date  = "2026-06-17"
-main                = "./worker/index.js"
+# Configuração exclusiva do branch homologacao. Não promover para main.
+name = "app-homologacao"
+account_id = "1ebad46853ef9cc9e8e29890ae1f5862"
+main = "./homologacao/entry.mjs"
+compatibility_date = "2026-06-17"
+compatibility_flags = ["nodejs_compat"]
+# Habilitar o endereço somente depois de configurar o secret HOMO_ACESSO
+# e confirmar que a primeira versão está bloqueada sem autenticação.
+workers_dev = false
+preview_urls = false
 
 [assets]
-directory          = "dist"
-binding            = "ASSETS"
-html_handling      = "auto-trailing-slash"
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "auto-trailing-slash"
 not_found_handling = "404-page"
 
-run_worker_first   = ["/api/*", "/membros/*", "/admin/*"]
+[vars]
+AMBIENTE = "homologacao"
+HOMO_ORIGIN = "https://app-homologacao.updance.workers.dev"
+HOMO_MAIL_MODE = "captura"
+GMAIL_USER = "remetente@example.invalid"
+PBKDF2_ITERACOES = "100000"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "updance-academy-homologacao"
+database_id = "f6d74657-8585-42eb-96b0-97956fcf977a"
 
 [[kv_namespaces]]
 binding = "KV"
-id      = "10d76ce53a5049fbab9cab01b68936e2"
+id = "c4545395adac4db6856083a0f9895c93"
 
-[vars]
-MAIL_FROM = "Up Dance <onboarding@resend.dev>"
-GMAIL_USER = "updancexperience@gmail.com"
-
-[[assets.headers]]
-for = "/apps/ritmo/*.js"
-[assets.headers.values]
-content-type = "text/javascript"
-
-[[d1_databases]]
-binding       = "DB"
-database_name = "updance_db"
-database_id   = "191b7031-3739-449b-9d19-ba12c3c12b25"
+[observability]
+enabled = false
