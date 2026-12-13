@@ -154,6 +154,11 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const { pathname } = url;
+    // A cópia conserva os registros originais; o painel não os usa em QA.
+    if (homologacao(env) && (pathname === '/admin' || pathname.startsWith('/admin/') ||
+        ((pathname === '/api/admin' || pathname.startsWith('/api/admin/')) &&
+         !['/api/admin/login','/api/admin/logout'].includes(pathname))))
+      return json({ ok: false, erro: 'Painel indisponível nesta homologação.' }, 403);
 
     try {
       // ---- MEMBROS ----
@@ -439,11 +444,34 @@ async function derivar(password, saltBytes) {
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: saltBytes, iterations: 100000, hash: 'SHA-256' }, km, 256);
   return bytesToHex(new Uint8Array(bits));
 }
-async function hashSenha(password) {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  return { hash: await derivar(password, salt), salt: bytesToHex(salt) };
+function homologacao(env) { return env.AMBIENTE === 'homologacao'; }
+const HOMO_HASH_PREFIX = 'homo-v1:';
+function homoIdentity(email) {
+  return typeof email === 'string' && /^qa-[a-z0-9][a-z0-9._-]{0,47}@example\.invalid$/.test(email);
 }
-async function conferirSenha(password, saltHex, hashHex) {
+function homoHash(hash) {
+  return typeof hash === 'string' && /^homo-v1:[0-9a-f]{64}$/.test(hash);
+}
+function issueAuthToken(env, purpose, bytes) {
+  const token = randomToken(bytes);
+  return homologacao(env) ? 'homo-v1-' + purpose + '-' + token : token;
+}
+function homoToken(token, purpose, bytes) {
+  const prefix = 'homo-v1-' + purpose + '-';
+  if (typeof token !== 'string' || !token.startsWith(prefix)) return false;
+  const suffix = token.slice(prefix.length);
+  return suffix.length === bytes * 2 && /^[0-9a-f]+$/.test(suffix);
+}
+async function hashSenha(password, env) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await derivar(password, salt);
+  return { hash: homologacao(env) ? HOMO_HASH_PREFIX + hash : hash, salt: bytesToHex(salt) };
+}
+async function conferirSenha(password, saltHex, hashHex, env) {
+  if (homologacao(env)) {
+    if (!homoHash(hashHex)) return false;
+    hashHex = hashHex.slice(HOMO_HASH_PREFIX.length);
+  }
   const h = await derivar(password, hexToBytes(saltHex));
   return timingSafeEqual(h, hashHex);
 }
@@ -458,7 +486,9 @@ async function criarSessao(env, prefixo, dados) {
 async function lerSessao(env, prefixo, sid) {
   if (!sid) return null;
   const raw = await env.KV.get(prefixo + ':' + sid);
-  return raw ? JSON.parse(raw) : null;
+  const session = raw ? JSON.parse(raw) : null;
+  if (homologacao(env) && !homoIdentity(session?.email)) return null;
+  return session;
 }
 function getMember(request, env) { return lerSessao(env, 'msess', readCookie(request, 'm_session')); }
 function getAdmin(request, env)  { return lerSessao(env, 'asess', readCookie(request, 'a_session')); }
@@ -1142,17 +1172,20 @@ async function memberRegister(request, url, env) {
     type  = (b.type  || 'Free').trim();
   } catch { return json({ ok: false, erro: 'Requisição inválida.' }, 400); }
 
+  if (homologacao(env) && !homoIdentity(email)) return json({ ok: false, erro: 'Use uma identidade de teste.' }, 400);
   if (!MEMBER_TYPES.includes(type)) type = 'Free';   //<-- MODIFICAR APÓS TODOS OS ALUNOS SE CADASTRAREM -->
   //if (!MEMBER_TYPES.includes(type)) type = 'Aluno(a)';
 
   if (!emailValido(email)) return json({ ok: false, erro: 'Informe um e-mail válido.' }, 400);
   if (password.length < 8) return json({ ok: false, erro: 'A senha precisa ter ao menos 8 caracteres.' }, 400);
 
-  const existe = await env.DB.prepare('SELECT status FROM members WHERE email = ?').bind(email).first();
+  const existe = await env.DB.prepare((homologacao(env) ? 'SELECT status, pass_hash FROM members WHERE email = ?' : 'SELECT status FROM members WHERE email = ?')).bind(email).first();
+  if (homologacao(env) && existe && !homoHash(existe.pass_hash))
+    return json({ ok: false, erro: 'Identidade de teste indisponível.' }, 409);
   if (existe && existe.status === 'active') return json({ ok: false, erro: 'Este e-mail já tem conta. Faça login.' }, 409);
 
-  const { hash, salt } = await hashSenha(password);
-  const token = randomToken(24);
+  const { hash, salt } = await hashSenha(password, env);
+  const token = issueAuthToken(env, 'member-confirm', 24);
   const agora = new Date().toISOString();
 
   /* DEPOIS */
@@ -1184,9 +1217,9 @@ async function memberRegister(request, url, env) {
 
 async function memberConfirm(request, url, env) {
   const token = url.searchParams.get('token') || '';
-  if (!token) return Response.redirect(url.origin + '/entrar/?status=invalido', 302);
-  const m = await env.DB.prepare('SELECT email, status FROM members WHERE confirm_token = ?').bind(token).first();
-  if (!m) return Response.redirect(url.origin + '/entrar/?status=invalido', 302);
+  if (!token || (homologacao(env) && !homoToken(token, 'member-confirm', 24))) return Response.redirect(url.origin + '/entrar/?status=invalido', 302);
+  const m = await env.DB.prepare((homologacao(env) ? 'SELECT email, status, pass_hash FROM members WHERE confirm_token = ?' : 'SELECT email, status FROM members WHERE confirm_token = ?')).bind(token).first();
+  if (!m || (homologacao(env) && (!homoIdentity(m.email) || !homoHash(m.pass_hash)))) return Response.redirect(url.origin + '/entrar/?status=invalido', 302);
   /* DEPOIS */
   if (m.status !== 'active') {
     await env.DB.prepare('UPDATE members SET status=?, confirmed_at=?, confirm_token=NULL WHERE confirm_token=?')
@@ -1204,10 +1237,11 @@ async function memberLogin(request, env) {
   catch { return json({ ok: false, erro: 'Requisição inválida.' }, 400); }
 
   const invalido = json({ ok: false, erro: 'E-mail ou senha incorretos.' }, 401);
+  if (homologacao(env) && !homoIdentity(email)) return invalido;
   const m = await env.DB.prepare('SELECT email, pass_hash, pass_salt, status, type FROM members WHERE email = ?').bind(email).first();
-  if (!m) return invalido;
+  if (!m || (homologacao(env) && !homoHash(m.pass_hash))) return invalido;
   if (m.status !== 'active') return json({ ok: false, erro: 'Confirme seu e-mail antes de entrar.' }, 403);
-  if (!await conferirSenha(password, m.pass_salt, m.pass_hash)) return invalido;
+  if (!await conferirSenha(password, m.pass_salt, m.pass_hash, env)) return invalido;
 
   const types = await tiposDoMembro(env, m.email);
   const sid = await criarSessao(env, 'msess', {
@@ -1231,14 +1265,21 @@ async function memberForgot(request, url, env) {
   const generica = json({ ok: true });
   if (!emailValido(email)) return json({ ok: false, erro: 'Informe um e-mail válido.' }, 400);
 
+  if (homologacao(env) && !homoIdentity(email)) return generica;
+
+  const activeQuery = "SELECT email FROM members WHERE email=? AND status='active'";
+  let m;
   // cooldown reutilizando a chave já existente
   if (await env.KV.get('cd:' + email)) return generica;
+  if (homologacao(env)) {
+    m = await env.DB.prepare("SELECT email, pass_hash FROM members WHERE email=? AND status='active'").bind(email).first();
+    if (!homoHash(m?.pass_hash)) return generica;
+  }
   await env.KV.put('cd:' + email, '1', { expirationTtl: COOLDOWN_TTL });
-
-  const m = await env.DB.prepare("SELECT email FROM members WHERE email=? AND status='active'").bind(email).first();
+  if (!homologacao(env)) m = await env.DB.prepare(activeQuery).bind(email).first();
   if (!m) { await logEvent(env, email, 'reset_ignorado', 'sem_conta_ativa'); return generica; }
 
-  const token   = randomToken(32);
+  const token   = issueAuthToken(env, 'member-reset', 32);
   const expires = new Date(Date.now() + RESET_TTL * 1000).toISOString();
   await env.DB.prepare('UPDATE members SET reset_token=?, reset_expires=? WHERE email=?')
     .bind(token, expires, email).run();
@@ -1257,14 +1298,16 @@ async function memberReset(request, env) {
   if (!token) return json({ ok: false, erro: 'Token ausente.' }, 400);
   if (password.length < 8) return json({ ok: false, erro: 'A nova senha precisa ter ao menos 8 caracteres.' }, 400);
 
-  const m = await env.DB.prepare('SELECT email, reset_expires FROM members WHERE reset_token=?').bind(token).first();
-  if (!m) return json({ ok: false, erro: 'Link inválido.' }, 400);
+  if (homologacao(env) && !homoToken(token, 'member-reset', 32))
+    return json({ ok: false, erro: 'Link inválido.' }, 400);
+  const m = await env.DB.prepare((homologacao(env) ? 'SELECT email, reset_expires, pass_hash FROM members WHERE reset_token=?' : 'SELECT email, reset_expires FROM members WHERE reset_token=?')).bind(token).first();
+  if (!m || (homologacao(env) && (!homoIdentity(m.email) || !homoHash(m.pass_hash)))) return json({ ok: false, erro: 'Link inválido.' }, 400);
   if (!m.reset_expires || new Date(m.reset_expires).getTime() < Date.now()) {
     await env.DB.prepare('UPDATE members SET reset_token=NULL, reset_expires=NULL WHERE email=?').bind(m.email).run();
     return json({ ok: false, erro: 'Link expirado. Solicite outro.' }, 400);
   }
 
-  const { hash, salt } = await hashSenha(password);
+  const { hash, salt } = await hashSenha(password, env);
   await env.DB.prepare('UPDATE members SET pass_hash=?, pass_salt=?, reset_token=NULL, reset_expires=NULL WHERE email=?')
     .bind(hash, salt, m.email).run();
 
@@ -1300,13 +1343,17 @@ async function pedirLink(request, url, env) {
   const generica = json({ ok: true });
   if (!emailValido(email)) return json({ ok: false, erro: 'Informe um e-mail válido.' }, 400);
 
+  if (homologacao(env) && !homoIdentity(email)) return generica;
+
   // permite magic link para quem é membro ativo OU está na allowlist do KV
-  const ehMembro = await env.DB.prepare("SELECT 1 FROM members WHERE email=? AND status='active'").bind(email).first();
-  if (!ehMembro && !await env.KV.get('allow:' + email)) return generica;
+  const ehMembro = await env.DB.prepare((homologacao(env) ? "SELECT pass_hash FROM members WHERE email=? AND status='active'" : "SELECT 1 FROM members WHERE email=? AND status='active'")).bind(email).first();
+  if (homologacao(env)) {
+    if (!homoHash(ehMembro?.pass_hash)) return generica;
+  } else if (!ehMembro && !await env.KV.get('allow:' + email)) return generica;
   if (await env.KV.get('cd:' + email)) return generica;
   await env.KV.put('cd:' + email, '1', { expirationTtl: COOLDOWN_TTL });
 
-  const token = randomToken(32);
+  const token = issueAuthToken(env, 'member-magic', 32);
   await env.KV.put('magic:' + token, email, { expirationTtl: MAGIC_TTL });
   const res = await enviarEmail(env, email, 'Seu link de acesso — Up Dance Xperience',
     emailLogin(url.origin + '/api/auth/verify?token=' + token));
@@ -1316,9 +1363,9 @@ async function pedirLink(request, url, env) {
 
 async function verificarLink(request, url, env) {
   const token = url.searchParams.get('token') || '';
-  if (!token) return Response.redirect(url.origin + '/entrar/?status=invalido', 302);
+  if (!token || (homologacao(env) && !homoToken(token, 'member-magic', 32))) return Response.redirect(url.origin + '/entrar/?status=invalido', 302);
   const email = await env.KV.get('magic:' + token);
-  if (!email) return Response.redirect(url.origin + '/entrar/?status=expirado', 302);
+  if (!email || (homologacao(env) && !homoIdentity(email))) return Response.redirect(url.origin + '/entrar/?status=expirado', 302);
   await env.KV.delete('magic:' + token);
 
   const types = await tiposDoMembro(env, email);
@@ -1342,7 +1389,7 @@ async function adminSetup(request, env) {
   if (!emailValido(email)) return json({ ok: false, erro: 'E-mail inválido.' }, 400);
   if (password.length < 10) return json({ ok: false, erro: 'Senha de admin: mínimo 10 caracteres.' }, 400);
 
-  const { hash, salt } = await hashSenha(password);
+  const { hash, salt } = await hashSenha(password, env);
   const existe = await env.DB.prepare('SELECT id FROM admins WHERE email = ?').bind(email).first();
   if (existe) await env.DB.prepare('UPDATE admins SET pass_hash=?, pass_salt=? WHERE email=?').bind(hash, salt, email).run();
   else        await env.DB.prepare('INSERT INTO admins (email, pass_hash, pass_salt, created_at) VALUES (?,?,?,?)').bind(email, hash, salt, new Date().toISOString()).run();
@@ -1355,9 +1402,10 @@ async function adminLogin(request, env) {
   catch { return json({ ok: false, erro: 'Requisição inválida.' }, 400); }
 
   const invalido = json({ ok: false, erro: 'E-mail ou senha incorretos.' }, 401);
+  if (homologacao(env) && !homoIdentity(email)) return invalido;
   const a = await env.DB.prepare('SELECT email, pass_hash, pass_salt FROM admins WHERE email = ?').bind(email).first();
-  if (!a) return invalido;
-  if (!await conferirSenha(password, a.pass_salt, a.pass_hash)) return invalido;
+  if (!a || (homologacao(env) && !homoHash(a.pass_hash))) return invalido;
+  if (!await conferirSenha(password, a.pass_salt, a.pass_hash, env)) return invalido;
 
   const sid = await criarSessao(env, 'asess', { email: a.email, role: 'admin' });
   await logEvent(env, a.email, 'admin_login', null);
@@ -1650,10 +1698,14 @@ async function inscrever(request, url, env) {
   } catch { return json({ ok: false, erro: 'Requisição inválida.' }, 400); }
   if (!emailValido(email)) return json({ ok: false, erro: 'Informe um e-mail válido.' }, 400);
 
+  if (homologacao(env) && !homoIdentity(email)) return json({ ok: false, erro: 'Use uma identidade de teste.' }, 400);
   const agora = new Date().toISOString();
-  const token = randomToken(24);
-  const existente = await env.DB.prepare('SELECT status FROM subscribers WHERE email = ?').bind(email).first();
+  const token = issueAuthToken(env, 'newsletter-confirm', 24);
+  const existente = await env.DB.prepare((homologacao(env) ? 'SELECT status, confirm_token FROM subscribers WHERE email = ?' : 'SELECT status FROM subscribers WHERE email = ?')).bind(email).first();
   if (existente && existente.status === 'confirmed') return json({ ok: true, jaInscrito: true });
+
+  if (homologacao(env) && existente && !homoToken(existente.confirm_token, 'newsletter-confirm', 24))
+    return json({ ok: false, erro: 'Identidade de teste indisponível.' }, 409);
 
   /* DEPOIS */
   if (existente) {
@@ -1673,9 +1725,9 @@ async function inscrever(request, url, env) {
 
 async function confirmar(request, url, env) {
   const token = url.searchParams.get('token') || '';
-  if (!token) return Response.redirect(url.origin + '/cadastro/?status=invalido', 302);
+  if (!token || (homologacao(env) && !homoToken(token, 'newsletter-confirm', 24))) return Response.redirect(url.origin + '/cadastro/?status=invalido', 302);
   const row = await env.DB.prepare('SELECT email, status FROM subscribers WHERE confirm_token = ?').bind(token).first();
-  if (!row) return Response.redirect(url.origin + '/cadastro/?status=invalido', 302);
+  if (!row || (homologacao(env) && !homoIdentity(row.email))) return Response.redirect(url.origin + '/cadastro/?status=invalido', 302);
   /* DEPOIS */
   if (row.status !== 'confirmed') {
     await env.DB.prepare('UPDATE subscribers SET status=?, confirmed_at=?, confirm_token=NULL WHERE confirm_token=?')

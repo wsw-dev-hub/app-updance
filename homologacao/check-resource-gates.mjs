@@ -14,7 +14,21 @@ for (const p of ['msess','asess','magic','handoff']) data.set(p+':old','copied-p
 let io=0, lastPut;
 const physical={get(k){io++;return data.get(k)??null;},put(k,v,options){io++;lastPut=options;data.set(k,v);},delete(k){io++;data.delete(k);},list(o){io++;return {list_complete:true,keys:[...data.keys()].filter(x=>x.startsWith(o.prefix)).map(name=>({name}))};}};
 const local=isolateHomologationKV(physical);
-assert.equal(local.get('allow:test'),'allow');
+data.set('udx:homologacao:auth:v1:msess:old','fixture-sessao-anterior');
+for (const key of ['allow:test','admin:data','admin:events','access:rules','cd:test']) {
+  data.set(key,'fixture-copiada');
+  const before=io;
+  assert.equal(await local.get(key, 'json'),null);
+  assert.equal(io,before+1);
+  await local.put(key,'fixture-homologacao',{expirationTtl:60,metadata:{fixture:true}});
+  assert.equal(io,before+2);
+  assert.deepEqual(lastPut,{expirationTtl:60,metadata:{fixture:true}});
+  assert.equal(await local.get(key),'fixture-homologacao');
+  await local.delete(key);
+  assert.equal(await local.get(key),null);
+  assert.equal(data.get(key),'fixture-copiada');
+}
+await assert.rejects(local.list({prefix:'allow:'}),/prefixo explícito/);
 assert.equal(local.get('homo:mail:test'),'capture');
 const start=io;
 await local.put('msess:local','stage-session',{expirationTtl:600});
@@ -23,6 +37,7 @@ assert.equal(io,start+1);
 assert.deepEqual((await local.list({prefix:'msess:'})).keys,[{name:'msess:local'}]);
 await assert.rejects(local.list({}),/prefixo explícito/);
 assert.throws(()=>local.get('udx:homologacao:auth:v1:msess:local'),/inválida/);
+assert.throws(()=>local.get('udx:homologacao:runtime:v2:msess:local'),/inválida/);
 const origin='https://test.example.invalid', secret='x'.repeat(64);
 const env={AMBIENTE:'homologacao',HOMO_ORIGIN:origin,HOMO_ACESSO:secret,DB:{},KV:physical};
 const auth='Basic '+Buffer.from('homologacao:'+secret).toString('base64');
